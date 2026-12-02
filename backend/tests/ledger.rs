@@ -1947,7 +1947,8 @@ async fn profiles_preserve_evidence_drafts_atomicity_and_history() {
     let h = Harness::new().await;
     let mut alice = h.client("alice").await;
     let source = alice.source("Synthetic export stream").await;
-    let layout = profile_layout();
+    let mut layout = profile_layout();
+    layout["description_extra"] = json!(["Detail"]);
     let (status, profile) = alice
         .call(
             "POST",
@@ -1956,13 +1957,28 @@ async fn profiles_preserve_evidence_drafts_atomicity_and_history() {
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{profile}");
-    let csv = "ID;Name;Value;Booking date;Reference\na;Example Cafe;-1.234,56;03.11.2026;Changed interpretation\nb;;2,01;04.11.2026;Another reference\n";
+    let csv = "ID;Name;Value;Booking date;Reference;Detail\na;Example Cafe;-1.234,56;03.11.2026;Changed interpretation;Lunch order\nb;;2,01;04.11.2026;Another reference;  \n";
     let input = json!({"source_id":source,"csv":csv,"profile_id":profile["id"],"profile_revision":profile["revision"],"selected_records":[2,3]});
     let (status, preview) = alice
         .call("POST", "/api/imports/preview", Some(input.clone()))
         .await;
     assert_eq!(status, StatusCode::OK, "{preview}");
     assert_eq!(preview["rows"][0]["amount_cents"], "-123456");
+    assert_eq!(
+        preview["rows"][0]["description"],
+        "Example Cafe — Lunch order"
+    );
+    let mut overlong = input.clone();
+    overlong["csv"] = json!(
+        csv.replace("Example Cafe", &"A".repeat(100))
+            .replace("Lunch order", &"B".repeat(100))
+    );
+    let (status, preview_overlong) = alice
+        .call("POST", "/api/imports/preview", Some(overlong))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(preview_overlong["rows"][0]["error"].is_null());
+    assert!(preview_overlong["rows"][0]["description_error"].is_string());
     assert!(preview["rows"][1]["description_error"].is_string());
     assert_eq!(preview["rows"][1]["status"], "new");
     assert_eq!(
@@ -2005,7 +2021,7 @@ async fn profiles_preserve_evidence_drafts_atomicity_and_history() {
             .fetch_all(&h.pool)
             .await
             .unwrap();
-    assert_eq!(evidence, ["Example Cafe", ""]);
+    assert_eq!(evidence, ["Example Cafe — Lunch order", ""]);
     let snapshot: String = sqlx::query_scalar("SELECT interpretation FROM import_batches LIMIT 1")
         .fetch_one(&h.pool)
         .await
@@ -2032,7 +2048,7 @@ async fn profiles_preserve_evidence_drafts_atomicity_and_history() {
     assert_eq!(preview["rows"][0]["status"], "known");
     // Change the description mapping: the same file must conflict, never overwrite history.
     let mut changed_layout = layout.clone();
-    changed_layout["description"] = json!("Reference");
+    changed_layout["description_extra"] = json!(["Detail", "Reference"]);
     let path = format!("/api/imports/profiles/{}", profile["id"].as_str().unwrap());
     let (status, updated) = alice
         .call(
@@ -4608,6 +4624,25 @@ async fn settings_restore_round_trip_relationships_receipts_and_user_isolation()
         .await
         .1;
     assert_eq!(after, snapshot);
+    let mut composed_layout = profile_layout();
+    composed_layout["description_extra"] = json!(["Detail", "Reference"]);
+    assert_eq!(
+        alice
+            .call(
+                "POST",
+                "/api/imports/profiles",
+                Some(json!({"name":"Composed description", "layout":composed_layout}))
+            )
+            .await
+            .0,
+        StatusCode::CREATED
+    );
+    let after = alice
+        .call("GET", "/api/exports/settings.json", None)
+        .await
+        .1;
+    assert_eq!(after["version"], 1);
+    assert_eq!(after["profiles"][0]["layout"], composed_layout);
     let (_, csv) = alice.export_csv().await;
     let destination = Harness::new().await;
     let mut fresh = destination.client("alice").await;
@@ -4617,6 +4652,12 @@ async fn settings_restore_round_trip_relationships_receipts_and_user_isolation()
             .await
             .0,
         StatusCode::NO_CONTENT
+    );
+    let restored_profiles = fresh.call("GET", "/api/imports/profiles", None).await.1;
+    assert_eq!(restored_profiles[0]["layout"], composed_layout);
+    assert_eq!(
+        restored_profiles[1]["layout"],
+        fixture["profiles"][0]["layout"]
     );
     assert_eq!(
         fresh

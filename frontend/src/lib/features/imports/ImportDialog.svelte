@@ -12,6 +12,7 @@
   import { money } from '#lib/money.ts';
   import ImportMapping from './ImportMapping.svelte';
   import ImportReviewRow from './ImportReviewRow.svelte';
+  import { descriptionHeaders } from './layout.ts';
   import { importSelection } from './selection.ts';
   import type {
     ClassificationCatalog,
@@ -177,7 +178,7 @@
       const headers = [
         chosen.layout.date,
         chosen.layout.amount,
-        chosen.layout.description,
+        ...descriptionHeaders(chosen.layout),
         chosen.layout.external_id,
       ].filter(Boolean);
       if (headers.some((header) => sample.headers.filter((value) => value === header).length !== 1))
@@ -573,8 +574,9 @@
             Reload profiles
           </button>
           {#if profile}<p class="muted">
-              Date: {profile.layout.date} · Amount: {profile.layout.amount} · Description: {profile
-                .layout.description}
+              Date: {profile.layout.date} · Amount: {profile.layout.amount} · Description: {descriptionHeaders(
+                profile.layout,
+              ).join(' — ')}
             </p>
             <button
               type="button"

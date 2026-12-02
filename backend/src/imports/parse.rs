@@ -1,4 +1,4 @@
-use super::profiles::Layout;
+use super::profiles::{Layout, MAX_COLUMNS};
 use crate::{
     domain,
     error::{AppError, Result},
@@ -116,7 +116,7 @@ fn records(input: &str, delimiter: &str) -> Result<(Vec<String>, Vec<csv::String
         .map(str::to_owned)
         .collect::<Vec<_>>();
     if headers.is_empty()
-        || headers.len() > 100
+        || headers.len() > MAX_COLUMNS
         || headers
             .iter()
             .any(|h| h.trim().is_empty() || h.chars().count() > 200)
@@ -215,7 +215,10 @@ pub fn mapped(input: &str, layout: &Layout) -> Result<Vec<Row>> {
     layout.validate()?;
     let (headers, records) = records(input, &layout.delimiter)?;
     let date = column(&headers, &layout.date)?;
-    let description = column(&headers, &layout.description)?;
+    let descriptions = layout
+        .description_headers()
+        .map(|header| column(&headers, header))
+        .collect::<Result<Vec<_>>>()?;
     let value = column(&headers, &layout.amount)?;
     let external = layout
         .external_id
@@ -235,7 +238,12 @@ pub fn mapped(input: &str, layout: &Layout) -> Result<Vec<Row>> {
                 portable: None,
                 record: i + 2,
                 date: record[date].trim().into(),
-                description: record[description].trim().into(),
+                description: descriptions
+                    .iter()
+                    .map(|&index| record[index].trim())
+                    .filter(|text| !text.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" — "),
                 external_id: external.map_or("", |i| record[i].trim()).into(),
                 amount_cents: String::new(),
                 cents: 0,
@@ -275,6 +283,7 @@ mod tests {
             date: "Booking date".into(),
             amount: "Value".into(),
             description: "Name".into(),
+            description_extra: Vec::new(),
             external_id: Some("ID".into()),
             delimiter: ";".into(),
             date_format: "DD.MM.YYYY".into(),
@@ -350,6 +359,39 @@ mod tests {
         invalid = layout.clone();
         invalid.amount = "Name".into();
         assert!(invalid.validate().is_err());
+    }
+
+    #[test]
+    fn mapped_descriptions_join_nonblank_values_in_profile_order() {
+        let mut layout = layout();
+        layout.description_extra = vec!["Detail".into(), "Reference".into()];
+        let csv = concat!(
+            "Value;Reference;Detail;Booking date;Name;ID\n",
+            "1;Order 123; Retail ;03.11.2026; Example Shop ;a\n",
+            "2;;  ;04.11.2026;Next Shop;b\n",
+            "3;Order 456;;05.11.2026;  ;c\n",
+            "4; ; ;06.11.2026;;d\n"
+        );
+        let rows = mapped(csv, &layout).unwrap();
+        assert_eq!(
+            rows.iter()
+                .map(|row| row.description.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "Example Shop — Retail — Order 123",
+                "Next Shop",
+                "Order 456",
+                ""
+            ]
+        );
+        assert!(rows.iter().all(|row| row.error.is_none()));
+        for header in ["Other", "ID", "Name", "Reference"] {
+            let mut invalid = layout.clone();
+            invalid.description_extra.push(header.into());
+            assert!(mapped(csv, &invalid).is_err(), "accepted {header}");
+        }
+        let ambiguous = "Value;Reference;Detail;Booking date;Name;ID;Detail\n1;Order;One;03.11.2026;Shop;a;Two\n";
+        assert!(mapped(ambiguous, &layout).is_err());
     }
 
     #[test]
