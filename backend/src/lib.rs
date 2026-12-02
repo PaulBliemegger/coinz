@@ -116,18 +116,22 @@ pub async fn app(
         .route("/budgets/{month}", get(budgets::get).put(budgets::save))
         .route("/insights/trends", get(reports::trends::get))
         .route("/insights/split", get(reports::split::get))
-        .route(
-            "/imports/profiles",
-            get(imports::profiles::list).post(imports::profiles::create),
-        )
-        .route(
-            "/imports/profiles/{id}",
-            axum::routing::put(imports::profiles::update),
-        )
         .route("/imports/history", get(imports::history::list))
         .route("/imports/history/{id}", get(imports::history::detail))
         .fallback(|| async { crate::error::AppError::not_found() })
         .layer(RequestBodyLimitLayer::new(16 * 1024))
+        .merge(
+            Router::new()
+                .route(
+                    "/imports/profiles",
+                    get(imports::profiles::list).post(imports::profiles::create),
+                )
+                .route(
+                    "/imports/profiles/{id}",
+                    axum::routing::put(imports::profiles::update),
+                )
+                .layer(RequestBodyLimitLayer::new(128 * 1024)),
+        )
         .merge(
             Router::new()
                 .route(

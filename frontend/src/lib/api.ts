@@ -196,6 +196,7 @@ export interface ImportLayout {
   date: string;
   amount: string;
   description: string;
+  description_extra?: string[];
   external_id: string | null;
   delimiter: ',' | ';';
   date_format: 'YYYY-MM-DD' | 'DD.MM.YYYY' | 'DD/MM/YYYY';

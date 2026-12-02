@@ -601,7 +601,7 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await dialog.getByLabel('New source name').fill(source);
   await dialog.getByRole('button', { name: 'Create import source', exact: true }).click();
   const csv =
-    'Booking date;Value;Counterparty;ID\n03.11.2026;-1.234,56;Example Cafe;a\n04.11.2026;2,01;;b\n';
+    'Booking date;Value;Booking detail;Counterparty;ID\n03.11.2026;-1.234,56;Order 123;Example Cafe;a\n04.11.2026;2,01; ; ;b\n';
   const upload = { name: 'synthetic-profile.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) };
   await dialog.getByLabel('CSV file').setInputFiles(upload);
   await expect(dialog.getByLabel('Import profile', { exact: true })).toBeEnabled();
@@ -611,12 +611,13 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await dialog.getByLabel('Date format', { exact: true }).selectOption('DD.MM.YYYY');
   await dialog.getByLabel('Decimal separator', { exact: true }).selectOption(',');
   await dialog.getByLabel('Grouping separator', { exact: true }).selectOption('.');
-  for (const header of ['Booking date', 'Value', 'Counterparty']) {
+  for (const header of ['Booking date', 'Value', 'Counterparty', 'Booking detail']) {
     const button = dialog.getByRole('columnheader').filter({ hasText: header }).getByRole('button');
     await button.focus();
     await page.keyboard.press('Enter');
   }
   await expect(dialog.getByText(/All three fields mapped/)).toBeVisible();
+  await expect(dialog.getByText('Example Cafe — Order 123', { exact: true })).toBeVisible();
   await dialog.getByLabel('External transaction ID (optional)').selectOption('ID');
   const profileName = `Guided profile ${info.project.name}`;
   await dialog.getByLabel('Profile name', { exact: true }).fill(profileName);
@@ -648,7 +649,7 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await dialog
     .getByRole('checkbox', { name: 'Include Synthetic reimbursement', exact: true })
     .check();
-  await dialog.getByRole('button', { name: 'Example Cafe', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Example Cafe — Order 123', exact: true }).click();
   await dialog.getByLabel('Description', { exact: true }).fill('Lunch with Sam');
   await dialog.getByRole('button', { name: 'Save description', exact: true }).click();
   await dialog.getByRole('button', { name: 'Check column mapping', exact: true }).click();
@@ -675,6 +676,24 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
     dialog.getByRole('button', { name: 'Import 0 entries', exact: true }),
   ).toBeDisabled();
   await expect(dialog.getByRole('heading', { name: 'Map columns', exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close import', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  dialog = page.getByRole('dialog', { name: 'Import CSV' });
+  await dialog.getByLabel('CSV file').setInputFiles({
+    ...upload,
+    buffer: Buffer.from(csv.replace('Booking detail', 'Renamed header')),
+  });
+  await expect(dialog.getByLabel('Import profile', { exact: true })).toBeEnabled();
+  await dialog.getByLabel('Import profile', { exact: true }).selectOption({ label: profileName });
+  await expect(dialog.getByRole('alert')).toContainText('A mapped column is missing or ambiguous');
+  await expect(dialog.getByRole('button', { name: 'Review entries', exact: true })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Check column mapping', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Remove Booking detail from Description' }).click();
+  await expect(dialog.getByText('Example Cafe', { exact: true }).last()).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Save changes & review', exact: true }),
+  ).toBeEnabled();
   await dialog.getByRole('button', { name: 'Close import', exact: true }).click();
 });
 
@@ -718,6 +737,18 @@ test('Imports manages profile column names without uploading or changing history
   );
   await profiles.getByLabel('Profile name', { exact: true }).fill(`${name} updated`);
   await profiles.getByLabel('Description column', { exact: true }).fill('Reference');
+  const addColumn = profiles.getByRole('button', { name: 'Add description column', exact: true });
+  await addColumn.click();
+  await expect(profiles.getByLabel('Description column 2', { exact: true })).toBeFocused();
+  await profiles.getByLabel('Description column 2', { exact: true }).fill('Counterparty');
+  await addColumn.click();
+  await profiles.getByLabel('Description column 3', { exact: true }).fill('Booking detail');
+  await profiles.getByRole('button', { name: 'Remove description column 2', exact: true }).click();
+  await expect(profiles.getByLabel('Description column 2', { exact: true })).toHaveValue(
+    'Booking detail',
+  );
+  await addColumn.click();
+  await profiles.getByLabel('Description column 3', { exact: true }).fill('Counterparty');
   await page.screenshot({ path: info.outputPath('profile-editor-light.png'), fullPage: true });
   await page.evaluate(() => {
     document.documentElement.dataset.appearance = 'dark';
@@ -730,6 +761,7 @@ test('Imports manages profile column names without uploading or changing history
   expect(updated.name).toBe(`${name} updated`);
   expect(updated.revision).toBe(original.revision + 1);
   expect(updated.layout.description).toBe('Reference');
+  expect(updated.layout.description_extra).toEqual(['Booking detail', 'Counterparty']);
   expect(await (await page.request.get('/api/imports/history')).json()).toEqual(historyBefore);
   expect((await (await page.request.get('/api/entries')).json()).entries).toHaveLength(0);
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
@@ -738,7 +770,7 @@ test('Imports manages profile column names without uploading or changing history
   await dialog
     .getByLabel('Import profile', { exact: true })
     .selectOption({ label: `${name} updated` });
-  await expect(dialog).toContainText('Description: Reference');
+  await expect(dialog).toContainText('Description: Reference — Booking detail — Counterparty');
   await dialog.getByRole('button', { name: 'Close import', exact: true }).click();
 });
 

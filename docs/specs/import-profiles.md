@@ -21,30 +21,27 @@ They are not required for the first version.
 ## Description and saved entries
 
 Use one **Description** field, following the saved-entry requirements in the
-[manual-ledger spec](manual-ledger.md#entries-and-reporting). A bank CSV need not
-have a column literally named Description: a Name, Counterparty or Reference
-column can supply readable text, such as **Example Cafe**. No separate structured
-counterparty or payment-reason field is required. Manual entry stays unchanged.
+[manual-ledger spec](manual-ledger.md#entries-and-reporting). Map one or more
+CSV columns, such as Counterparty and Booking detail. The importer trims each
+value, skips blanks, and joins the remaining values with ` — ` in profile order.
+For example, **Example Shop** and **Order 123** become **Example Shop — Order
+123**. A single nonblank value appears on its own.
 
-All three primary column mappings are required. If the mapped text cell is blank
-or too long, the row needs an edited description in review before it can be added,
-or it can be left for later. Never invent a **No description** placeholder.
-Description edits affect new entries, while original imported text remains matching
-evidence; see [description editing](#description-editing).
+Date, Amount, and at least one Description column are required. If every
+selected description value is blank or the result exceeds 200 characters, add
+or edit the description in review before importing the row. The original combined
+description remains matching evidence. See [description editing](#description-editing).
 
-Source remains separate provenance identifying an export stream. Structured
-counterparties, profiles without a text-column mapping, text composition and
-fallback chains remain deferred.
+Source remains separate provenance identifying an export stream.
 
 ## Import workflow
 
 1. Start an import, select a CSV, and choose or create a source as today.
 2. Choose an existing named profile or create a new one within the import flow.
-3. For a new profile, show the CSV headers with sample values. Map date, amount,
-   and the column to use as Description, which may be named `Counterparty`, `Name`,
-   or `Reference` in the file. Optionally map a stable external transaction ID.
-   Unmapped columns are ignored. All three main mappings are required to confirm
-   the profile; blank cells can be resolved during entry review.
+3. For a new profile, show the CSV headers with sample values. Map Date, Amount,
+   one or more Description columns, and an optional stable external transaction
+   ID. Unmapped columns are ignored. Blank descriptions can be supplied during
+   entry review.
 4. Show representative interpreted rows so the user can verify dates, amounts,
    income/expense signs, and text. The user explicitly confirms the profile
    layout and interpretation and saves it with a name for reuse.
@@ -107,10 +104,9 @@ profiles do not add currency conversion or make mixed-currency exports valid.
 The Imports tab has a collapsible **Import profiles** section alongside history.
 List owned profiles with their names, primary mappings and reading presets. **New
 profile** and **Edit** open an inline form for the name, exact CSV header names
-(Date, Amount, Description, optional External ID) and the existing parsing presets.
-No file, sample values, source or visual picker is needed. Header spelling, spaces
-and capital letters matter; the actual file compatibility check still happens at
-import time. A text column named Name or Counterparty can supply Description.
+and reading presets. Use **Add description column** to enter additional headers in
+order. Header spelling, spaces and capital letters matter. Coinz checks file
+compatibility at import time.
 
 Saving creates a profile or updates its stable identity with revision checking.
 It creates no entries, provenance or import-history batch and never rewrites past
@@ -165,11 +161,12 @@ from the existing file-free profile editor in Imports.
 - Show a real CSV table with headers and representative original values. Display
   empty cells explicitly and identify that the table shows a sample, not all rows.
 - Above the table, show three field controls: Date, Amount, Description, each with
-  its assigned CSV header or **Choose column**. Clearly mark the current field
+  its assigned CSV headers or **Choose column**. Clearly mark the current field
   and progress, for example **1 of 3 mapped**.
 - Prompt **Choose the Date column**. Activating a header assigns it and advances
-  to Amount, then Description. For Description, explain that a name, counterparty,
-  or reference column is suitable. No dedicated counterparty input is shown.
+  to Amount, then Description. Select Description headers in display order and
+  select a mapped Description header again to remove it. Remove a missing or
+  ambiguous Description header using the action above the table.
 - Give Date a blue tint, Amount an ochre tint, and Description a plum tint,
   shared by their numbered field controls, header badges and column highlights.
   Keep text labels and active-field outlines so colour is never the only cue.
@@ -177,14 +174,12 @@ from the existing file-free profile editor in Imports.
   stack controls and panels on phones. Selecting a column configures a mapping,
   not an import-row selection.
 - Keep the CSV table connected with vertical column borders. Available headings
-  show **Do I describe Date/Amount/Description?** for the active field, without
-  separate button boxes or pulsing. Hovering or focusing a heading highlights its
+  show the mapping action for the active field. Hovering or focusing a heading highlights its
   whole column; native keyboard focus remains visible. On phones, keep these
   interactive headers visible and clickable inside the horizontally scrollable
   sample table; do not transform the sample into headerless cards.
-- Allow direct remapping by activating any of the three field controls. After all
-  mappings are complete, show that state rather than silently assigning another
-  field when a header is clicked.
+- Allow direct remapping by activating any of the three field controls. Show
+  when the mapping is complete and keep Description active for further selection.
 - Place date, decimal/grouping, and delimiter settings in an expandable **Reading
   the values** section. Keep sign conventions and EUR interpretation visible when
   those settings are open. Interpretation remains explicit, not guessed per row.
@@ -216,7 +211,7 @@ text. Support header activation by keyboard and comfortable touch targets.
 
 ## Description editing
 
-Prefill Description from the selected CSV column and allow adding or changing it
+Prefill Description from the selected CSV columns and allow adding or changing it
 inline in import review. A user can replace **Example
 Cafe** with **Lunch with Sam**, or leave the imported name as it is. Existing inline
 entry editing provides the same opportunity after import. This does not require a
@@ -283,9 +278,10 @@ verification limits are listed below; all fixtures are wholly synthetic.
 | Map the CSV's `Name` or `Counterparty` column to Description | Its nonempty value is a sufficient description for income or expense; no separate reason is required |
 | Manually enter `Lunch with Sam` | Save with date and amount without requiring a separate counterparty |
 | The file has no column named `Description` | Another suitable text column can supply Description |
-| The mapped text cell is blank | The row cannot be added until text is supplied; it can be left out for later |
+| Map Counterparty, then Booking detail | `Example Shop` and `Order 123` appear as `Example Shop — Order 123`, even when the file lists the headers in the opposite order |
+| One or more mapped cells are blank | Skip blanks and join the remaining values. If all are blank, supply a description in review or leave the row out |
 | Add or change a description during review | The new entry gets that description at commit; repeat import still uses original evidence |
-| Map Date, then Amount, then Description | Each header click assigns the active field and advances; all three assignments remain visible and revisitable |
+| Map Date, then Amount, then Description | Date and Amount advance to the next field. Description stays active so additional headers can be selected in order |
 | Cancel description editing or the whole import | Draft text changes do not write any ledger entry |
 | Change a mapping after editing descriptions | Warn before clearing drafts/selections; rebuild preview after confirmation |
 | Use a saved compatible profile | Go straight to review without repeating column setup |
@@ -302,7 +298,7 @@ verification limits are listed below; all fixtures are wholly synthetic.
 ## Other deferred work and remaining design choices
 
 - Separate debit/credit columns, unsigned amounts plus a direction column,
-  multi-column text composition, and other transformations.
+  and other transformations.
 - Additional date/number conventions, encodings and delimiter detection remain deferred;
   the implemented presets do not imply arbitrary bank-export support.
 - Structured counterparty metadata, profiles without any description-column
@@ -330,12 +326,14 @@ require CSRF and Origin validation through the existing middleware.
 | `POST /api/imports/preview` | Existing import request plus `profile_id` and `profile_revision`; a draft `layout` instead is allowed only for mapping preview |
 | `POST /api/imports/commit` | Existing import request plus saved `profile_id`, `profile_revision`, optional `descriptions` keyed by record number |
 
-A layout contains header names `date`, `amount`, `description`, nullable
+A layout contains header names `date`, `amount`, `description`, optional
+`description_extra` (an ordered array of headers after `description`), nullable
 `external_id`, and explicit `delimiter`, `date_format`, `decimal`, `grouping`.
-Mapped fields use distinct headers; missing/ambiguous mapped headers reject preview
-and commit. Unmapped columns remain ignored. Sample requests share CSV bounds
-and structural validation with mapped parsing. The CSV endpoints have the existing
-2 MiB JSON limit; profile operations retain 16 KiB.
+Existing single-column layouts remain valid with `description_extra` omitted.
+All mapped headers must be distinct. Missing or ambiguous mapped headers reject
+preview and commit. Sample requests share CSV bounds and structural validation
+with mapped parsing. The CSV endpoints accept up to 2 MiB of JSON and profile
+operations accept up to 128 KiB.
 
 Both preview and commit reparse the upload. At commit, profile revision checking
 and duplicate revalidation run under the same SQLite write lock. Stale revisions
@@ -348,8 +346,9 @@ including batch history and evidence.
 
 ## Verification
 
-`backend/src/imports/parse.rs` tests reordered/missing/ambiguous headers, explicit
-date presets, grouped exact cents, invalid precision/signs/overflow, and blank text.
+`backend/src/imports/parse.rs` tests reordered, missing, and ambiguous headers,
+ordered description composition, blank values, explicit date presets, grouped
+exact cents, and invalid precision, signs, or overflow.
 `backend/tests/ledger.rs` adds temporary-database profile ownership/CSRF, revision,
 immutable evidence, atomic description validation, original-field matching, and
 cross-profile/repeated-file regressions. Existing import/history/concurrency tests
@@ -359,5 +358,6 @@ covers description eligibility with exact selection totals.
 The desktop/phone Playwright journeys include profile creation/editing without a
 file, Cancel/Escape, stable IDs/revisions, picker reuse, unchanged history, and
 light/dark editor screenshots. They also include keyboard header mapping, semicolon
-and explicit parsing presets, description Save/Cancel/Escape, draft-discard warning,
+and explicit parsing presets, ordered Description selection, repair of missing
+description headers, description Save/Cancel/Escape, draft-discard warning,
 saved-profile reuse, repeat import after edits, and light/dark synthetic screenshots.
