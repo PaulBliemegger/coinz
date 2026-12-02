@@ -113,8 +113,9 @@ The initial [PR reference][ci-pr-baseline] used 4m 41s of runner time and took
 Full checks (4m 19s), arm64 (3m 25s), amd64 (4m 02s), and publishing (21s).
 It took 8m 48s elapsed. Rust cache restore and save took 17s and 9s on the PR,
 and 10s and 6s on the push. Full Chromium setup took 34s and 41s respectively,
-including system packages. The two initial image jobs spent about 5.6s and 3.2s
-building the frontend, plus package setup. They did not have warm image caches.
+including system packages. The two image jobs imported their BuildKit caches.
+They spent about 5.6s (arm64) and 3.2s (amd64) building the frontend, plus package
+setup, and recompiled Rust dependencies after backend source changes.
 The checked frontend compressed to about 112 KiB in a local archive test.
 GitHub upload and download timings determine the net savings from reuse.
 

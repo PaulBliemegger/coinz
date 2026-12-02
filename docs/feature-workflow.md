@@ -34,10 +34,10 @@ independent review; a fresh review is optional for risky changes.
 
 When authorized to open a pull request, use a feature branch and open one PR per
 issue against `dev`. Summarize the implemented behavior and the checks run in the
-PR description. A single commit's message can supply the change summary; for
-several commits, summarize their combined effect. The owner reviews the PR,
-checks it locally, and merges it to `dev`. Agents publish the feature branch for
-review; pushes to `dev` and merges remain with the owner under this workflow.
+PR description. A single commit's message can supply the change summary. For
+several commits, summarize their combined effect. Agents publish the feature
+branch for review. The owner reviews the PR, checks it locally, and merges it
+to `dev`.
 
 ## Hand over unfinished work
 
