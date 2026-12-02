@@ -146,11 +146,33 @@ Pass these environment variables directly to the process, or in Compose's
 | `COINZ_ORIGIN` | `http://localhost:3000` | Exact browser origin for write requests |
 | `COINZ_STATIC_DIR` | `frontend/build` | Built frontend; container uses `/app/frontend` |
 | `COINZ_COOKIE_SECURE` | `false` | Set `true` when accessed through HTTPS |
-| `RUST_LOG` | `coinz=info,tower_http=info` | Backend logging filter |
+| `RUST_LOG` | `coinz=info` | [Coinz logging filter](#logs-and-request-failures) |
 
 Passwords can also be supplied via stdin using `create-user USER --password-stdin`.
 Use that with a password manager or secret source; avoid putting passwords in
 command arguments or shell history.
+
+## Logs and request failures
+
+Coinz writes to container stdout. In Dozzle or `docker compose logs -f coinz`,
+look for startup and readiness at `INFO`, and `HTTP request failed` at `ERROR`
+for 5xx responses. Each failed request has one event with the HTTP method,
+matched route template, response status, elapsed milliseconds, and a safe error
+category such as `database`. Paths without a matched template use `unmatched`.
+Startup failures include the failed stage, such as `database_init` or `listener_bind`.
+
+Successful requests, routine 4xx responses and successful health probes are
+quiet by default. To see their status and timing while investigating an issue,
+set `RUST_LOG: coinz=debug` in the Compose `environment` section and recreate the
+container with `docker compose up -d coinz`. Remove the override and recreate it
+again when finished. Coinz keeps the same fields at every verbosity. Dependency
+diagnostics are suppressed because they can include private request or database
+details. Request logs omit query strings, raw paths, bodies, credentials, cookies,
+tokens and financial data.
+
+If the failure occurs before a request reaches Coinz, investigate it in the
+reverse proxy or client. A 5xx response generated there may have no corresponding
+Coinz event.
 
 ## Private runtime
 

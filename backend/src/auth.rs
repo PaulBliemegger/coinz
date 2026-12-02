@@ -115,9 +115,9 @@ pub async fn login(
     Json(input): Json<Login>,
 ) -> Result<Json<Value>> {
     let invalid = || {
-        AppError(
+        AppError::new(
             StatusCode::UNAUTHORIZED,
-            "Username or password is incorrect.".into(),
+            "Username or password is incorrect.",
         )
     };
     if input.password.len() > 512 || input.username.len() > 80 {
@@ -181,7 +181,7 @@ pub async fn csrf(
             .get("origin")
             .is_none_or(|value| value.to_str().is_ok_and(|origin| origin == state.origin));
         if !origin_ok {
-            return Err(AppError(
+            return Err(AppError::new(
                 StatusCode::FORBIDDEN,
                 format!(
                     "This address does not match the configured app address. Open {} and try again.",
@@ -194,9 +194,9 @@ pub async fn csrf(
             .zip(supplied)
             .is_none_or(|(a, b)| a != b)
         {
-            return Err(AppError(
+            return Err(AppError::new(
                 StatusCode::FORBIDDEN,
-                "Your session changed. Refresh the page and try again.".into(),
+                "Your session changed. Refresh the page and try again.",
             ));
         }
     }

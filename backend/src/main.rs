@@ -2,9 +2,17 @@ use clap::{Parser, Subcommand};
 use coinz::{Config, auth, db};
 use std::{
     io::{self, Read},
-    path::PathBuf,
+    path::{Path, PathBuf},
+    process::ExitCode,
 };
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::{
+    EnvFilter,
+    filter::{FilterExt, filter_fn},
+    fmt::MakeWriter,
+    prelude::*,
+};
+
+const DEFAULT_LOG: &str = "coinz=info";
 
 #[derive(Parser)]
 #[command(version, about = "A little clarity for your coinz")]
@@ -38,20 +46,16 @@ enum Command {
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "coinz=info,tower_http=info".into()),
-        )
-        .init();
+async fn main() -> Result<ExitCode, Box<dyn std::error::Error + Send + Sync>> {
+    let verbosity = EnvFilter::try_from_default_env().unwrap_or_else(|_| DEFAULT_LOG.into());
+    logging_subscriber(verbosity, io::stdout).init();
     let args = Cli::parse();
-    let pool = db::connect(&args.data_dir).await?;
     match args.command {
         Command::CreateUser {
             username,
             password_stdin,
         } => {
+            let pool = db::connect(&args.data_dir).await?;
             let password = if password_stdin {
                 let mut password = String::new();
                 io::stdin().take(1024).read_to_string(&mut password)?;
@@ -72,31 +76,67 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             static_dir,
             secure_cookie,
         } => {
-            let origin = origin.trim_end_matches('/').to_owned();
-            let parsed: axum::http::Uri = origin.parse()?;
-            if !matches!(parsed.scheme_str(), Some("http" | "https"))
-                || parsed.authority().is_none()
-                || parsed.path() != "/"
-            {
-                return Err("COINZ_ORIGIN must be an http(s) origin without a path.".into());
-            }
-            let app = coinz::app(
-                pool,
+            tracing::info!("coinz is starting");
+            if let Err(error_category) = serve(
+                &args.data_dir,
+                &bind,
                 Config {
-                    origin,
+                    origin: origin.trim_end_matches('/').to_owned(),
                     secure_cookie,
                     static_dir,
                 },
             )
-            .await?;
-            let listener = tokio::net::TcpListener::bind(&bind).await?;
-            tracing::info!(%bind, "coinz is ready");
-            axum::serve(listener, app)
-                .with_graceful_shutdown(async {
-                    let _ = tokio::signal::ctrl_c().await;
-                })
-                .await?;
+            .await
+            {
+                tracing::error!(error_category, "coinz server failed");
+                return Ok(ExitCode::FAILURE);
+            }
         }
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
+
+fn logging_subscriber(
+    verbosity: EnvFilter,
+    writer: impl for<'a> MakeWriter<'a> + Send + Sync + 'static,
+) -> impl tracing::Subscriber + Send + Sync {
+    tracing_subscriber::registry().with(
+        tracing_subscriber::fmt::layer()
+            .with_ansi(false)
+            .with_writer(writer)
+            .with_filter(
+                // Dependency diagnostics can print session data, SQL details, or raw request URIs.
+                filter_fn(|metadata| {
+                    metadata.target() == "coinz" || metadata.target().starts_with("coinz::")
+                })
+                .and(verbosity),
+            ),
+    )
+}
+
+async fn serve(data_dir: &Path, bind: &str, config: Config) -> Result<(), &'static str> {
+    let origin: axum::http::Uri = config.origin.parse().map_err(|_| "invalid_origin")?;
+    if !matches!(origin.scheme_str(), Some("http" | "https"))
+        || origin.authority().is_none()
+        || origin.path() != "/"
+    {
+        return Err("invalid_origin");
+    }
+    let pool = db::connect(data_dir).await.map_err(|_| "database_init")?;
+    let app = coinz::app(pool, config).await.map_err(|_| "app_init")?;
+    let listener = tokio::net::TcpListener::bind(bind)
+        .await
+        .map_err(|_| "listener_bind")?;
+    let listen_address = listener.local_addr().map_err(|_| "listener_address")?;
+    tracing::info!(%listen_address, "coinz is ready");
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await
+        .map_err(|_| "serve")
+}
+
+#[cfg(test)]
+#[path = "main/tests.rs"]
+mod tests;
