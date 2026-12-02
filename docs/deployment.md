@@ -63,7 +63,9 @@ repository settings are separate from the workflow; inspect them in GitHub to
 confirm the active policy. See [GitHub's protected branch documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
 
 After successful checks on a `dev` push, native GitHub-hosted x86 and ARM runners
-build `linux/amd64` and `linux/arm64` images. Each image must start against a fresh
+build `linux/amd64` and `linux/arm64` images. Both use the static frontend that
+passed browser checks in the same workflow run. A local Docker build generates
+its own frontend. Each image must start against a fresh
 disposable database, serve the API and static UI, create a synthetic user, and
 restart successfully. The smoke test uses no network and cleans up its container
 and anonymous data volume. Both images must pass before the combined tags publish:
@@ -94,8 +96,43 @@ for initial performance feedback; no load-test infrastructure is required.
 
 The workflow definition describes intended checks and publishing. Verify that the
 run for your selected commit actually completed and published its combined image.
-Build durations appear in Actions; no Pi runtime performance measurements have
-been collected yet.
+
+### CI timing and caches
+
+Full checks reuse the same Rust cache key across changes that leave the backend
+inputs unchanged. The cache matches the runner OS and architecture, toolchain,
+manifests, and lockfile before falling back to an earlier backend revision. CI
+installs only the headless Chromium shell and its system dependencies. The pnpm
+store is uncached because the measured package install took about four seconds.
+Each image builder has a separate BuildKit cache for compiled Rust dependencies.
+Source edits rebuild the app against those dependencies. Cargo manifest, lockfile,
+or toolchain changes invalidate the dependency layer.
+
+The initial [PR reference][ci-pr-baseline] used 4m 41s of runner time and took
+4m 44s elapsed. The [dev push reference][ci-dev-baseline] used 12m 07s across
+Full checks (4m 19s), arm64 (3m 25s), amd64 (4m 02s), and publishing (21s).
+It took 8m 48s elapsed. Rust cache restore and save took 17s and 9s on the PR,
+and 10s and 6s on the push. Full Chromium setup took 34s and 41s respectively,
+including system packages. The two image jobs imported their BuildKit caches.
+They spent about 5.6s (arm64) and 3.2s (amd64) building the frontend, plus package
+setup, and recompiled Rust dependencies after backend source changes.
+The checked frontend compressed to about 112 KiB in a local archive test.
+GitHub upload and download timings determine the net savings from reuse.
+
+These are historical references from PR #15 and its merge, which included frontend
+and backend changes. To measure warm performance, compare frontend-only and
+backend-only changes separately on both PRs and `dev` pushes. Sum the durations of
+the jobs that ran for total runner time and use workflow start through the final
+job completion for elapsed time. Include the frontend upload and both downloads
+when comparing transfer costs with avoided image rebuilds. Record a cold-cache
+run separately, and check that source changes reuse the dependency layer while
+lockfile and toolchain changes rebuild it. [Issue #17][ci-timing-issue] tracks
+the timing comparisons and the 20% warm `dev` runner-time target. The owner
+performs `dev` merges and pushes.
+
+[ci-pr-baseline]: https://github.com/PaulBliemegger/coinz/actions/runs/45508167960
+[ci-dev-baseline]: https://github.com/PaulBliemegger/coinz/actions/runs/45509095765
+[ci-timing-issue]: https://github.com/PaulBliemegger/coinz/issues/17
 
 ## Configuration
 

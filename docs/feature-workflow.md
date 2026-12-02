@@ -30,6 +30,15 @@ preservation, stale state, accessibility and test coverage as applicable. Fix
 findings and rerun affected checks. A self-review does not constitute an
 independent review; a fresh review is optional for risky changes.
 
+## Hand off a pull request
+
+When authorized to open a pull request, use a feature branch and open one PR per
+issue against `dev`. Summarize the implemented behavior and the checks run in the
+PR description. A single commit's message can supply the change summary. For
+several commits, summarize their combined effect. Agents publish the feature
+branch for review. The owner reviews the PR, checks it locally, and merges it
+to `dev`.
+
 ## Hand over unfinished work
 
 The feature spec is the durable product record. Only when work is unfinished,
