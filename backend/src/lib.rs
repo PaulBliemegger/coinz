@@ -14,18 +14,18 @@ pub mod settings_portability;
 use axum::{
     Router,
     body::Body,
-    http::{HeaderValue, Request},
+    extract::MatchedPath,
+    http::{HeaderValue, Method, Request},
     middleware::{self, Next},
     response::Response,
     routing::{get, post},
 };
 use sqlx::SqlitePool;
-use std::path::PathBuf;
+use std::{path::PathBuf, time::Instant};
 use time::Duration;
 use tower_http::{
     limit::RequestBodyLimitLayer,
     services::{ServeDir, ServeFile},
-    trace::TraceLayer,
 };
 use tower_sessions::{ExpiredDeletion, Expiry, SessionManagerLayer, cookie::SameSite};
 use tower_sessions_sqlx_store::SqliteStore;
@@ -171,8 +171,47 @@ pub async fn app(
         .fallback_service(ServeDir::new(config.static_dir).not_found_service(ServeFile::new(index)))
         .with_state(state)
         .layer(session_layer)
-        .layer(TraceLayer::new_for_http())
+        .layer(middleware::from_fn(log_request))
         .layer(middleware::from_fn(security_headers)))
+}
+
+async fn log_request(request: Request<Body>, next: Next) -> Response {
+    let started = Instant::now();
+    let method = match *request.method() {
+        Method::GET => "GET",
+        Method::HEAD => "HEAD",
+        Method::POST => "POST",
+        Method::PUT => "PUT",
+        Method::DELETE => "DELETE",
+        Method::CONNECT => "CONNECT",
+        Method::OPTIONS => "OPTIONS",
+        Method::TRACE => "TRACE",
+        Method::PATCH => "PATCH",
+        _ => "OTHER",
+    };
+    let route = request.extensions().get::<MatchedPath>().cloned();
+    let response = next.run(request).await;
+    let route = route.as_ref().map_or("unmatched", MatchedPath::as_str);
+    let status = response.status().as_u16();
+    let elapsed_ms = started.elapsed().as_millis() as u64;
+    if response.status().is_server_error() {
+        let error_category = response
+            .extensions()
+            .get::<error::ErrorCategory>()
+            .map_or("server_error", |category| category.as_str());
+        // One event contains the classification and request context. No raw error is logged.
+        tracing::error!(
+            method,
+            route,
+            status,
+            elapsed_ms,
+            error_category,
+            "HTTP request failed"
+        );
+    } else {
+        tracing::debug!(method, route, status, elapsed_ms, "HTTP request completed");
+    }
+    response
 }
 
 async fn no_cache(request: Request<Body>, next: Next) -> Response {
