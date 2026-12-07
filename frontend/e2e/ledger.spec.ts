@@ -110,9 +110,16 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await page.screenshot({ path: info.outputPath('dashboard-light.png'), fullPage: true });
   await page.getByRole('link', { name: 'View all' }).click();
   await expect(page.getByRole('radio', { name: 'Custom', exact: true })).toBeChecked();
+  const salaryRow = page.getByRole('button', { name: 'Change amount: Salary', exact: true });
+  const salaryPosition = () =>
+    salaryRow.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+  const positionBeforeEditing = await salaryPosition();
   await page
     .getByRole('button', { name: 'Change amount: A very precise lunch', exact: true })
     .click();
+  await expect(page.getByLabel('Amount', { exact: true })).toBeFocused();
+  expect(await salaryPosition()).toBeCloseTo(positionBeforeEditing);
+  await page.screenshot({ path: info.outputPath('amount-editor.png'), fullPage: true });
   await page
     .getByRole('list', { name: 'Recorded entries' })
     .getByLabel('Amount', { exact: true })
@@ -421,7 +428,7 @@ test('row backgrounds and round selectors toggle independently of inline editing
   await add(page, 'Selection example', '4.25', '2026-11-03');
   await page.getByRole('link', { name: 'View all' }).click();
   const row = page.locator('.entry-row').filter({
-    has: page.getByRole('button', { name: 'Change description: Selection example', exact: true }),
+    has: page.getByRole('checkbox', { name: 'Select Selection example', exact: true }),
   });
   const checkbox = row.getByRole('checkbox', { name: 'Select Selection example', exact: true });
   const background = async () => {

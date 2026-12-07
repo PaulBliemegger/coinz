@@ -77,9 +77,11 @@ keep their entered meaning; the app does not infer a transfer or linked refund.
 Compact rows keep description and date/source metadata close together, without
 extra disclosure panels. On fine pointers field controls have compact heights;
 coarse pointers retain 44px touch targets. Descriptions, amounts (with income/expense), dates, and sources are activated directly
-in the list. There is no Edit button or global edit mode. The inline form has
-Save/Cancel and Escape; Enter submits native single-input forms. Blur does not save. After saving, focus returns to the edited field once fresh
-results render, or to the workspace heading if the entry left the filtered results.
+in the list. The editor opens at the field or in its date/source area without
+shifting nearby rows. Use Save or Cancel, or press Escape to cancel. Enter submits
+native single-input forms. Blur does not save. After saving, focus returns to the
+edited field once fresh results render, or to the workspace heading if the entry
+left the filtered results.
 Field-specific PATCH requests avoid overwriting unrelated stale fields. Concurrent
 changes to the same field use last-write-wins; optimistic conflict detection is deferred.
 

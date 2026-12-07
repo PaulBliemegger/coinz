@@ -67,9 +67,10 @@
     await tick();
     input?.focus();
   }
-  function cancel() {
+  async function cancel() {
     field = null;
     error = '';
+    await tick();
     trigger?.focus();
   }
   async function save(event: SubmitEvent) {
@@ -93,9 +94,60 @@
   }
 </script>
 
+{#snippet fieldEditor()}
+  <form
+    class="inline-form"
+    class:amount-form={field === 'amount'}
+    onsubmit={save}
+    use:escapeToCancel={() => {
+      if (!busy) cancel();
+    }}
+  >
+    {#if field === 'source'}<label>
+        <span class="sr-only">Source</span><select bind:this={input} bind:value disabled={busy}>
+          <option value="">No source</option>{#each sources as source (source.id)}<option
+              value={source.id}
+            >
+              {source.name}
+            </option>{/each}
+        </select>
+      </label>
+    {:else}<label>
+        <span class:sr-only={field !== 'amount'}>
+          {field === 'description' ? 'Description' : field === 'amount' ? 'Amount' : 'Date'}
+        </span><input
+          bind:this={input}
+          bind:value
+          type={field === 'date' ? 'date' : 'text'}
+          inputmode={field === 'amount' ? 'decimal' : undefined}
+          maxlength={field === 'description' ? 200 : 30}
+          required
+          disabled={busy}
+        />
+      </label>{/if}
+    {#if field === 'amount'}<label>
+        Kind<select bind:value={kind} disabled={busy}>
+          <option value="expense">Expense</option><option value="income">Income</option>
+        </select>
+      </label>{/if}
+    <div class="inline-actions">
+      <button class="button primary" disabled={busy}>Save</button><button
+        type="button"
+        class="button"
+        disabled={busy}
+        onclick={cancel}
+      >
+        Cancel
+      </button>
+    </div>
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+  </form>
+{/snippet}
+
 <li
   class="entry-row"
   class:selected
+  class:editing={field !== null}
   class:selection-disabled={disabled || busy || classificationBusy}
   use:rowSelection={{ selected, disabled: disabled || busy || classificationBusy, onselect }}
 >
@@ -106,22 +158,27 @@
     disabled={disabled || busy || classificationBusy}
     {onselect}
   />
-  <div class="entry-content">
-    <button
-      type="button"
-      class="field description"
-      disabled={busy || disabled}
-      id={`entry-${entry.id}-description`}
-      aria-label={`Change description: ${entry.description}`}
-      onclick={(event) => start('description', event)}
-    >
-      {entry.description}
-    </button>
+  <div class="entry-content" class:editing-slot={field !== null && field !== 'amount'}>
+    <div class="description-slot">
+      <button
+        type="button"
+        class="field description"
+        class:editing-trigger={field === 'description'}
+        disabled={busy || disabled}
+        id={`entry-${entry.id}-description`}
+        aria-label={`Change description: ${entry.description}`}
+        onclick={(event) => start('description', event)}
+      >
+        {entry.description}
+      </button>
+      {#if field === 'description'}{@render fieldEditor()}{/if}
+    </div>
     <div class="metadata">
       <button
         type="button"
         class="field"
         disabled={busy || disabled}
+        class:editing-trigger={field === 'date'}
         id={`entry-${entry.id}-date`}
         aria-label={`Change date: ${entry.description}`}
         onclick={(event) => start('date', event)}
@@ -131,6 +188,7 @@
         type="button"
         class="field"
         disabled={busy || disabled}
+        class:editing-trigger={field === 'source'}
         id={`entry-${entry.id}-source`}
         aria-label={`Change source: ${entry.description}`}
         onclick={(event) => start('source', event)}
@@ -139,19 +197,24 @@
       </button><span>
         · {method}{entry.origin !== 'csv' && entry.csv_linked ? ' · CSV matched' : ''}
       </span>
+      {#if field === 'date' || field === 'source'}{@render fieldEditor()}{/if}
     </div>
   </div>
-  <button
-    type="button"
-    class="field amount"
-    class:income={BigInt(entry.amount_cents) > 0n}
-    disabled={busy || disabled}
-    id={`entry-${entry.id}-amount`}
-    aria-label={`Change amount: ${entry.description}`}
-    onclick={(event) => start('amount', event)}
-  >
-    {money(entry.amount_cents, true)}
-  </button>
+  <div class="amount-slot" class:editing-slot={field === 'amount'}>
+    <button
+      type="button"
+      class="field amount"
+      class:editing-trigger={field === 'amount'}
+      class:income={BigInt(entry.amount_cents) > 0n}
+      disabled={busy || disabled}
+      id={`entry-${entry.id}-amount`}
+      aria-label={`Change amount: ${entry.description}`}
+      onclick={(event) => start('amount', event)}
+    >
+      {money(entry.amount_cents, true)}
+    </button>
+    {#if field === 'amount'}{@render fieldEditor()}{/if}
+  </div>
   <div class="entry-classification">
     <ClassificationEditor
       compactUncategorized
@@ -175,52 +238,6 @@
         Create rule from this entry…
       </button>
     </div>{/if}
-  {#if field}
-    <form
-      class="inline-form"
-      onsubmit={save}
-      use:escapeToCancel={() => {
-        if (!busy) cancel();
-      }}
-    >
-      {#if field === 'source'}<label>
-          Source<select bind:this={input} bind:value disabled={busy}>
-            <option value="">No source</option>{#each sources as source (source.id)}<option
-                value={source.id}
-              >
-                {source.name}
-              </option>{/each}
-          </select>
-        </label>
-      {:else}<label>
-          {field === 'description' ? 'Description' : field === 'amount' ? 'Amount' : 'Date'}<input
-            bind:this={input}
-            bind:value
-            type={field === 'date' ? 'date' : 'text'}
-            inputmode={field === 'amount' ? 'decimal' : undefined}
-            maxlength={field === 'description' ? 200 : 30}
-            required
-            disabled={busy}
-          />
-        </label>{/if}
-      {#if field === 'amount'}<label>
-          Kind<select bind:value={kind} disabled={busy}>
-            <option value="expense">Expense</option><option value="income">Income</option>
-          </select>
-        </label>{/if}
-      <div class="inline-actions">
-        <button class="button primary" disabled={busy}>Save</button><button
-          type="button"
-          class="button"
-          disabled={busy}
-          onclick={cancel}
-        >
-          Cancel
-        </button>
-      </div>
-      {#if error}<p class="error" role="alert">{error}</p>{/if}
-    </form>
-  {/if}
 </li>
 
 <style>
@@ -297,24 +314,57 @@
   .income {
     color: var(--status-ink);
   }
+  .entry-row.editing {
+    z-index: 2;
+  }
+  .entry-row > .editing-slot {
+    z-index: 2;
+  }
+  .description-slot,
+  .metadata,
+  .amount-slot {
+    position: relative;
+    min-width: 0;
+  }
+  .amount-slot {
+    align-self: start;
+  }
+  .field.editing-trigger {
+    visibility: hidden;
+  }
   .inline-form {
-    grid-column: 1/-1;
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-    align-items: end;
+    position: absolute;
+    z-index: 2;
+    inset-block-start: -0.3rem;
+    inset-inline-start: -0.3rem;
+    width: min(20rem, calc(100vw - 5.5rem));
+    display: grid;
+    gap: 0.6rem;
+    padding: 0.45rem;
+    border: 1px solid var(--line);
+    border-radius: 0.55rem;
+    color: var(--ink);
+    background: var(--paper);
+    box-shadow: 0 0.35rem 1rem #2e211a33;
+  }
+  .amount-slot .inline-form {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
   }
   .inline-form label {
-    flex: 1;
-    min-width: min(160px, 100%);
+    min-width: 0;
+  }
+  .amount-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .amount-form .inline-actions,
+  .amount-form .error {
+    grid-column: 1 / -1;
   }
   .inline-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-  }
-  .inline-form .error {
-    width: 100%;
   }
   @media (min-width: 900px) {
     .entry-row {
@@ -325,7 +375,7 @@
       grid-row: 1;
       align-self: center;
     }
-    .amount {
+    .amount-slot {
       grid-column: 4;
       grid-row: 1;
     }
@@ -349,7 +399,7 @@
     .entry-row {
       grid-template-columns: 44px minmax(0, 1fr);
     }
-    .amount {
+    .amount-slot {
       grid-column: 2;
       grid-row: 2;
     }
