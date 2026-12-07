@@ -172,13 +172,13 @@
     grid-column: 3;
     grid-row: 1;
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-columns: 44px 8.5rem;
+    column-gap: 0.375rem;
     align-items: center;
     align-self: center;
     min-width: 0;
   }
   .amount {
-    max-width: 10rem;
     font-variant-numeric: tabular-nums;
     text-align: end;
     font-weight: 500;
@@ -230,6 +230,9 @@
       grid-column: 2;
       grid-row: 2;
       justify-self: start;
+    }
+    .amount {
+      text-align: start;
     }
     .entry-classification :global(.classification-line) {
       grid-row: 3;

@@ -118,6 +118,10 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
     name: 'Edit transaction: A very precise lunch',
     exact: true,
   });
+  const salaryPencil = await salaryRow.boundingBox();
+  const lunchPencil = await lunch.boundingBox();
+  if (!salaryPencil || !lunchPencil) throw new Error('Missing ledger pencils');
+  expect(salaryPencil.x).toBeCloseTo(lunchPencil.x, 0);
   const editor = page.getByRole('dialog', { name: 'Edit transaction', exact: true });
   await lunch.click();
   await expect(editor).toHaveAccessibleDescription('A very precise lunch');
@@ -500,7 +504,7 @@ test('row backgrounds and round selectors toggle without opening the transaction
   const pencilBox = await pencil.boundingBox();
   const amountBox = await row.locator('.amount').boundingBox();
   if (!pencilBox || !amountBox) throw new Error('Missing pencil or amount');
-  expect(pencilBox.x + pencilBox.width).toBeLessThanOrEqual(amountBox.x);
+  expect(amountBox.x - (pencilBox.x + pencilBox.width)).toBeGreaterThanOrEqual(6);
   expect(pencilBox.y + pencilBox.height / 2).toBeCloseTo(amountBox.y + amountBox.height / 2, 0);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
