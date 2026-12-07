@@ -160,6 +160,21 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(editor).not.toBeVisible();
   await expect(page.getByTestId('spending')).toHaveText('€13.34');
+  await page.getByRole('checkbox', { name: 'Select Salary', exact: true }).check();
+  await page.getByRole('checkbox', { name: 'Select A very precise lunch', exact: true }).check();
+  const deleteBin = page.getByRole('button', { name: 'Delete selected entries', exact: true });
+  const rowTop = () =>
+    row.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+  const beforeConfirmation = await rowTop();
+  await deleteBin.click();
+  const bulkConfirmation = page.getByRole('dialog', { name: 'Delete 2 entries?', exact: true });
+  await expect(bulkConfirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+  expect(await rowTop()).toBeCloseTo(beforeConfirmation);
+  await page.screenshot({ path: info.outputPath('bulk-delete-confirmation.png') });
+  await page.keyboard.press('Escape');
+  await expect(bulkConfirmation).not.toBeVisible();
+  await expect(deleteBin).toBeFocused();
+  await expect(page.getByText('2 selected', { exact: true })).toBeVisible();
   await page.getByLabel('Search descriptions').fill('lunch');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByTestId('income')).toHaveText('€0.00');
@@ -175,22 +190,17 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await page.getByRole('button', { name: 'Close settings', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-appearance', 'dark');
   await page.getByRole('checkbox', { name: 'Select displayed entries', exact: true }).check();
-  await page.getByRole('button', { name: 'Delete selected entries', exact: true }).click();
-  const bin = await page
-    .getByRole('button', { name: 'Delete selected entries', exact: true })
-    .boundingBox();
-  const confirm = await page
-    .getByRole('button', { name: 'Delete 1 entry', exact: true })
-    .boundingBox();
-  expect(bin && confirm && Math.abs(bin.y - confirm.y) < 100).toBeTruthy();
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await deleteBin.click();
+  const singleConfirmation = page.getByRole('dialog', { name: 'Delete 1 entry?', exact: true });
+  await singleConfirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy();
   await page.screenshot({ path: info.outputPath('entries-dark.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Delete selected entries', exact: true }).click();
-  await page.getByRole('button', { name: 'Delete 1 entry', exact: true }).click();
+  await deleteBin.click();
+  await singleConfirmation.getByRole('button', { name: 'Delete 1 entry', exact: true }).click();
   await expect(page.getByTestId('spending')).toHaveText('€0.00');
+  await expect(page.getByRole('heading', { name: 'Entries workspace', exact: true })).toBeFocused();
   await page.locator('.user-menu > summary').click();
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();

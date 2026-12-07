@@ -125,12 +125,12 @@ reloads. Select up to 100 at a time; the select-all label states first 100 when 
 The selection line places count, clear selection, and an accessible bin icon
 on the right of the Select displayed entries control, without a separate card.
 Controls wrap on narrow screens.
-The bin reveals adjacent Delete N entries and Cancel, with period and reimport
-consequences. The bin does not move into the confirmation position. Escape or a
-second bin click cancels; selection/filter changes reset confirmation. No centered
-modal and no automatic focus on destructive confirmation. Confirmation buttons form a tight group immediately to the left of the bin,
-without a separate card or full-width explanation. The whole action group may
-wrap on phones; do not separate the confirmation from the bin.
+The bin opens one confirmation for the selected entries. It shows the count,
+page scope, and reimport consequences without moving the toolbar or the rows.
+The confirmation appears as a compact dialog on desktop and a bottom sheet on
+phones. Focus starts on Cancel. Cancel or Escape returns focus to the bin and
+keeps the selection. After deletion, focus returns to Select displayed entries
+or to the workspace heading if the list is empty.
 
 Bulk deletion validates all IDs and ownership under one write lock and deletes
 atomically. A missing/foreign ID rejects the entire set; reject empty, duplicate,
