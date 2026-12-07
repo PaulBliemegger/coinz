@@ -7,8 +7,9 @@ Status: implemented. Automated evidence is described below; executed checks are 
 
 Overview groups Month and Trends. Transactions groups the ledger, import history
 and profiles, and categories, labels and rules. Budget is a separate destination.
-On narrow screens the primary navigation appears at the bottom, except during
-import review where the import action needs that space.
+On narrow screens the primary navigation appears at the bottom and stays usable
+when transaction filters are open. During import review the import action uses
+that space.
 
 `/` opens a dashboard after login. A month picker defaults to the browser's current
 calendar month. It shows recorded monthly spending, income, and net, plus spending
