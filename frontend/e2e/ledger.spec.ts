@@ -110,36 +110,52 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await page.screenshot({ path: info.outputPath('dashboard-light.png'), fullPage: true });
   await page.getByRole('link', { name: 'View all' }).click();
   await expect(page.getByRole('radio', { name: 'Custom', exact: true })).toBeChecked();
-  const salaryRow = page.getByRole('button', { name: 'Change amount: Salary', exact: true });
+  const salaryRow = page.getByRole('button', { name: 'Edit transaction: Salary', exact: true });
   const salaryPosition = () =>
     salaryRow.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
   const positionBeforeEditing = await salaryPosition();
-  await page
-    .getByRole('button', { name: 'Change amount: A very precise lunch', exact: true })
-    .click();
-  await expect(page.getByLabel('Amount', { exact: true })).toBeFocused();
-  expect(await salaryPosition()).toBeCloseTo(positionBeforeEditing);
-  await page.screenshot({ path: info.outputPath('amount-editor.png'), fullPage: true });
-  await page
-    .getByRole('list', { name: 'Recorded entries' })
-    .getByLabel('Amount', { exact: true })
-    .fill('13.34');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const lunch = page.getByRole('button', {
+    name: 'Edit transaction: A very precise lunch',
+    exact: true,
+  });
+  const editor = page.getByRole('dialog', { name: 'Edit transaction', exact: true });
+  await lunch.click();
+  await expect(editor).toHaveAccessibleDescription('A very precise lunch');
+  await expect(editor.getByRole('heading', { name: 'Edit transaction' })).toBeFocused();
+  // Opening the modal makes the ledger inert, so inspect its position directly.
+  const row = page.locator('.entry-row').filter({ hasText: 'Salary' });
+  expect(
+    await row
+      .locator('.edit-entry')
+      .evaluate((element) => element.getBoundingClientRect().top + window.scrollY),
+  ).toBeCloseTo(positionBeforeEditing);
+  await page.screenshot({ path: info.outputPath('transaction-editor.png') });
+  await editor.getByLabel('Amount', { exact: true }).fill('13.345');
+  await editor.getByLabel('Date', { exact: true }).fill('2026-11-04');
+  await editor.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(editor.getByRole('alert')).toBeFocused();
+  await expect(editor.getByLabel('Date', { exact: true })).toHaveValue('2026-11-04');
+  await editor.getByLabel('Amount', { exact: true }).fill('13.34');
+  await editor.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByTestId('spending')).toHaveText('€13.34');
-  await expect(
-    page.getByRole('button', { name: 'Change amount: A very precise lunch', exact: true }),
-  ).toBeFocused();
-  await page
-    .getByRole('button', { name: 'Change date: A very precise lunch', exact: true })
-    .click();
-  await page
-    .getByRole('list', { name: 'Recorded entries' })
-    .getByLabel('Date', { exact: true })
-    .fill('2026-11-04');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: 'Change date: A very precise lunch', exact: true }),
-  ).toBeFocused();
+  await expect(lunch).toBeFocused();
+  await lunch.click();
+  await expect(editor.getByLabel('Date', { exact: true })).toHaveValue('2026-11-04');
+  await editor.getByLabel('Amount', { exact: true }).fill('14.00');
+  await page.keyboard.press('Escape');
+  await expect(editor.getByRole('button', { name: 'Keep editing' })).toBeFocused();
+  await editor.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(editor.getByLabel('Amount', { exact: true })).toBeFocused();
+  await expect(editor.getByLabel('Amount', { exact: true })).toHaveValue('14.00');
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await editor.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await expect(lunch).toBeFocused();
+  await salaryRow.click();
+  await expect(editor).toHaveAccessibleDescription('Salary');
+  await expect(editor.getByLabel('Amount', { exact: true })).toHaveValue('2000.00');
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(editor).not.toBeVisible();
+  await expect(page.getByTestId('spending')).toHaveText('€13.34');
   await page.getByLabel('Search descriptions').fill('lunch');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByTestId('income')).toHaveText('€0.00');
@@ -290,21 +306,21 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
   await page.getByRole('spinbutton', { name: 'Year', exact: true }).fill('2026');
   await expect(page.getByText('32 matching', { exact: true })).toBeVisible();
   await page
-    .getByRole('button', { name: 'Change description: Demo purchase 31', exact: true })
+    .getByRole('button', { name: 'Edit transaction: Demo purchase 31', exact: true })
     .click();
   await page
-    .getByRole('list', { name: 'Recorded entries' })
+    .getByRole('dialog', { name: 'Edit transaction' })
     .getByLabel('Description', { exact: true })
     .fill('Edited purchase');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page
-    .getByRole('button', { name: 'Change description: Demo purchase 29', exact: true })
+    .getByRole('button', { name: 'Edit transaction: Demo purchase 29', exact: true })
     .click();
   await page
-    .getByRole('list', { name: 'Recorded entries' })
+    .getByRole('dialog', { name: 'Edit transaction' })
     .getByLabel('Description', { exact: true })
     .fill('Other edited purchase');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Transactions' })
@@ -420,7 +436,7 @@ test('incorrect credentials keep private screens hidden', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0);
 });
 
-test('row backgrounds and round selectors toggle independently of inline editing', async ({
+test('row backgrounds and round selectors toggle without opening the transaction editor', async ({
   page,
 }, info) => {
   await login(page, `${info.project.name}-user`);
@@ -441,15 +457,15 @@ test('row backgrounds and round selectors toggle independently of inline editing
   await expect(row).toHaveClass(/selected/);
   expect(await row.evaluate((node) => getComputedStyle(node, '::after').content)).toBe('none');
   await expect(row.locator('.selection-circle')).toHaveText('−');
+  await expect(page.getByRole('dialog', { name: 'Edit transaction' })).not.toBeVisible();
   await row
-    .getByRole('button', { name: 'Change description: Selection example', exact: true })
+    .getByRole('button', { name: 'Edit transaction: Selection example', exact: true })
     .click();
-  await row.getByLabel('Description', { exact: true }).fill('Unsaved draft');
+  const editor = page.getByRole('dialog', { name: 'Edit transaction' });
+  await expect(editor.getByLabel('Description', { exact: true })).toHaveValue('Selection example');
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(checkbox).toBeChecked();
   await checkbox.uncheck();
-  await expect(row.getByLabel('Description', { exact: true })).toHaveValue('Unsaved draft');
-  await expect(row).not.toHaveClass(/\bselected\b/);
-  await row.getByRole('button', { name: 'Cancel', exact: true }).click();
   await checkbox.focus();
   await page.keyboard.press('Space');
   await expect(checkbox).toBeChecked();
@@ -480,7 +496,7 @@ test('row backgrounds and round selectors toggle independently of inline editing
       ),
   ).toBe(0);
   await expect(
-    row.getByRole('button', { name: 'Change description: Selection example', exact: true }),
+    row.getByRole('button', { name: 'Edit transaction: Selection example', exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -597,14 +613,12 @@ test('saving an entry outside its search results focuses the workspace heading',
   await page.getByRole('link', { name: 'View all' }).click();
   await page.getByLabel('Search descriptions').fill('Focus fixture');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit transaction: Focus fixture', exact: true }).click();
   await page
-    .getByRole('button', { name: 'Change description: Focus fixture', exact: true })
-    .click();
-  await page
-    .getByRole('list', { name: 'Recorded entries' })
+    .getByRole('dialog', { name: 'Edit transaction' })
     .getByLabel('Description', { exact: true })
     .fill('Renamed fixture');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Entries workspace', exact: true })).toBeFocused();
 });
 

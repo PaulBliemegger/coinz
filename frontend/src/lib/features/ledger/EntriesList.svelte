@@ -1,6 +1,6 @@
 <script lang="ts">
   import { escapeToCancel } from './escape.ts';
-  import { api, type Transaction, type Source } from '#lib/api.ts';
+  import { api, type Transaction } from '#lib/api.ts';
   import type {
     ClassificationCatalog,
     ClassificationChange,
@@ -8,7 +8,7 @@
   import EntryRow from './EntryRow.svelte';
   let {
     entries,
-    sources,
+    onedit,
     catalog,
     refresh,
     oncatalogchanged,
@@ -19,7 +19,7 @@
   }: {
     entries: Transaction[];
     oncreaterule: (entry: Transaction) => void;
-    sources: Source[];
+    onedit: (entry: Transaction) => void;
     catalog: ClassificationCatalog;
     refresh: number;
     oncatalogchanged: () => Promise<void>;
@@ -247,7 +247,7 @@
   <ul aria-label="Recorded entries">
     {#each entries as entry (entry.id)}<EntryRow
         {entry}
-        {sources}
+        {onedit}
         {catalog}
         {oncreaterule}
         {oncatalogchanged}

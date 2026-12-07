@@ -74,25 +74,29 @@ keep their entered meaning; the app does not infer a transfer or linked refund.
 
 ## Direct editing, selection, and provenance
 
-Compact rows keep description and date/source metadata close together, without
-extra disclosure panels. On fine pointers field controls have compact heights;
-coarse pointers retain 44px touch targets. Descriptions, amounts (with income/expense), dates, and sources are activated directly
-in the list. The editor opens at the field or in its date/source area without
-shifting nearby rows. Use Save or Cancel, or press Escape to cancel. Enter submits
-native single-input forms. Blur does not save. After saving, focus returns to the
-edited field once fresh results render, or to the workspace heading if the entry
-left the filtered results.
-Field-specific PATCH requests avoid overwriting unrelated stale fields. Concurrent
-changes to the same field use last-write-wins; optimistic conflict detection is deferred.
+Compact rows show the description, date, source, and amount. A pencil opens a
+single transaction editor in a desktop side panel or a full-screen phone dialog.
+The editor includes description, amount and kind, date, source, category, and
+labels. Category and label shortcuts remain on each row. Assigned archived
+categories and labels remain available in the editor.
+
+Save changes applies the draft as one atomic update. Validation errors leave the
+draft open. Cancel or Escape closes a clean editor. A changed draft asks whether
+to keep editing or discard before closing. The list is inactive while the editor
+is open, so a second draft cannot be started. After closing, focus returns to
+the pencil, or to the workspace heading if the entry left the filtered results.
+
+The editor submits only changed fields and category, plus label additions and
+removals. Unrelated concurrent changes are preserved. Concurrent changes to the
+same field use last-write-wins; optimistic conflict detection is deferred.
 
 Entry selection uses a round native checkbox in the left gutter. Selected entries
 highlight the whole row and show a minus inside the round control, indicating
 that it can be deselected. Clicking the row background or noninteractive metadata
-toggles selection; description/date/source/amount buttons and any inline-form
-interaction retain their existing editing behavior. Selecting text does not select
+toggles selection. The pencil and classification controls have their own actions. Selecting text does not select
 a row. Disabled/saving rows ignore background selection. Native checkbox focus
 and Space provide the keyboard equivalent; row containers do not add tab stops.
-Selection does not reset an unsaved inline draft. Entries use separated row
+Opening and canceling the editor keeps the selection. Entries use separated row
 surfaces without horizontal separators. The dashboard's unshaded latest-entry
 preview retains its horizontal lines.
 
@@ -156,11 +160,16 @@ from `/session`.
 | `GET /transactions?month=…&source_id=…` | Filtered owned entries |
 | `POST /transactions` | `source_id`, `date`, `description`, `amount`, `kind` |
 | `PUT /transactions/{id}` | Replace editable fields with the same request shape |
-| `PATCH /transactions/{id}` | Change `field` (`description`, `date`, `source`, `amount`) using `value`; amount also requires `kind` |
+| `PATCH /transactions/{id}` | Apply an editor delta atomically or change one field |
 | `POST /transactions/bulk-delete` | Atomically delete 1–100 distinct owned `ids` |
 | `GET /transactions/{id}/provenance` | Up to 20 owned original CSV evidence rows |
 | `DELETE /transactions/{id}` | Delete an owned entry |
 | `GET /summary?month=…&source_id=…` | Income, spending, net, count, month |
+
+A single-field PATCH uses `field` (`description`, `date`, `source`, or `amount`)
+and `value`. Amount also requires `kind`. A grouped edit accepts a `changes` list
+of those field edits, an optional `category: { id }` (null ID clears it), and
+`add_label_ids` and `remove_label_ids` lists. Omitted parts keep their current values.
 
 Success is 200 for reads/login, 201 for source/entry creation, and 204 for
 entry updates, logout, and deletions (including bulk deletion). Domain errors use
@@ -190,7 +199,8 @@ or rewrite existing data. All agent verification uses temporary synthetic databa
   a source includes only its entries; attaching/clearing provenance changes only
   that filter's membership, not the all-source totals.
 - Former Accounts/snapshot routes return 404; no balance CRUD is exposed.
-- Field-specific updates preserve the other entry fields and origin; CSV matches
+- Grouped edits roll back if any field or classification is invalid. Field-specific
+  updates preserve the other entry fields and origin; CSV matches
   retain the existing entry and expose its original import evidence.
 - A bulk deletion containing a missing or foreign ID rolls back the entire set.
   Successful deletion releases linked imports for reimport.
@@ -202,8 +212,8 @@ covers exact display/edit values; `frontend/tests/appearance-period.test.ts` cov
 appearance preference validation and bounded month navigation.
 `frontend/tests/selection-highlight.test.ts` covers flip/fade separation, interrupted
 motion, stale completion callbacks, reduced motion, and action cleanup. The desktop/phone
-journeys in `frontend/e2e/ledger.spec.ts` cover inline editing, selection preferences,
-deletion confirmation, round row selection, edit/selection independence, keyboard
+journeys in `frontend/e2e/ledger.spec.ts` cover grouped editing, draft discard, selection preferences,
+deletion confirmation, round row selection, editor focus restoration, keyboard
 selection, reduced motion, appearance, dashboard navigation, and period filters
 alongside manual entry.
 

@@ -137,7 +137,9 @@ scaffolding directories, generic utility collections, and required layers.
   classification deletion use fingerprints rechecked atomically. Archiving/deleting
   a target pauses dependent rules and invalidates stale rule previews. No external
   services, model runtime, or custom rule scripting language is needed.
-- Field-specific PATCH operations preserve unrelated entry edits. Entry origin is
+- Single-field and grouped PATCH operations preserve unrelated entry edits. The
+  editor saves changed fields and classification assignments under one write lock.
+  Entry origin is
   stored independently of editable source metadata. The clean schema contains
   optional sources and no retired account/balance tables; see the
   [ledger spec](specs/manual-ledger.md#schema-baseline).

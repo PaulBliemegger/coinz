@@ -25,7 +25,7 @@ immediately without setup. The warm Sunday Studio palette
 and restrained dry humor remain the visual direction.
 
 The [design philosophy](design.md) guides the implemented visual hierarchy,
-selected-row import review, direct editing, and contextual bulk actions. Detailed
+selected-row import review, transaction editing, and contextual bulk actions. Detailed
 behavior lives in the feature specs.
 
 The account/snapshot interface and API are retired. The clean development schema

@@ -3278,6 +3278,80 @@ async fn classification_partitions_categories_without_multiplying_overlapping_la
 }
 
 #[tokio::test]
+async fn transaction_editor_saves_a_delta_atomically_and_checks_ownership() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let id = alice.entry(None, "2026-11-01", "10", "expense").await;
+    let path = format!("/api/transactions/{id}");
+    let source = alice.source("Receipt source").await;
+    let category = classification_item(&mut alice, "category", "Dining").await;
+    let label = classification_item(&mut alice, "label", "Trip").await;
+    let other_label = classification_item(&mut alice, "label", "Work").await;
+    let foreign_label = classification_item(&mut bob, "label", "Foreign").await;
+
+    // These edits may have arrived after the editor loaded its draft.
+    assert_eq!(
+        alice
+            .call(
+                "PATCH",
+                &path,
+                Some(json!({"field":"source","value":source}))
+            )
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        alice
+            .call(
+                "POST",
+                "/api/transactions/classify",
+                Some(json!({
+                    "ids":[id],"action":"add_labels","label_ids":[other_label]
+                }))
+            )
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let edit = json!({
+        "changes":[{"field":"amount","value":"12.34","kind":"expense"},{"field":"date","value":"2026-11-02"}],
+        "category":{"id":category},
+        "add_label_ids":[label]
+    });
+    assert_eq!(
+        bob.call("PATCH", &path, Some(edit.clone())).await.0,
+        StatusCode::NOT_FOUND
+    );
+    let mut rejected = edit.clone();
+    rejected["add_label_ids"] = json!([label, foreign_label]);
+    assert_eq!(
+        alice.call("PATCH", &path, Some(rejected)).await.0,
+        StatusCode::NOT_FOUND
+    );
+    let rows = "/api/transactions?month=2026-11";
+    let before = alice.call("GET", rows, None).await.1;
+    assert_eq!(before[0]["amount_cents"], "-1000");
+    assert_eq!(before[0]["date"], "2026-11-01");
+    assert_eq!(before[0]["category"], json!(null));
+    assert_eq!(before[0]["labels"].as_array().unwrap().len(), 1);
+    assert_eq!(before[0]["labels"][0]["id"], other_label);
+
+    assert_eq!(
+        alice.call("PATCH", &path, Some(edit)).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let after = alice.call("GET", rows, None).await.1;
+    assert_eq!(after[0]["amount_cents"], "-1234");
+    assert_eq!(after[0]["date"], "2026-11-02");
+    assert_eq!(after[0]["source_id"], source);
+    assert_eq!(after[0]["category"]["id"], category);
+    assert_eq!(after[0]["labels"][0]["id"], label);
+    assert_eq!(after[0]["labels"][1]["id"], other_label);
+}
+
+#[tokio::test]
 async fn classification_ownership_archiving_validation_and_atomicity() {
     let h = Harness::new().await;
     let mut alice = h.client("alice").await;

@@ -4,6 +4,7 @@
   import { api, ApiError, type EntriesPage, type Source, type Transaction } from '#lib/api.ts';
   import { localDate, money } from '#lib/money.ts';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
+  import TransactionEditor from './TransactionEditor.svelte';
   import EntriesList from './EntriesList.svelte';
   import EntryClassificationFilters from './EntryClassificationFilters.svelte';
   let {
@@ -45,6 +46,7 @@
   let loading = $state(false);
   let error = $state('');
   let retry = $state(0);
+  let editing = $state<Transaction | null>(null);
   let pendingFocus: string | undefined;
   async function changed(notice: string, focusId?: string) {
     pendingFocus = focusId;
@@ -284,7 +286,7 @@
     {#if data.entries.length}
       {#key query}<EntriesList
           entries={data.entries}
-          {sources}
+          onedit={(entry) => (editing = entry)}
           {catalog}
           {oncreaterule}
           {refresh}
@@ -305,4 +307,21 @@
       </button>
     </nav>
   </section>
+{/if}
+
+{#if editing}
+  <TransactionEditor
+    entry={editing}
+    {sources}
+    {catalog}
+    onclose={async (id, saved) => {
+      editing = null;
+      const focusId = `entry-${id}-edit`;
+      if (saved) await changed('Transaction updated.', focusId);
+      else {
+        await tick();
+        (document.getElementById(focusId) ?? document.getElementById('ledger-heading'))?.focus();
+      }
+    }}
+  />
 {/if}

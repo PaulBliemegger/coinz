@@ -36,8 +36,9 @@ and keep the final action within reach. The
 and duplicate decisions; [import history](specs/import-history.md) owns removal
 previews and edit protection.
 
-Entries should read like a notebook at rest. Direct field activation avoids an
-extra edit mode, and whole-row feedback makes selection clear. Motion should
+Entries should read like a notebook at rest. One pencil opens the transaction
+editor, with category and label shortcuts still available on the row. Whole-row
+feedback makes selection clear. Motion should
 support that feedback without moving the text or controls. See
 [ledger interactions](specs/manual-ledger.md#direct-editing-selection-and-provenance)
 for selection, animation, editing, and deletion rules.

@@ -26,13 +26,13 @@ pub struct NewSource {
     name: String,
 }
 
-pub(crate) async fn owned_source(pool: &SqlitePool, owner: &str, id: &str) -> Result<()> {
+async fn owned_source<'e>(db: impl sqlx::SqliteExecutor<'e>, owner: &str, id: &str) -> Result<()> {
     let exists: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM transaction_sources WHERE id = ? AND user_id = ?)",
     )
     .bind(id)
     .bind(owner)
-    .fetch_one(pool)
+    .fetch_one(db)
     .await?;
     if !exists {
         return Err(AppError::not_found());
@@ -256,57 +256,126 @@ pub enum ChangeField {
     Source { value: Option<String> },
 }
 
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum TransactionPatch {
+    Field(ChangeField),
+    Editor(EditorChanges),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EditorChanges {
+    #[serde(default)]
+    changes: Vec<ChangeField>,
+    category: Option<CategoryChange>,
+    #[serde(default)]
+    add_label_ids: Vec<String>,
+    #[serde(default)]
+    remove_label_ids: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CategoryChange {
+    id: Option<String>,
+}
+
 pub async fn change_field(
     State(state): State<AppState>,
     session: Session,
     Path(id): Path<String>,
-    Json(input): Json<ChangeField>,
+    Json(input): Json<TransactionPatch>,
 ) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
+    let owner = &user.id;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let changed = match input {
+    let owned: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM transactions WHERE id=? AND user_id=?)")
+            .bind(&id)
+            .bind(owner)
+            .fetch_one(&mut *tx)
+            .await?;
+    if !owned {
+        return Err(AppError::not_found());
+    }
+    match input {
+        TransactionPatch::Field(field) => apply_field(&mut tx, owner, &id, field).await?,
+        TransactionPatch::Editor(input) => {
+            let mut fields = std::collections::HashSet::new();
+            for field in input.changes {
+                if !fields.insert(std::mem::discriminant(&field)) {
+                    return Err(AppError::invalid("Each field can be updated only once."));
+                }
+                apply_field(&mut tx, owner, &id, field).await?;
+            }
+            if let Some(category) = input.category {
+                classification::set_category(&mut tx, owner, &id, category.id.as_deref()).await?;
+            }
+            classification::validate_ids(&input.add_label_ids, true)?;
+            classification::validate_ids(&input.remove_label_ids, true)?;
+            for label in &input.remove_label_ids {
+                if input.add_label_ids.contains(label) {
+                    return Err(AppError::invalid(
+                        "A label cannot be added and removed in the same edit.",
+                    ));
+                }
+                classification::change_label(&mut tx, owner, &id, label, false).await?;
+            }
+            for label in &input.add_label_ids {
+                classification::change_label(&mut tx, owner, &id, label, true).await?;
+            }
+        }
+    }
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn apply_field(
+    conn: &mut sqlx::SqliteConnection,
+    owner: &str,
+    id: &str,
+    input: ChangeField,
+) -> Result<()> {
+    match input {
         ChangeField::Description { value } => {
             sqlx::query("UPDATE transactions SET description=? WHERE id=? AND user_id=?")
                 .bind(domain::text(&value, "Description", 200)?)
-                .bind(&id)
-                .bind(&user.id)
-                .execute(&mut *tx)
+                .bind(id)
+                .bind(owner)
+                .execute(&mut *conn)
                 .await?
         }
         ChangeField::Amount { value, kind } => {
             sqlx::query("UPDATE transactions SET amount_cents=? WHERE id=? AND user_id=?")
                 .bind(kind.amount(&value)?)
-                .bind(&id)
-                .bind(&user.id)
-                .execute(&mut *tx)
+                .bind(id)
+                .bind(owner)
+                .execute(&mut *conn)
                 .await?
         }
         ChangeField::Date { value } => {
             domain::date(&value)?;
             sqlx::query("UPDATE transactions SET date=? WHERE id=? AND user_id=?")
                 .bind(value)
-                .bind(&id)
-                .bind(&user.id)
-                .execute(&mut *tx)
+                .bind(id)
+                .bind(owner)
+                .execute(&mut *conn)
                 .await?
         }
         ChangeField::Source { value } => {
             if let Some(source) = &value {
-                owned_source(&state.pool, &user.id, source).await?;
+                owned_source(&mut *conn, owner, source).await?;
             }
             sqlx::query("UPDATE transactions SET source_id=? WHERE id=? AND user_id=?")
                 .bind(value)
-                .bind(&id)
-                .bind(&user.id)
-                .execute(&mut *tx)
+                .bind(id)
+                .bind(owner)
+                .execute(&mut *conn)
                 .await?
         }
     };
-    if changed.rows_affected() != 1 {
-        return Err(AppError::not_found());
-    }
-    tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(())
 }
 
 #[derive(Deserialize)]

@@ -95,5 +95,17 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await expect(
     page.getByRole('button', { name: 'Remove label Italy fixture', exact: true }),
   ).toBeAttached();
+  await row
+    .getByRole('button', { name: 'Edit transaction: Synthetic holiday dinner', exact: true })
+    .click();
+  const editor = page.getByRole('dialog', { name: 'Edit transaction' });
+  await expect(editor.getByRole('checkbox', { name: 'Italy fixture · Archived' })).toBeChecked();
+  await editor.getByRole('checkbox', { name: 'Italy fixture · Archived' }).uncheck();
+  await editor
+    .getByRole('combobox', { name: 'Category', exact: true })
+    .selectOption({ label: 'Uncategorized' });
+  await editor.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(row.getByRole('button', { name: /Change category.*Uncategorized/ })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Remove label Italy fixture' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
