@@ -65,32 +65,34 @@
         : ''}
     </div>
   </div>
-  <strong class="amount" class:income={BigInt(entry.amount_cents) > 0n}>
-    {money(entry.amount_cents, true)}
-  </strong>
-  <button
-    type="button"
-    class="edit-entry"
-    id={`entry-${entry.id}-edit`}
-    aria-label={`Edit transaction: ${entry.description}`}
-    title="Edit transaction"
-    disabled={disabled || classificationBusy}
-    onclick={() => onedit(entry)}
-  >
-    <svg
-      viewBox="0 0 24 24"
-      width="17"
-      height="17"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.7"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
+  <div class="entry-value">
+    <button
+      type="button"
+      class="edit-entry"
+      id={`entry-${entry.id}-edit`}
+      aria-label={`Edit transaction: ${entry.description}`}
+      title="Edit transaction"
+      disabled={disabled || classificationBusy}
+      onclick={() => onedit(entry)}
     >
-      <path d="m15 6 3 3M5 19l4-1 10-10a2.1 2.1 0 0 0-3-3L6 15Z" />
-    </svg>
-  </button>
+      <svg
+        viewBox="0 0 24 24"
+        width="17"
+        height="17"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="m15 6 3 3M5 19l4-1 10-10a2.1 2.1 0 0 0-3-3L6 15Z" />
+      </svg>
+    </button>
+    <strong class="amount" class:income={BigInt(entry.amount_cents) > 0n}>
+      {money(entry.amount_cents, true)}
+    </strong>
+  </div>
   <div class="entry-classification">
     <ClassificationEditor
       compactUncategorized
@@ -139,7 +141,7 @@
     display: grid;
     position: relative;
     isolation: isolate;
-    grid-template-columns: 44px minmax(0, 1fr) auto 44px;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem 0.5rem 0.25rem;
     border-radius: 0.65rem;
@@ -166,9 +168,16 @@
     color: var(--muted);
     font-size: 0.875rem;
   }
-  .amount {
+  .entry-value {
     grid-column: 3;
     grid-row: 1;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    align-self: center;
+    min-width: 0;
+  }
+  .amount {
     max-width: 10rem;
     font-variant-numeric: tabular-nums;
     text-align: end;
@@ -178,9 +187,6 @@
     color: var(--status-ink);
   }
   .edit-entry {
-    grid-column: 4;
-    grid-row: 1;
-    place-self: start end;
     display: grid;
     place-items: center;
     width: 44px;
@@ -198,18 +204,15 @@
   }
   @media (min-width: 900px) {
     .entry-row {
-      grid-template-columns: 44px minmax(160px, 1fr) minmax(180px, 35%) auto 44px;
+      grid-template-columns: 44px minmax(160px, 1fr) minmax(180px, 35%) auto;
     }
     .entry-classification :global(.classification-line) {
       grid-column: 3;
       grid-row: 1;
       align-self: center;
     }
-    .amount {
+    .entry-value {
       grid-column: 4;
-    }
-    .edit-entry {
-      grid-column: 5;
     }
   }
   @media (hover: hover) and (pointer: fine) {
@@ -221,15 +224,12 @@
   }
   @media (max-width: 540px) {
     .entry-row {
-      grid-template-columns: 44px minmax(0, 1fr) 44px;
+      grid-template-columns: 44px minmax(0, 1fr);
     }
-    .edit-entry {
-      grid-column: 3;
-    }
-    .amount {
-      grid-column: 2 / -1;
+    .entry-value {
+      grid-column: 2;
       grid-row: 2;
-      text-align: start;
+      justify-self: start;
     }
     .entry-classification :global(.classification-line) {
       grid-row: 3;

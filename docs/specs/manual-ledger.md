@@ -74,8 +74,9 @@ keep their entered meaning; the app does not infer a transfer or linked refund.
 
 ## Direct editing, selection, and provenance
 
-Compact rows show the description, date, source, and amount. A pencil opens a
-single transaction editor in a desktop side panel or a full-screen phone dialog.
+Compact rows show the description, date, source, and amount. The pencil next to
+the amount opens a single transaction editor in a desktop side panel or a
+full-screen phone dialog.
 The editor includes description, amount and kind, date, source, category, and
 labels. Category and label shortcuts remain on each row. Assigned archived
 categories and labels remain available in the editor.

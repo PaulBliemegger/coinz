@@ -495,9 +495,13 @@ test('row backgrounds and round selectors toggle without opening the transaction
             .filter((animation) => animation.playState === 'running').length,
       ),
   ).toBe(0);
-  await expect(
-    row.getByRole('button', { name: 'Edit transaction: Selection example', exact: true }),
-  ).toBeVisible();
+  const pencil = row.getByRole('button', { name: 'Edit transaction: Selection example' });
+  await expect(pencil).toBeVisible();
+  const pencilBox = await pencil.boundingBox();
+  const amountBox = await row.locator('.amount').boundingBox();
+  if (!pencilBox || !amountBox) throw new Error('Missing pencil or amount');
+  expect(pencilBox.x + pencilBox.width).toBeLessThanOrEqual(amountBox.x);
+  expect(pencilBox.y + pencilBox.height / 2).toBeCloseTo(amountBox.y + amountBox.height / 2, 0);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy();
