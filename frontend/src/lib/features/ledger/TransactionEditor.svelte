@@ -1,7 +1,19 @@
+<script module lang="ts">
+  import type { Source } from '#lib/api.ts';
+  import type {
+    ClassificationItem,
+    ClassificationKind,
+  } from '#lib/features/classification/types.ts';
+
+  type OptionKind = 'source' | ClassificationKind;
+  export type CreatedOption =
+    { kind: 'source'; item: Source } | { kind: ClassificationKind; item: ClassificationItem };
+</script>
+
 <script lang="ts">
   import { beforeNavigate } from '$app/navigation';
   import { onMount, tick, untrack } from 'svelte';
-  import { api, type Source, type Transaction } from '#lib/api.ts';
+  import { api, type Transaction } from '#lib/api.ts';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
   import { amountInput } from '#lib/money.ts';
 
@@ -9,11 +21,13 @@
     entry,
     sources,
     catalog,
+    onoptioncreated,
     onclose,
   }: {
     entry: Transaction;
     sources: Source[];
     catalog: ClassificationCatalog;
+    onoptioncreated: (option: CreatedOption) => void;
     onclose: (id: string, saved: boolean) => void;
   } = $props();
 
@@ -46,6 +60,13 @@
   let confirming = $state(false);
   let saving = $state(false);
   let error = $state('');
+  let creating = $state<OptionKind | null>(null);
+  let creatingBusy = $state(false);
+  let newName = $state('');
+  let createError = $state('');
+  let createdNotice = $state('');
+  let creatorInput = $state<HTMLInputElement>();
+  let creatorTrigger: HTMLButtonElement;
   const categories = $derived(
     catalog.categories.filter((item) => !item.archived || item.id === entry.category?.id),
   );
@@ -85,7 +106,9 @@
   beforeNavigate(({ cancel, willUnload }) => {
     if (
       saving ||
-      (dirty && (willUnload || !window.confirm('Discard unsaved transaction changes?')))
+      creatingBusy ||
+      ((dirty || newName.trim()) &&
+        (willUnload || !window.confirm('Discard unsaved transaction changes?')))
     )
       cancel();
   });
@@ -102,8 +125,9 @@
   }
 
   async function requestClose() {
-    if (saving) return;
-    if (confirming) await resume();
+    if (saving || creatingBusy) return;
+    if (creating) await closeCreator();
+    else if (confirming) await resume();
     else if (!dirty) close();
     else {
       resumeTarget = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -113,9 +137,57 @@
     }
   }
 
+  async function openCreator(kind: OptionKind, trigger: HTMLButtonElement) {
+    creatorTrigger = trigger;
+    creating = kind;
+    await tick();
+    creatorInput?.focus();
+  }
+
+  async function closeCreator() {
+    creating = null;
+    newName = '';
+    createError = '';
+    await tick();
+    creatorTrigger.focus();
+  }
+
+  async function createOption() {
+    const kind = creating;
+    const name = newName.trim();
+    if (!kind || !name || creatingBusy) return;
+    creatingBusy = true;
+    createError = '';
+    createdNotice = '';
+    try {
+      if (kind === 'source') {
+        const { id } = await api<{ id: string }>('/sources', 'POST', { name });
+        onoptioncreated({ kind, item: { id, name, latest_transaction_date: null } });
+        draft.source = id;
+      } else {
+        const color = 'sage';
+        const { id } = await api<{ id: string }>('/classification', 'POST', { kind, name, color });
+        onoptioncreated({ kind, item: { id, name, color, archived: false } });
+        if (kind === 'category') draft.category = id;
+        else draft.labels = [...draft.labels, id];
+      }
+    } catch (cause) {
+      createError = cause instanceof Error ? cause.message : `Could not create the ${kind}.`;
+    } finally {
+      creatingBusy = false;
+    }
+    if (!createError) {
+      createdNotice = `${name} created and selected.`;
+      await closeCreator();
+    } else {
+      await tick();
+      creatorInput?.focus();
+    }
+  }
+
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (!dirty || saving || confirming) return;
+    if (!dirty || saving || confirming || creating) return;
     saving = true;
     error = '';
     try {
@@ -136,6 +208,59 @@
   }
 </script>
 
+{#snippet newOption(kind: OptionKind)}
+  <button
+    type="button"
+    class="button quiet new-option"
+    aria-expanded={creating === kind}
+    disabled={creating !== null}
+    onclick={(event) => openCreator(kind, event.currentTarget)}
+  >
+    + New {kind}
+  </button>
+{/snippet}
+
+{#snippet inlineCreator(kind: OptionKind)}
+  {#if creating === kind}
+    <div class="inline-creator">
+      <label>
+        New {kind} name<input
+          bind:this={creatorInput}
+          bind:value={newName}
+          maxlength={kind === 'source' ? 80 : 60}
+          oninput={() => (createError = '')}
+          onkeydown={(event) => {
+            if (event.key === 'Enter' && !event.isComposing) {
+              event.preventDefault();
+              void createOption();
+            }
+          }}
+        />
+      </label>
+      <p class="muted">Creates a reusable {kind}. Save changes to apply it here.</p>
+      {#if createError}<p class="error" role="alert">{createError}</p>{/if}
+      <div class="editor-buttons">
+        <button
+          type="button"
+          class="button"
+          aria-label={`Cancel new ${kind}`}
+          onclick={closeCreator}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="button primary"
+          disabled={!newName.trim()}
+          onclick={createOption}
+        >
+          {creatingBusy ? 'Creating…' : 'Create & select'}
+        </button>
+      </div>
+    </div>
+  {/if}
+{/snippet}
+
 <dialog
   bind:this={dialog}
   class="transaction-editor"
@@ -152,7 +277,7 @@
       <p id="editing-transaction" class="muted">{entry.description}</p>
     </header>
     <div class="editor-body">
-      <fieldset disabled={saving || confirming}>
+      <fieldset disabled={saving || confirming || creatingBusy}>
         <label>
           Description<input bind:value={draft.description} maxlength="200" required />
         </label>
@@ -177,27 +302,37 @@
               required
             />
           </label>
+          <div>
+            <label>
+              Source<select bind:value={draft.source}>
+                <option value="">No source</option>
+                {#each sources as source (source.id)}
+                  <option value={source.id}>{source.name}</option>
+                {/each}
+              </select>
+            </label>
+            {@render newOption('source')}
+          </div>
+        </div>
+        {@render inlineCreator('source')}
+        <div>
           <label>
-            Source<select bind:value={draft.source}>
-              <option value="">No source</option>
-              {#each sources as source (source.id)}
-                <option value={source.id}>{source.name}</option>
+            Category<select bind:value={draft.category}>
+              <option value="">Uncategorized</option>
+              {#each categories as item (item.id)}
+                <option value={item.id}>
+                  {item.name}{item.archived ? ' · Archived' : ''}
+                </option>
               {/each}
             </select>
           </label>
+          {@render newOption('category')}
         </div>
-        <label>
-          Category<select bind:value={draft.category}>
-            <option value="">Uncategorized</option>
-            {#each categories as item (item.id)}
-              <option value={item.id}>
-                {item.name}{item.archived ? ' · Archived' : ''}
-              </option>
-            {/each}
-          </select>
-        </label>
+        {@render inlineCreator('category')}
         <fieldset class="label-options">
           <legend>Labels</legend>
+          {@render newOption('label')}
+          {@render inlineCreator('label')}
           {#each labels as item (item.id)}
             <label>
               <input type="checkbox" bind:group={draft.labels} value={item.id} />
@@ -207,6 +342,7 @@
             <p class="muted">No labels yet.</p>
           {/each}
         </fieldset>
+        <span class="sr-only" role="status">{createdNotice}</span>
       </fieldset>
     </div>
     <div class="editor-actions">
@@ -229,12 +365,12 @@
             type="button"
             class="button"
             bind:this={cancelButton}
-            disabled={saving}
+            disabled={saving || creating !== null}
             onclick={requestClose}
           >
             Cancel
           </button>
-          <button class="button primary" disabled={!dirty || saving}>
+          <button class="button primary" disabled={!dirty || saving || creating !== null}>
             {saving ? 'Saving…' : 'Save changes'}
           </button>
         </div>
@@ -295,6 +431,7 @@
   }
   .editor-pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
   .editor-pair label,
   .editor-pair input {
@@ -303,20 +440,36 @@
   .label-options {
     gap: 0;
   }
-  .label-options label {
+  .label-options > label {
     display: flex;
     align-items: center;
     gap: 0.55rem;
     min-height: 44px;
     overflow-wrap: anywhere;
   }
-  .label-options input {
+  .label-options > label input {
     width: 1rem;
     min-height: 1rem;
     accent-color: var(--accent);
   }
-  .label-options p {
+  .label-options > p {
     margin: 0.4rem 0;
+  }
+  .new-option {
+    justify-self: start;
+    padding-inline: 0;
+  }
+  .inline-creator {
+    display: grid;
+    gap: 0.65rem;
+    padding: 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+    background: var(--soft);
+  }
+  .inline-creator p {
+    margin: 0;
+    font-size: 0.875rem;
   }
   .editor-actions {
     border-top: 1px solid var(--line);

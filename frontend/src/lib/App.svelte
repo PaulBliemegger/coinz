@@ -27,6 +27,7 @@
   import { localDate } from '#lib/money.ts';
   import ImportDialog from '#lib/features/imports/ImportDialog.svelte';
   import EntriesWorkspace from '#lib/features/ledger/EntriesWorkspace.svelte';
+  import type { CreatedOption } from '#lib/features/ledger/TransactionEditor.svelte';
   import Dashboard from '#lib/features/dashboard/Dashboard.svelte';
   import Insights from '#lib/features/insights/Insights.svelte';
   import Budgets from '#lib/features/budgets/Budgets.svelte';
@@ -126,6 +127,13 @@
     const version = loadVersion;
     const next = await api<ClassificationCatalog>('/classification');
     if (version === loadVersion && user) catalog = next;
+  }
+  function addTransactionOption(option: CreatedOption) {
+    if (option.kind === 'source') sources = [...sources, option.item];
+    else {
+      const group = option.kind === 'category' ? 'categories' : 'labels';
+      catalog = { ...catalog, [group]: [...catalog[group], option.item] };
+    }
   }
   async function skipSetup() {
     try {
@@ -657,6 +665,7 @@
             {sources}
             {catalog}
             oncatalogchanged={reloadCatalog}
+            onoptioncreated={addTransactionOption}
             always={alwaysSelection}
             {refresh}
             onchanged={changed}

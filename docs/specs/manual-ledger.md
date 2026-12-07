@@ -81,6 +81,11 @@ The editor includes description, amount and kind, date, source, category, and
 labels. Category and label shortcuts remain on each row. Assigned archived
 categories and labels remain available in the editor.
 
+New source, New category, and New label open a short name form under the field.
+Create & select makes the item available immediately and selects it in the
+transaction draft. Save changes applies the selection. Discarding the draft
+leaves the new item available for future transactions.
+
 Save changes applies the draft as one atomic update. Validation errors leave the
 draft open. Cancel or Escape closes a clean editor. A changed draft asks whether
 to keep editing or discard before closing. The list is inactive while the editor

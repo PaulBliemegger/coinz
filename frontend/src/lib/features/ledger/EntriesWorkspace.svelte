@@ -4,13 +4,14 @@
   import { api, ApiError, type EntriesPage, type Source, type Transaction } from '#lib/api.ts';
   import { localDate, money } from '#lib/money.ts';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
-  import TransactionEditor from './TransactionEditor.svelte';
+  import TransactionEditor, { type CreatedOption } from './TransactionEditor.svelte';
   import EntriesList from './EntriesList.svelte';
   import EntryClassificationFilters from './EntryClassificationFilters.svelte';
   let {
     sources,
     catalog,
     oncatalogchanged,
+    onoptioncreated,
     always,
     refresh,
     onchanged,
@@ -22,6 +23,7 @@
     sources: Source[];
     catalog: ClassificationCatalog;
     oncatalogchanged: () => Promise<void>;
+    onoptioncreated: (option: CreatedOption) => void;
     always: boolean;
     refresh: number;
     onchanged: (notice: string) => Promise<void>;
@@ -314,6 +316,7 @@
     entry={editing}
     {sources}
     {catalog}
+    {onoptioncreated}
     onclose={async (id, saved) => {
       editing = null;
       const focusId = `entry-${id}-edit`;

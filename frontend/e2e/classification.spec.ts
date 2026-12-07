@@ -107,5 +107,48 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await editor.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(row.getByRole('button', { name: /Change category.*Uncategorized/ })).toBeVisible();
   await expect(row.getByRole('button', { name: 'Remove label Italy fixture' })).toHaveCount(0);
+
+  const pencil = row.getByRole('button', { name: 'Edit transaction: Synthetic holiday dinner' });
+  await pencil.click();
+  await editor.getByLabel('Description', { exact: true }).fill('Dinner draft');
+  await editor.getByRole('button', { name: '+ New source', exact: true }).click();
+  const sourceName = editor.getByLabel('New source name', { exact: true });
+  await expect(sourceName).toBeFocused();
+  await sourceName.fill('Editor source fixture');
+  await sourceName.press('Enter');
+  const source = editor.getByRole('combobox', { name: 'Source', exact: true });
+  await expect(source.locator('option:checked')).toHaveText('Editor source fixture');
+  await expect(editor.getByLabel('Description', { exact: true })).toHaveValue('Dinner draft');
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await editor.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await expect(row).toContainText('No source');
+  await pencil.click();
+  await expect(source.locator('option:checked')).toHaveText('No source');
+  await source.selectOption({ label: 'Editor source fixture' });
+
+  await editor.getByRole('button', { name: '+ New category', exact: true }).click();
+  const categoryName = editor.getByLabel('New category name', { exact: true });
+  await categoryName.fill('Dining fixture');
+  const create = editor.getByRole('button', { name: 'Create & select', exact: true });
+  await create.click();
+  await expect(editor.getByRole('alert')).toContainText('That name already exists');
+  await categoryName.fill('Editor category fixture');
+  await page.screenshot({ path: info.outputPath('editor-create-category.png') });
+  await create.click();
+  await expect(
+    editor.getByRole('combobox', { name: 'Category', exact: true }).locator('option:checked'),
+  ).toHaveText('Editor category fixture');
+  await editor.getByRole('button', { name: '+ New label', exact: true }).click();
+  await editor.getByLabel('New label name', { exact: true }).fill('Editor label fixture');
+  await create.click();
+  await expect(editor.getByRole('checkbox', { name: 'Editor label fixture' })).toBeChecked();
+  await editor.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(row).toContainText('Editor source fixture');
+  await expect(
+    row.getByRole('button', { name: /Change category.*Editor category fixture/ }),
+  ).toBeVisible();
+  await expect(
+    row.getByRole('button', { name: 'Remove label Editor label fixture' }),
+  ).toBeAttached();
   expect(errors).toEqual([]);
 });
