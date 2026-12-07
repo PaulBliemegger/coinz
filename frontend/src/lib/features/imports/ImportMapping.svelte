@@ -8,6 +8,7 @@
     type ImportRow,
   } from '#lib/api.ts';
   import { money } from '#lib/money.ts';
+  import { descriptionHeaders } from './layout.ts';
   let {
     csv,
     sourceId,
@@ -50,15 +51,24 @@
   let sequence = 0;
   let hoveredColumn = $state<number | null>(null);
   let focusedColumn = $state<number | null>(null);
-  function highlighted(index: number): boolean {
-    const header = sample?.headers[index];
+  const descriptions = $derived(descriptionHeaders(layout));
+  function fieldForHeader(header: string): Field | undefined {
+    if (header === layout.date) return 'date';
+    if (header === layout.amount) return 'amount';
+    if (descriptions.includes(header)) return 'description';
+  }
+  function canChooseHeader(header: string): boolean {
     return (
       !!active &&
       !saving &&
-      !!header &&
-      sample?.headers.filter((h) => h === header).length === 1 &&
-      (hoveredColumn ?? focusedColumn) === index
+      sample?.headers.filter((value) => value === header).length === 1 &&
+      (active !== 'description' ||
+        ![layout.date, layout.amount, layout.external_id].includes(header))
     );
+  }
+  function highlighted(index: number): boolean {
+    const header = sample?.headers[index];
+    return !!header && canChooseHeader(header) && (hoveredColumn ?? focusedColumn) === index;
   }
   const complete = $derived(fields.every((field) => !!layout[field]));
   const count = $derived(fields.filter((field) => !!layout[field]).length);
@@ -97,12 +107,24 @@
       if (request === sequence) reading = false;
     }
   }
+  function setDescriptions(headers: string[]) {
+    layout.description = headers[0] ?? '';
+    layout.description_extra = headers.slice(1);
+  }
+  function removeDescription(header: string) {
+    setDescriptions(descriptions.filter((column) => column !== header));
+  }
   function assign(header: string) {
     if (!active) return;
-    for (const field of fields) if (layout[field] === header) layout[field] = '';
+    const mapped = fieldForHeader(header);
+    if (mapped === 'date' || mapped === 'amount') layout[mapped] = '';
     if (layout.external_id === header) layout.external_id = null;
-    layout[active] = header;
-    active = fields.find((field) => !layout[field]) ?? null;
+    if (mapped === 'description') removeDescription(header);
+    else if (active === 'description') setDescriptions([...descriptions, header]);
+    if (active !== 'description') {
+      layout[active] = header;
+      active = fields.find((field) => !layout[field]) ?? null;
+    }
   }
   async function save(event: SubmitEvent) {
     event.preventDefault();
@@ -129,9 +151,6 @@
 
 <section class="mapping-workspace" aria-label="Map CSV columns" aria-busy={saving}>
   <h3>Map columns</h3>
-  <p>
-    Choose the columns for your entries. A name, counterparty, or reference can supply Description.
-  </p>
   <div class="fields" aria-label="Transaction fields">
     {#each fields as field, index (field)}
       <button
@@ -150,16 +169,40 @@
             {layout[field] ? 'Mapped' : 'Choose column'}
           </span>
         </span>
-        <span class="field-column">{layout[field] || 'Select a CSV header below'}</span>
+        <span class="field-column">
+          {(field === 'description' ? descriptions.join(' — ') : layout[field]) ||
+            'Select a CSV header below'}
+        </span>
       </button>
     {/each}
   </div>
   <p class="mapping-prompt" data-field={active} role="status">
-    {count} of 3 mapped · {active
-      ? `Choose the ${labels[active]} column`
-      : 'All three fields mapped. Select a field above to change it.'}
+    {count} of 3 mapped ·
+    {#if active === 'description'}
+      {#if count === 3}All three fields mapped.{/if}
+      Choose Description columns in display order. Select a mapped Description column again to remove
+      it.
+    {:else if active}
+      Choose the {labels[active]} column
+    {:else}
+      All three fields mapped. Select a field above to change it.
+    {/if}
   </p>
   {#if sample}
+    {#each descriptions.filter((header) => sample?.headers.filter((value) => value === header).length !== 1) as header (header)}
+      <div class="unavailable-description">
+        <p>“{header}” is missing or ambiguous in this CSV.</p>
+        <button
+          type="button"
+          class="button quiet"
+          disabled={saving}
+          aria-label={`Remove ${header} from Description`}
+          onclick={() => removeDescription(header)}
+        >
+          Remove from Description
+        </button>
+      </div>
+    {/each}
     <p class="muted">
       Original CSV sample · {sample.sample.length} of {sample.total} rows. Empty cells say “Empty”.
     </p>
@@ -176,16 +219,14 @@
         <thead>
           <tr>
             {#each sample.headers as header, i (i)}
-              <th
-                data-field={fields.find((f) => layout[f] === header)}
-                class:column-hover={highlighted(i)}
-                scope="col"
-              >
+              {@const field = fieldForHeader(header)}
+              {@const available =
+                sample.headers.indexOf(header) === sample.headers.lastIndexOf(header)}
+              <th data-field={field} class:column-hover={highlighted(i)} scope="col">
                 <button
                   type="button"
-                  disabled={saving ||
-                    !active ||
-                    sample.headers.filter((h) => h === header).length !== 1}
+                  disabled={!canChooseHeader(header)}
+                  aria-pressed={active === 'description' ? field === 'description' : undefined}
                   onpointerenter={() => (hoveredColumn = i)}
                   onpointerleave={() => (hoveredColumn = null)}
                   onfocus={() => (focusedColumn = i)}
@@ -193,17 +234,21 @@
                   onclick={() => assign(header)}
                 >
                   {header}
-                  {#each fields.filter((f) => layout[f] === header) as field (field)}<span
-                      class="badge"
-                    >
-                      {labels[field]}
-                    </span>{/each}
-                  {#if sample.headers.indexOf(header) !== sample.headers.lastIndexOf(header)}<span>
-                      Duplicate header · unavailable
-                    </span>{/if}
-                  {#if active && !saving && sample.headers.filter((h) => h === header).length === 1}
+                  {#if field}
+                    <span class="badge">
+                      {labels[field]}{field === 'description' && descriptions.length > 1
+                        ? ` ${descriptions.indexOf(header) + 1}`
+                        : ''}
+                    </span>
+                  {/if}
+                  {#if !available}<span> Duplicate header · unavailable </span>{/if}
+                  {#if active && canChooseHeader(header)}
                     <span class="column-action">
-                      Do I describe {labels[active]}?
+                      {active === 'description'
+                        ? field === 'description'
+                          ? 'Remove from Description'
+                          : 'Add to Description'
+                        : `Do I describe ${labels[active]}?`}
                     </span>
                   {/if}
                   <span class="sr-only"> column {i + 1}</span>
@@ -215,7 +260,7 @@
         <tbody>
           {#each sample.sample as row, rowIndex (rowIndex)}<tr>
               {#each row as cell, i (i)}<td
-                  data-field={fields.find((f) => layout[f] === sample?.headers[i])}
+                  data-field={fieldForHeader(sample?.headers[i] ?? '')}
                   class:column-hover={highlighted(i)}
                 >
                   {cell || 'Empty'}
@@ -232,7 +277,7 @@
         bind:value={layout.external_id}
       >
         <option value={null}>No stable ID column</option>
-        {#each sample.headers.filter((h) => !fields.some((f) => layout[f] === h) && sample?.headers.filter((v) => v === h).length === 1) as header (header)}<option
+        {#each sample.headers.filter((h) => !fieldForHeader(h) && sample?.headers.filter((v) => v === h).length === 1) as header (header)}<option
             value={header}
           >
             {header}
@@ -408,6 +453,16 @@
     border-left: 4px solid var(--field-ink, var(--accent));
     background: var(--field-fill, var(--soft));
     border-radius: 0.5rem;
+  }
+  .unavailable-description {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+  .unavailable-description p {
+    margin: 0;
   }
   .active {
     outline: 3px solid var(--field-ink);

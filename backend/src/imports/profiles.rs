@@ -11,12 +11,16 @@ use sqlx::{FromRow, SqliteConnection};
 use tower_sessions::Session;
 use uuid::Uuid;
 
+pub(super) const MAX_COLUMNS: usize = 100;
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Layout {
     pub date: String,
     pub amount: String,
     pub description: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub description_extra: Vec<String>,
     pub external_id: Option<String>,
     pub delimiter: String,
     pub date_format: String,
@@ -24,22 +28,25 @@ pub struct Layout {
     pub grouping: String,
 }
 impl Layout {
+    pub(super) fn description_headers(&self) -> impl Iterator<Item = &String> {
+        std::iter::once(&self.description).chain(&self.description_extra)
+    }
+
     pub fn validate(&self) -> Result<()> {
-        for header in [&self.date, &self.amount, &self.description]
-            .into_iter()
-            .chain(self.external_id.iter())
-        {
-            domain::text(header, "Mapped header", 200)?;
+        let count = 3 + self.description_extra.len() + usize::from(self.external_id.is_some());
+        if count > MAX_COLUMNS {
+            return Err(AppError::invalid("Map at most 100 CSV columns."));
         }
         let mut unique = std::collections::HashSet::new();
-        if [&self.date, &self.amount, &self.description]
+        for header in [&self.date, &self.amount]
             .into_iter()
-            .chain(self.external_id.iter())
-            .any(|h| !unique.insert(h))
+            .chain(self.description_headers())
+            .chain(&self.external_id)
         {
-            return Err(AppError::invalid(
-                "Choose a different column for each field.",
-            ));
+            domain::text(header, "Mapped header", 200)?;
+            if !unique.insert(header) {
+                return Err(AppError::invalid("Each mapped column must be unique."));
+            }
         }
         if ![",", ";"].contains(&self.delimiter.as_str())
             || !["YYYY-MM-DD", "DD.MM.YYYY", "DD/MM/YYYY"].contains(&self.date_format.as_str())

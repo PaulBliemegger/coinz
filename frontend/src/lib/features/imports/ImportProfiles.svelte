@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import { api, ApiError, type ImportProfile } from '#lib/api.ts';
   import ImportProfileForm from './ImportProfileForm.svelte';
+  import { descriptionHeaders } from './layout.ts';
   let { refresh, onunauthorized }: { refresh: number; onunauthorized: () => void } = $props();
   let profiles = $state<ImportProfile[]>([]);
   let editor = $state<{ profile: ImportProfile | null } | null>(null);
@@ -100,8 +101,9 @@
               <div>
                 <h3>{profile.name}</h3>
                 <p class="muted">
-                  Date: {profile.layout.date} · Amount: {profile.layout.amount} · Description: {profile
-                    .layout.description}
+                  Date: {profile.layout.date} · Amount: {profile.layout.amount} · Description: {descriptionHeaders(
+                    profile.layout,
+                  ).join(' — ')}
                 </p>
                 <p class="muted">
                   {profile.layout.date_format} · {profile.layout.delimiter === ','

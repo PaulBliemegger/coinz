@@ -140,6 +140,9 @@ enabled/paused state and pause explanations; monthly savings, category targets
 portable receipt references. Runtime IDs and editor revisions are regenerated.
 References in the file are local relationship keys, never ownership credentials.
 Paused rules left without actions after target deletion are preserved for repair.
+Single-column profiles from earlier version 1 exports still restore. A snapshot
+with multiple description columns requires a release that supports the
+[extended profile layout](import-profiles.md#persistence-and-api).
 
 Restore is intentionally limited to an **empty account**: no entries, sources,
 classifications, profiles, rules or budgets. A dismissed setup prompt alone does

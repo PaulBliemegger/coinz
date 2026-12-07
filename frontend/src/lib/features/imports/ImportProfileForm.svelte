@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { api, ApiError, type ImportLayout, type ImportProfile } from '#lib/api.ts';
   import { escapeToCancel } from '#lib/features/ledger/escape.ts';
   let {
@@ -31,10 +31,31 @@
         },
   );
   let externalId = $state(original?.layout.external_id ?? '');
+  let extraDescriptions = $state(
+    (original?.layout.description_extra ?? []).map((header, id) => ({ id, header })),
+  );
+  let nextDescriptionId = original?.layout.description_extra?.length ?? 0;
+  let addDescriptionButton: HTMLButtonElement;
   let busy = $state(false);
   let error = $state('');
   let nameInput: HTMLInputElement;
   onMount(() => nameInput.focus());
+  function descriptionInputId(id: number) {
+    return `${formId}-extra-description-${id}`;
+  }
+  async function addDescription() {
+    const id = nextDescriptionId++;
+    extraDescriptions.push({ id, header: '' });
+    await tick();
+    document.getElementById(descriptionInputId(id))?.focus();
+  }
+  async function removeDescription(id: number, index: number) {
+    extraDescriptions = extraDescriptions.filter((column) => column.id !== id);
+    await tick();
+    const next = extraDescriptions[index];
+    if (next) document.getElementById(descriptionInputId(next.id))?.focus();
+    else addDescriptionButton.focus();
+  }
   async function save(event: SubmitEvent) {
     event.preventDefault();
     if (busy) return;
@@ -46,7 +67,11 @@
         original ? 'PUT' : 'POST',
         {
           name,
-          layout: { ...layout, external_id: externalId.trim() ? externalId : null },
+          layout: {
+            ...layout,
+            description_extra: extraDescriptions.map(({ header }) => header),
+            external_id: externalId.trim() ? externalId : null,
+          },
           ...(original ? { revision: original.revision } : {}),
         },
       );
@@ -96,11 +121,41 @@
           required
           maxlength="200"
         /><span id={`${formId}-description-hint`} class="muted">
-          A name, counterparty or reference column is suitable.
+          A name, counterparty or reference column is suitable. Additional columns are joined in the
+          order shown.
         </span>
       </label>
       <label>External ID column (optional)<input bind:value={externalId} maxlength="200" /></label>
     </div>
+    {#each extraDescriptions as column, index (column.id)}
+      <div class="extra-description">
+        <label for={descriptionInputId(column.id)}>
+          Description column {index + 2}
+          <input
+            id={descriptionInputId(column.id)}
+            bind:value={column.header}
+            required
+            maxlength="200"
+          />
+        </label>
+        <button
+          type="button"
+          class="button quiet"
+          aria-label={`Remove description column ${index + 2}`}
+          onclick={() => removeDescription(column.id, index)}
+        >
+          Remove
+        </button>
+      </div>
+    {/each}
+    <button
+      type="button"
+      class="button quiet add-description"
+      bind:this={addDescriptionButton}
+      onclick={addDescription}
+    >
+      Add description column
+    </button>
   </fieldset>
   <fieldset disabled={busy}>
     <legend>Reading the values</legend>
@@ -196,6 +251,19 @@
   label > .muted {
     font-size: 0.875rem;
     font-weight: 400;
+  }
+  .extra-description {
+    display: flex;
+    align-items: end;
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+  .extra-description label {
+    flex: 1;
+    min-width: 0;
+  }
+  .add-description {
+    margin-top: 0.75rem;
   }
   .profile-actions {
     display: flex;
