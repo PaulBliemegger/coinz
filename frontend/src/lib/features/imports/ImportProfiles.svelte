@@ -8,6 +8,8 @@
   let editor = $state<{ profile: ImportProfile | null } | null>(null);
   let loading = $state(true);
   let error = $state('');
+  let deletionError = $state('');
+  let deleting = $state(false);
   let notice = $state('');
   let retry = $state(0);
   let triggerId = '';
@@ -51,6 +53,33 @@
     await tick();
     document.getElementById(triggerId)?.focus();
   }
+  async function remove(profile: ImportProfile) {
+    if (
+      deleting ||
+      !window.confirm(
+        `Delete “${profile.name}”? Existing transactions and import history will be kept.`,
+      )
+    )
+      return;
+    deleting = true;
+    deletionError = '';
+    notice = '';
+    try {
+      await api(`/imports/profiles/${profile.id}`, 'DELETE', { revision: profile.revision });
+      catalogVersion++;
+      loading = false;
+      profiles = profiles.filter((item) => item.id !== profile.id);
+      notice = 'Profile deleted.';
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) onunauthorized();
+      else deletionError = cause instanceof Error ? cause.message : 'Could not delete the profile.';
+      return;
+    } finally {
+      deleting = false;
+    }
+    await tick();
+    document.getElementById('new-import-profile')?.focus();
+  }
   async function saved(profile: ImportProfile) {
     catalogVersion++;
     loading = false;
@@ -80,18 +109,25 @@
         />{/key}
     {:else}
       <div class="profile-actions">
-        <button id="new-import-profile" type="button" class="button" onclick={() => edit(null)}>
+        <button
+          id="new-import-profile"
+          type="button"
+          class="button"
+          disabled={deleting}
+          onclick={() => edit(null)}
+        >
           New profile
         </button><button
           type="button"
           class="button quiet"
-          disabled={loading}
+          disabled={loading || deleting}
           onclick={() => retry++}
         >
           Reload profiles
         </button>
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
+      {#if deletionError}<p class="error" role="alert">{deletionError}</p>{/if}
       {#if loading}<p role="status">Loading profiles…</p>
       {:else if !error && !profiles.length}<p class="muted">
           No saved profiles yet. You can also create one by clicking CSV headers during an import.
@@ -111,15 +147,27 @@
                     : 'Semicolon'} separated · EUR
                 </p>
               </div>
-              <button
-                id={`edit-profile-${profile.id}`}
-                type="button"
-                class="button quiet"
-                aria-label={`Edit profile ${profile.name}`}
-                onclick={() => edit(profile)}
-              >
-                Edit
-              </button>
+              <div class="row-actions">
+                <button
+                  id={`edit-profile-${profile.id}`}
+                  type="button"
+                  class="button quiet"
+                  aria-label={`Edit profile ${profile.name}`}
+                  disabled={deleting}
+                  onclick={() => edit(profile)}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  class="button destructive"
+                  disabled={deleting}
+                  aria-label={`Delete profile ${profile.name}`}
+                  onclick={() => void remove(profile)}
+                >
+                  Delete
+                </button>
+              </div>
             </li>{/each}
         </ul>{/if}
     {/if}
@@ -161,10 +209,15 @@
     padding: 1rem 0;
     border-top: 1px solid var(--line);
   }
-  .profile-list li > div {
+  .profile-list li > div:first-child {
     flex: 1;
     min-width: min(100%, 16rem);
     overflow-wrap: anywhere;
+  }
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
   h3 {
     font-size: 1rem;

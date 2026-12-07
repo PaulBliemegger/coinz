@@ -14,11 +14,15 @@
     sourceId,
     profile,
     onsaved,
+    beforeSave,
+    onbusy,
     onback,
   }: {
     csv: string;
     sourceId: string;
     profile: ImportProfile | null;
+    beforeSave: () => boolean;
+    onbusy: (saving: boolean) => void;
     onsaved: (profile: ImportProfile) => Promise<void>;
     onback: () => void;
   } = $props();
@@ -128,7 +132,9 @@
   }
   async function save(event: SubmitEvent) {
     event.preventDefault();
+    if (!beforeSave()) return;
     saving = true;
+    onbusy(true);
     error = '';
     try {
       saved = await api<ImportProfile>(
@@ -145,6 +151,7 @@
       error = cause instanceof Error ? cause.message : 'Could not save profile.';
     } finally {
       saving = false;
+      onbusy(false);
     }
   }
 </script>

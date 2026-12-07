@@ -8,7 +8,7 @@ with preview, duplicate protection and atomic import.
 
 ## First workflow
 
-1. Open Import CSV from Home, Entries, or Imports and optionally choose or create a source in Optional source.
+1. Open the dedicated Import CSV page from Overview, Transactions, or Import history & profiles. Choose a file and optionally choose or create a source.
 2. Select a CSV and choose or create a profile. Map the example columns below, or
    use the explicit layout presets in the profile spec.
 3. Preview dated income/expenses, validation errors, and duplicate candidates.
@@ -139,7 +139,7 @@ An empty selection is a valid no-op for new rows. If selection is omitted, exist
 whole-file validation and automatic inclusion of new rows apply.
 
 Return `{ added, matched, skipped, known, excluded, income_cents, spending_cents,
-latest_month }`. `excluded` counts non-known rows left out by explicit selection;
+latest_month, batch_id }`. `excluded` counts non-known rows left out by explicit selection;
 selected-addition totals are calculated by the server with checked integer cents.
 The month is the latest newly added entry's month or null. The UI refreshes the
 current view without changing its period or source scope. Refresh failure
@@ -147,11 +147,26 @@ after success must not suggest resubmitting the mutation.
 
 ## Review interface
 
-Show attention-needed entries first, ready entries below, and known rows in a
-collapsed excluded group, independent of CSV ordering. New rows eligible for addition start selected; review/conflict/invalid rows and
-rows needing a description do not. Description eligibility and editing are defined
-in the [profile spec](import-profiles.md#description-editing). Select-all affects only eligible
-new/explicitly-kept rows. Matches are disclosed separately from additions.
+After a successful import, **View imported entries** opens Transactions scoped
+to the entries newly added by that batch. Existing matched entries are not part
+of that cleanup view. Preview and review work stays in the open tab when a
+request fails. If the commit result is unknown, the review stays available and
+asks the user to check import history before retrying.
+
+Show **Possible duplicates** and **Missing descriptions** as actionable groups.
+Show hard exclusions after additions as compact warnings with CSV row numbers.
+Additional duplicates and exclusions use a disclosure. Already-imported rows
+remain collapsed. Duplicate rows stay together as their
+decisions change. Compare the import row with the existing entry when there is
+one identified candidate, or list candidate dates, descriptions, and amounts
+in the decision control when there are several. **Leave for later** is the
+default and skips the row. **Already recorded** links it to the chosen existing
+entry. **Keep as a separate purchase** selects it as an addition.
+New rows eligible for addition start selected. Invalid rows, conflicts, and
+rows needing a description are left out. Description eligibility and editing
+are defined in the [profile spec](import-profiles.md#description-editing).
+Select-all affects only eligible new or explicitly kept rows. Matches are
+counted separately from additions.
 
 Selectable rows use the same round checkbox, whole-row highlight, and flip-in /
 fade-out feedback as Entries. Clicking a row's noninteractive content toggles
@@ -160,11 +175,14 @@ Import details disclosures never toggle selection. Busy, known, invalid,
 conflicting, or unresolved rows cannot be selected through row clicks. These
 visual controls do not change duplicate decisions or import eligibility.
 
-The dialog body scrolls while the bottom selection totals, counts, and import
-action remain visible. Show how many rows will be left for later. Keep descriptions
+The workspace uses page scrolling. Selection totals, counts, and the import
+action stay together and stick to the bottom on wider screens. On phones they
+follow the rows so they do not cover the review. Show how many rows will be left for later. Keep descriptions
 and amounts prominent, dates secondary, and record/bank IDs in expandable details.
-No selected additions/matches means the import button is disabled; an all-known
-file can simply be closed. Choosing another file discards local selection.
+When every row is already imported or all rows are excluded, explain why
+and offer **Done**. If nothing is selected for other reasons, offer
+**Finish without importing**. These actions create no history batch. Importing
+requires at least one selected addition or match.
 
 ## Acceptance examples and evidence
 

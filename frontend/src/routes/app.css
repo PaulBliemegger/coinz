@@ -1048,3 +1048,39 @@ dialog form {
     text-align: right;
   }
 }
+
+.section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-bottom: 1rem;
+}
+.section-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+}
+.section-nav a[aria-current] {
+  font-weight: 600;
+  color: var(--ink);
+}
+@media (max-width: 620px) {
+  .main-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    justify-content: space-evenly;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    padding: 0.25rem 0 calc(0.25rem + env(safe-area-inset-bottom));
+  }
+  .app-shell {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+  .app-shell:has(.import-workspace) .main-nav {
+    position: static;
+  }
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { api, ApiError, type ImportHistoryPage, type ImportReview } from '#lib/api.ts';
   import { dateLabel } from '#lib/money.ts';
   import ImportProfiles from './ImportProfiles.svelte';
@@ -232,13 +233,24 @@
                 : ''}
             </p>
           </div>
-          <button
-            class="button"
-            aria-label={`Review ${batch.filename}`}
-            onclick={() => (selected = batch.id)}
-          >
-            Review
-          </button>
+          <div class="batch-actions">
+            {#if batch.added > 0}
+              <a
+                class="button"
+                href={resolve(`/entries?import_batch=${encodeURIComponent(batch.id)}`)}
+                aria-label={`View entries from ${batch.filename}`}
+              >
+                View entries
+              </a>
+            {/if}
+            <button
+              class="button"
+              aria-label={`Review ${batch.filename}`}
+              onclick={() => (selected = batch.id)}
+            >
+              Review
+            </button>
+          </div>
         </li>{/each}
     </ul>{/if}
   <nav class="pagination" aria-label="Import history pages">
@@ -251,6 +263,11 @@
 {/if}
 
 <style>
+  .batch-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
   .import-detail > h2 {
     margin: 0.6rem 0 1rem;
     font-size: 1.8rem;

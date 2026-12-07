@@ -18,6 +18,7 @@ including known-only or empty-selection API commits. Preview/cancellation/failed
 commits create none. The UI still disables submission when nothing is selected.
 Old import evidence remains valid but is not retroactively invented into batches.
 A subset import and a later import of the remainder are separate batches.
+**View entries** opens Transactions filtered to the entries added by that batch.
 
 ## Review and removal
 

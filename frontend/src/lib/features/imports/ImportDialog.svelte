@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { resolve } from '$app/paths';
   import {
     api,
+    ApiError,
     type Source,
     type ImportRow,
     type ImportOutcome,
@@ -42,7 +44,7 @@
   } = $props();
   const formId = $props.id();
   let nativeFile = $state(false);
-  let dialog: HTMLDialogElement;
+  let fileInput = $state<HTMLInputElement>();
   let previewHeading = $state<HTMLHeadingElement>();
   let choices = $state<Source[]>([]);
   let sourceId = $state('');
@@ -55,6 +57,7 @@
   let profiles = $state<ImportProfile[]>([]);
   let profileId = $state('');
   let mapping = $state(false);
+  let mappingSaving = $state(false);
   let rulesRevision = $state(0);
   let suggestionRecords = $state<number[]>([]);
   let failedSuggestions = $state<number[]>([]);
@@ -68,13 +71,33 @@
   let bulkLabels = $state<string[]>([]);
   let descriptions = $state<Record<number, string>>({});
   let discardedDescriptions = $state<Record<number, string>>({});
-  let discard = $state<'mapping' | 'file' | null>(null);
+  let viewingFile = $state(false);
+  let reviewed = $state<{
+    file: File | null;
+    csv: string;
+    source: string;
+    profile: string;
+    revision?: number;
+  }>();
+  let savedProfileName = $state('');
+  let commitUncertain = $state(false);
   let loadingProfiles = $state(true);
+  let readingFile = $state(false);
   let checkingFile = $state(false);
-  let compatible = $state(false);
+  let matchedProfiles = $state<string[]>([]);
   let compatibilityError = $state('');
-  let compatibilityRequest = 0;
+  let profileChosen = false;
   const profile = $derived(profiles.find((p) => p.id === profileId) ?? null);
+  const canResume = $derived(
+    reviewed &&
+      file === reviewed.file &&
+      sourceId === reviewed.source &&
+      profileId === reviewed.profile &&
+      profile?.revision === reviewed.revision,
+  );
+  const reviewing = $derived(rows !== null && !mapping && !viewingFile);
+  const allKnown = $derived(!!rows?.length && rows.every((row) => row.status === 'known'));
+  const compatible = $derived(profile !== null && matchedProfiles.includes(profile.id));
   const displayRows = $derived(
     (rows ?? []).map((row) => ({
       ...row,
@@ -90,7 +113,7 @@
   let busy = $state(false);
   let error = $state('');
   const working = $derived(
-    busy || classificationRecords.length > 0 || suggestionRecords.length > 0,
+    busy || mappingSaving || classificationRecords.length > 0 || suggestionRecords.length > 0,
   );
   let selected = $state<number[]>([]);
   let editingRecords = $state<number[]>([]);
@@ -132,67 +155,91 @@
       (row) => row.rule_suggestions?.conflict && !classifications[row.record]?.category_confirmed,
     ),
   );
-  const attention = $derived(
-    displayRows.filter(
-      (row) =>
-        ['invalid', 'conflict'].includes(row.status) ||
-        !!row.description_error ||
-        (row.status === 'review' && !decisions[row.record]),
-    ),
+  const duplicateRows = $derived(displayRows.filter((row) => row.status === 'review'));
+  const undecidedCount = $derived(duplicateRows.filter((row) => !decisions[row.record]).length);
+  const excludedRows = $derived(
+    displayRows.filter((row) => row.status === 'invalid' || row.status === 'conflict'),
+  );
+  const allExcluded = $derived(!!rows?.length && excludedRows.length === rows.length);
+  const rowsToFix = $derived(
+    displayRows.filter((row) => row.status === 'new' && !!row.description_error),
   );
   const readyRows = $derived(
-    displayRows.filter(
-      (row) =>
-        !row.description_error &&
-        (row.status === 'new' || (row.status === 'review' && !!decisions[row.record])),
-    ),
+    displayRows.filter((row) => row.status === 'new' && !row.description_error),
   );
   const knownRows = $derived(displayRows.filter((row) => row.status === 'known'));
-  const eligible = $derived(
-    readyRows.filter((row) => row.status === 'new' || decisions[row.record] === 'keep'),
-  );
+  const eligible = $derived([
+    ...readyRows,
+    ...duplicateRows.filter((row) => decisions[row.record] === 'keep' && !row.description_error),
+  ]);
   $effect(() => {
-    const chosen = profile;
     const selectedFile = file;
-    const request = ++compatibilityRequest;
-    compatible = false;
+    const savedProfiles = profiles;
+    matchedProfiles = [];
     compatibilityError = '';
-    if (!nativeFile && chosen && selectedFile) void checkFile(selectedFile, chosen, request);
-    else checkingFile = false;
+    if (!selectedFile || nativeFile || readingFile || loadingProfiles || !savedProfiles.length) {
+      checkingFile = false;
+      return;
+    }
+    let active = true;
+    checkingFile = true;
+    void checkProfiles(selectedFile, savedProfiles, () => active);
     return () => {
-      compatibilityRequest++;
+      active = false;
     };
   });
-  async function checkFile(selectedFile: File, chosen: ImportProfile, request: number) {
-    checkingFile = true;
+
+  async function checkProfiles(
+    selectedFile: File,
+    savedProfiles: ImportProfile[],
+    isActive: () => boolean,
+  ) {
     try {
       if (selectedFile.size > 256 * 1024) throw new Error('CSV files must be at most 256 KiB.');
       const text = new TextDecoder('utf-8', { fatal: true }).decode(
         await selectedFile.arrayBuffer(),
       );
-      const sample = await api<CsvSample>('/imports/sample', 'POST', {
-        csv: text,
-        delimiter: chosen.layout.delimiter,
-      });
-      if (request !== compatibilityRequest) return;
-      const headers = [
-        chosen.layout.date,
-        chosen.layout.amount,
-        ...descriptionHeaders(chosen.layout),
-        chosen.layout.external_id,
-      ].filter(Boolean);
-      if (headers.some((header) => sample.headers.filter((value) => value === header).length !== 1))
-        throw new Error(
-          'A mapped column is missing or ambiguous. Check column mapping before review.',
+      if (!isActive()) return;
+      const delimiters = [...new Set(savedProfiles.map((item) => item.layout.delimiter))];
+      const samples = await Promise.allSettled(
+        delimiters.map(async (delimiter) => {
+          const sample = await api<CsvSample>('/imports/sample', 'POST', { csv: text, delimiter });
+          return [delimiter, sample.headers] as const;
+        }),
+      );
+      if (!isActive()) return;
+      const checkedHeaders = Object.fromEntries(
+        samples.flatMap((sample) => (sample.status === 'fulfilled' ? [sample.value] : [])),
+      );
+      const matches = savedProfiles.filter(({ layout }) => {
+        const headers = checkedHeaders[layout.delimiter];
+        const required = [
+          layout.date,
+          layout.amount,
+          ...descriptionHeaders(layout),
+          layout.external_id,
+        ];
+        return (
+          headers &&
+          required.every(
+            (header) => !header || headers.filter((value) => value === header).length === 1,
+          )
         );
-      compatible = true;
+      });
+      matchedProfiles = matches.map(({ id }) => id);
+      if (!profileChosen) profileId = matches.length === 1 ? matches[0].id : '';
     } catch (cause) {
-      if (request === compatibilityRequest)
+      if (isActive())
         compatibilityError =
           cause instanceof Error ? cause.message : 'Could not check file headers.';
     } finally {
-      if (request === compatibilityRequest) checkingFile = false;
+      if (isActive()) checkingFile = false;
     }
+  }
+
+  function chooseProfile(id: string) {
+    profileChosen = true;
+    profileId = id;
   }
   function select(record: number, checked: boolean) {
     selected = checked
@@ -226,7 +273,7 @@
   onMount(() => {
     choices = [...sources];
     sourceId = initialSource;
-    dialog.showModal();
+    fileInput?.focus();
     void loadProfiles();
   });
 
@@ -291,6 +338,8 @@
     suggestionRecords = [];
     failedSuggestions = [];
     rows = result.rows;
+    commitUncertain = false;
+    editingRecords = [];
     rulesRevision = result.rules_revision;
     descriptions = {};
     classifications = Object.fromEntries(
@@ -302,7 +351,14 @@
     bulkAction = '';
     discardedDescriptions = {};
     decisions = {};
-    discard = null;
+    reviewed = {
+      file,
+      csv,
+      source: sourceId,
+      profile: chosen?.id ?? '',
+      revision: chosen?.revision,
+    };
+    viewingFile = false;
     mapping = false;
     selected = result.rows
       .filter((row) => row.status === 'new' && !row.description_error)
@@ -310,24 +366,31 @@
     await tick();
     previewHeading?.focus();
   }
-  function leaveReview(target: 'mapping' | 'file') {
-    discard = target;
-  }
-  function resetReview(target: 'mapping' | 'file') {
-    ++reviewGeneration;
-    suggestionRecords = [];
-    failedSuggestions = [];
-    rows = null;
-    descriptions = {};
-    classifications = {};
-    discardedClassifications = {};
-    bulkAction = '';
-    discardedDescriptions = {};
-    decisions = {};
-    selected = [];
-    discard = null;
+  async function backToFile() {
+    mapping = false;
+    viewingFile = true;
     error = '';
-    mapping = target === 'mapping';
+    await tick();
+    fileInput?.focus();
+  }
+
+  async function resumeReview() {
+    if (reviewed) csv = reviewed.csv;
+    mapping = false;
+    viewingFile = false;
+    error = '';
+    await tick();
+    previewHeading?.focus();
+  }
+
+  function confirmNewReview() {
+    return (
+      !rows ||
+      allKnown ||
+      window.confirm(
+        'Start a new review? This will clear the current review selections and draft edits.',
+      )
+    );
   }
   function fail(cause: unknown) {
     error = cause instanceof Error ? cause.message : 'Could not import this file.';
@@ -354,9 +417,10 @@
   }
 
   async function chooseFile(chosen: File | null) {
+    if (!profileChosen) profileId = '';
+    readingFile = chosen !== null;
     file = chosen;
     nativeFile = false;
-    csv = '';
     error = '';
     if (!chosen) return;
     busy = true;
@@ -374,12 +438,18 @@
     } catch (cause) {
       fail(cause);
     } finally {
+      readingFile = false;
       busy = false;
     }
   }
   async function preview(event: SubmitEvent) {
     event.preventDefault();
     if (!file) return;
+    if (canResume) {
+      await resumeReview();
+      return;
+    }
+    if ((nativeFile || profile) && !confirmNewReview()) return;
     error = '';
     busy = true;
     csv = '';
@@ -395,13 +465,14 @@
       else mapping = true;
     } catch (cause) {
       fail(cause);
-      if (csv && profile) mapping = true;
+      if (csv && profile && cause instanceof ApiError && cause.status === 422) mapping = true;
     } finally {
       busy = false;
     }
   }
 
   async function commit() {
+    if (commitUncertain) return;
     busy = true;
     error = '';
     try {
@@ -426,46 +497,76 @@
         },
       );
       // Import succeeded. Refresh errors must never invite a duplicate submission.
-      dialog.close();
+
       await onimported(result, sourceId);
     } catch (cause) {
-      fail(cause);
+      if (!(cause instanceof ApiError) || cause.status === 0 || cause.status >= 500) {
+        commitUncertain = true;
+        await tick();
+        document.getElementById(`${formId}-commit-uncertain`)?.focus();
+      } else fail(cause);
     } finally {
       busy = false;
     }
   }
 </script>
 
-<dialog
-  bind:this={dialog}
-  aria-labelledby="import-title"
-  class="import-dialog"
-  class:mapping-workspace={mapping}
-  oncancel={(event) => {
-    if (working) event.preventDefault();
-  }}
-  {onclose}
->
+<section aria-labelledby="import-title" class="import-workspace">
   <div class="dialog-heading">
     <div>
-      <p class="eyebrow">A LITTLE LESS TYPING</p>
-      <h2 id="import-title">Import CSV</h2>
+      <p class="eyebrow">TRANSACTIONS</p>
+      <h1 id="import-title">Import CSV</h1>
     </div>
     <button
       type="button"
       class="button quiet"
       disabled={working}
-      onclick={() => dialog.close()}
+      onclick={() => {
+        if (
+          !file ||
+          allKnown ||
+          window.confirm('Leave import and discard the current file and review?')
+        )
+          onclose();
+      }}
       aria-label="Close import"
     >
-      ✕
+      Close
     </button>
   </div>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <ol class="stages" aria-label="Import stages">
-    <li aria-current={!mapping && !rows ? 'step' : undefined}>File & profile</li>
-    <li aria-current={mapping ? 'step' : undefined}>Map columns</li>
-    <li aria-current={rows ? 'step' : undefined}>Review entries</li>
+  {#snippet stageLabel(number: number, label: string)}
+    <span class="stage-number" aria-hidden="true">{number}</span>
+    <span>{label}</span>
+  {/snippet}
+  <ol class="stages" role="list" aria-label="Import stages">
+    <li aria-current={!mapping && !reviewing ? 'step' : undefined}>
+      {#if mapping || reviewing}
+        <button type="button" class="stage" disabled={working} onclick={backToFile}>
+          {@render stageLabel(1, 'File & profile')}
+        </button>
+      {:else}
+        <span class="stage">{@render stageLabel(1, 'File & profile')}</span>
+      {/if}
+    </li>
+    <li aria-current={mapping ? 'step' : undefined}>
+      {#if reviewing && !nativeFile}
+        <button type="button" class="stage" disabled={working} onclick={() => (mapping = true)}>
+          {@render stageLabel(2, 'Map columns')}
+        </button>
+      {:else}
+        <span class="stage">{@render stageLabel(2, 'Map columns')}</span>
+      {/if}
+    </li>
+    <li aria-current={reviewing ? 'step' : undefined}>
+      {#if !reviewing && canResume}
+        <button type="button" class="stage" disabled={working} onclick={resumeReview}>
+          {@render stageLabel(3, 'Review entries')}
+        </button>
+      {:else}
+        <span class="stage">{@render stageLabel(3, 'Review entries')}</span>
+      {/if}
+    </li>
   </ol>
   {#if mapping}
     <div class="review-scroll">
@@ -478,15 +579,18 @@
         {csv}
         {sourceId}
         {profile}
-        onback={() => (mapping = false)}
+        onback={backToFile}
+        beforeSave={confirmNewReview}
+        onbusy={(saving) => (mappingSaving = saving)}
         onsaved={async (saved) => {
           profiles = [...profiles.filter((p) => p.id !== saved.id), saved];
-          profileId = saved.id;
+          chooseProfile(saved.id);
+          savedProfileName = saved.name;
           await review(saved);
         }}
       />
     </div>
-  {:else if !rows}
+  {:else if !reviewing}
     <p>Choose a reusable layout, or map your CSV columns to Date, Amount, and Description.</p>
     {#if newSource}
       <form onsubmit={createSource}>
@@ -511,6 +615,17 @@
       </form>
     {:else}
       <form onsubmit={preview}>
+        <label>
+          CSV file<input
+            bind:this={fileInput}
+            type="file"
+            accept=".csv,text/csv"
+            required={!file}
+            disabled={working}
+            onchange={(event) => void chooseFile(event.currentTarget.files?.[0] ?? null)}
+          />
+        </label>
+        {#if file}<p class="muted">Selected file: {file.name}</p>{/if}
         {#if !nativeFile}<details>
             <summary>Optional source</summary>
             <label>
@@ -535,16 +650,6 @@
               + New source
             </button>
           </details>{/if}
-        <label>
-          CSV file<input
-            type="file"
-            accept=".csv,text/csv"
-            required={!file}
-            disabled={working}
-            onchange={(event) => void chooseFile(event.currentTarget.files?.[0] ?? null)}
-          />
-        </label>
-        {#if file}<p class="muted">Selected file: {file.name}</p>{/if}
         {#if nativeFile}<p class="notice" role="status">
             Coinz export detected. Restore saved categories, labels and sources without a profile.
             Up to 16 MiB and 50,000 entries. Missing names are created; existing setup is retained.
@@ -557,8 +662,9 @@
           <label>
             <span id={`${formId}-profile`}>Import profile</span><select
               aria-labelledby={`${formId}-profile`}
-              bind:value={profileId}
-              disabled={working || loadingProfiles}
+              value={profileId}
+              onchange={(event) => chooseProfile(event.currentTarget.value)}
+              disabled={working || loadingProfiles || checkingFile}
             >
               <option value="">Create a new profile</option>
               {#each profiles as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
@@ -603,10 +709,28 @@
               type="button"
               class="button quiet"
               disabled={working}
-              onclick={() => (profileId = '')}
+              onclick={() => chooseProfile('')}
             >
               Create a new profile
             </button>
+          {/if}
+          {#if file && !checkingFile && matchedProfiles.length > 1}
+            <p role="status">
+              Matching profiles: {profiles
+                .filter(({ id }) => matchedProfiles.includes(id))
+                .map(({ name }) => name)
+                .join(', ')}. Choose one to review, or create a new profile.
+            </p>
+          {:else if compatible && !checkingFile}
+            <p role="status">
+              The selected profile matches these columns. Review entries to check the interpreted
+              values.
+            </p>
+          {/if}
+          {#if file && profile && !checkingFile && !compatible && !compatibilityError}
+            <p class="error" role="alert">
+              This profile does not match the file. Choose another profile or check column mapping.
+            </p>
           {/if}
           {#if compatibilityError}<p class="error" role="alert">{compatibilityError}</p>{/if}
           <p class="muted">
@@ -618,25 +742,35 @@
           class="button primary"
           disabled={working ||
             (!nativeFile &&
-              (loadingProfiles || checkingFile || (profile !== null && !compatible))) ||
+              (loadingProfiles ||
+                checkingFile ||
+                (!canResume && profile !== null && !compatible))) ||
             !file}
         >
           {busy || checkingFile
             ? 'Reading…'
-            : nativeFile || profile
-              ? 'Review entries'
-              : 'Map columns'}
+            : canResume
+              ? 'Return to review'
+              : nativeFile || profile
+                ? 'Review entries'
+                : 'Map columns'}
         </button>
       </form>
     {/if}
-  {:else}
-    <div class="review-scroll">
-      <h3 bind:this={previewHeading} tabindex="-1">Review {rows.length} entries</h3>
-      <p class="muted">
-        {file?.name} · {choices.find((source) => source.id === sourceId)?.name ?? 'No source'}
-      </p>
-      {#if attention.length}<h3 class="group-heading">Needs attention · {attention.length}</h3>
-        {#each attention as row (row.record)}<ImportReviewRow
+  {/if}
+  {#if rows}
+    <div class="review-body" hidden={!reviewing}>
+      <div class="review-scroll">
+        <h3 bind:this={previewHeading} tabindex="-1">Review {rows.length} entries</h3>
+        <p class="muted">
+          {file?.name} · {choices.find((source) => source.id === sourceId)?.name ?? 'No source'}
+        </p>
+        {#if !allKnown}<p class="review-summary">
+            {eligible.length} eligible to add · {undecidedCount} possible duplicates left for later ·
+            {rowsToFix.length} missing descriptions · {excludedRows.length} excluded
+          </p>{/if}
+        {#snippet reviewRow(row: ImportRow)}
+          <ImportReviewRow
             {row}
             {catalog}
             {oncatalogchanged}
@@ -648,261 +782,396 @@
             discardedDraft={discardedDescriptions[row.record]}
             ondescription={(value) => editDescription(row.record, value)}
             onediting={(editing) => setEditing(row.record, editing)}
-            selected={false}
+            selected={selected.includes(row.record)}
             choice={decisions[row.record] ?? ''}
             {busy}
             onselect={(checked) => select(row.record, checked)}
             onchoice={(choice) => decide(row.record, choice)}
-          />{/each}
-      {/if}
-      <div class="group-heading select-heading">
-        <h3>Ready to add</h3>
-        <label>
-          <input
-            type="checkbox"
-            disabled={working || !eligible.length}
-            checked={eligible.length > 0 && eligible.every((row) => selected.includes(row.record))}
-            indeterminate={eligible.some((row) => selected.includes(row.record)) &&
-              !eligible.every((row) => selected.includes(row.record))}
-            onchange={(event) => {
-              selected = event.currentTarget.checked ? eligible.map((row) => row.record) : [];
-            }}
-          /> Select new entries
-        </label>
-      </div>
-      {#if selection.additions.length && !nativeFile}
-        <section
-          class="import-classification-bulk"
-          aria-label="Classify selected additions"
-          data-entry-controls
-        >
-          <div class="classification-actions">
-            <span class="muted">{selection.additions.length} selected additions</span>
-            {#each [['set_category', 'Set category'], ['add_labels', 'Add labels'], ['remove_labels', 'Remove labels']] as [action, label] (action)}
-              <button
-                type="button"
-                class="button quiet"
-                disabled={working}
-                onclick={() => {
-                  bulkAction = bulkAction === action ? '' : action;
-                  bulkLabels = [];
-                }}
-              >
-                {label}
-              </button>
-            {/each}
-          </div>
-          {#if bulkAction}
-            <form class="classification-picker" onsubmit={bulkClassify}>
-              {#if bulkAction === 'set_category'}
-                <label>
-                  <span id={`${formId}-bulk-category`}>Category for selected additions</span><select
-                    aria-labelledby={`${formId}-bulk-category`}
-                    bind:value={bulkCategory}
-                    disabled={working}
-                  >
-                    <option value="">
-                      Uncategorized
-                    </option>{#each catalog.categories.filter((c) => !c.archived) as item (item.id)}<option
-                        value={item.id}
-                      >
-                        {item.name}
-                      </option>{/each}
-                  </select>
-                </label>
+          />
+        {/snippet}
+        {#if duplicateRows.length}
+          <section aria-label="Possible duplicates">
+            <h3 class="group-heading">Possible duplicates · {duplicateRows.length}</h3>
+            <p class="muted">
+              {#if undecidedCount}
+                {undecidedCount} left for later. Choose an option if you recognize the purchase.
               {:else}
-                <fieldset>
-                  <legend>
-                    {bulkAction === 'add_labels' ? 'Add' : 'Remove'} labels on selected additions
-                  </legend>{#each catalog.labels.filter((l) => bulkAction === 'remove_labels' || !l.archived) as item (item.id)}<label
-                      class="setup-choice"
-                    >
-                      <input
-                        type="checkbox"
-                        value={item.id}
-                        bind:group={bulkLabels}
-                        disabled={working}
-                      />{item.name}
-                    </label>{/each}
-                </fieldset>
+                Every possible duplicate has a decision. You can still change your choices.
               {/if}
+            </p>
+            {#if duplicateRows[0]}{@render reviewRow(duplicateRows[0])}{/if}
+            {#if duplicateRows.length > 1}
+              <details class="review-more">
+                <summary>Show {duplicateRows.length - 1} more possible duplicates</summary>
+                {#each duplicateRows.slice(1) as row (row.record)}{@render reviewRow(row)}{/each}
+              </details>
+            {/if}
+          </section>
+        {/if}
+        {#if rowsToFix.length}
+          <section aria-label="Missing descriptions">
+            <h3 class="group-heading">Missing descriptions · {rowsToFix.length}</h3>
+            <p class="muted">Add a description here to make an entry eligible.</p>
+            {#each rowsToFix as row (row.record)}{@render reviewRow(row)}{/each}
+          </section>
+        {/if}
+        {#if !allKnown && eligible.length}
+          <div class="group-heading select-heading">
+            <h3>Additions</h3>
+            <label>
+              <input
+                type="checkbox"
+                disabled={working}
+                checked={eligible.length > 0 &&
+                  eligible.every((row) => selected.includes(row.record))}
+                indeterminate={eligible.some((row) => selected.includes(row.record)) &&
+                  !eligible.every((row) => selected.includes(row.record))}
+                onchange={(event) => {
+                  selected = event.currentTarget.checked ? eligible.map((row) => row.record) : [];
+                }}
+              /> Select all eligible additions
+            </label>
+          </div>
+          {#if selection.additions.length && !nativeFile}
+            <section
+              class="import-classification-bulk"
+              aria-label="Classify selected additions"
+              data-entry-controls
+            >
               <div class="classification-actions">
-                <button
-                  class="button"
-                  disabled={working || (bulkAction !== 'set_category' && !bulkLabels.length)}
-                >
-                  Apply to {selection.additions.length} additions
-                </button><button
-                  type="button"
-                  class="button quiet"
-                  disabled={working}
-                  onclick={() => (bulkAction = '')}
-                >
-                  Cancel
-                </button>
+                <span class="muted">{selection.additions.length} selected additions</span>
+                {#each [['set_category', 'Set category'], ['add_labels', 'Add labels'], ['remove_labels', 'Remove labels']] as [action, label] (action)}
+                  <button
+                    type="button"
+                    class="button quiet"
+                    disabled={working}
+                    onclick={() => {
+                      bulkAction = bulkAction === action ? '' : action;
+                      bulkLabels = [];
+                    }}
+                  >
+                    {label}
+                  </button>
+                {/each}
               </div>
-            </form>
+              {#if bulkAction}
+                <form class="classification-picker" onsubmit={bulkClassify}>
+                  {#if bulkAction === 'set_category'}
+                    <label>
+                      <span id={`${formId}-bulk-category`}>
+                        Category for selected additions
+                      </span><select
+                        aria-labelledby={`${formId}-bulk-category`}
+                        bind:value={bulkCategory}
+                        disabled={working}
+                      >
+                        <option value="">
+                          Uncategorized
+                        </option>{#each catalog.categories.filter((c) => !c.archived) as item (item.id)}<option
+                            value={item.id}
+                          >
+                            {item.name}
+                          </option>{/each}
+                      </select>
+                    </label>
+                  {:else}
+                    <fieldset>
+                      <legend>
+                        {bulkAction === 'add_labels' ? 'Add' : 'Remove'} labels on selected additions
+                      </legend>{#each catalog.labels.filter((l) => bulkAction === 'remove_labels' || !l.archived) as item (item.id)}<label
+                          class="setup-choice"
+                        >
+                          <input
+                            type="checkbox"
+                            value={item.id}
+                            bind:group={bulkLabels}
+                            disabled={working}
+                          />{item.name}
+                        </label>{/each}
+                    </fieldset>
+                  {/if}
+                  <div class="classification-actions">
+                    <button
+                      class="button"
+                      disabled={working || (bulkAction !== 'set_category' && !bulkLabels.length)}
+                    >
+                      Apply to {selection.additions.length} additions
+                    </button><button
+                      type="button"
+                      class="button quiet"
+                      disabled={working}
+                      onclick={() => (bulkAction = '')}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              {/if}
+            </section>
           {/if}
-        </section>
-      {/if}
-      {#each readyRows as row (row.record)}<ImportReviewRow
-          {row}
-          {catalog}
-          {oncatalogchanged}
-          classification={classifications[row.record]}
-          discardedClassification={discardedClassifications[row.record]}
-          onclassification={(change) => editClassification(row.record, change)}
-          onclassificationbusy={(value) => setClassificationBusy(row.record, value)}
-          draft={descriptions[row.record]}
-          discardedDraft={discardedDescriptions[row.record]}
-          ondescription={(value) => editDescription(row.record, value)}
-          onediting={(editing) => setEditing(row.record, editing)}
-          selected={selected.includes(row.record)}
-          choice={decisions[row.record] ?? ''}
-          {busy}
-          onselect={(checked) => select(row.record, checked)}
-          onchoice={(choice) => decide(row.record, choice)}
-        />{/each}
-      {#if !readyRows.length}<p class="muted">
-          No new entries are ready. You can resolve a duplicate above or choose another file.
-        </p>{/if}
-      {#if knownRows.length}<details class="known">
-          <summary>
-            {knownRows.length} already imported · excluded
-          </summary>{#each knownRows as row (row.record)}<ImportReviewRow
-              {row}
-              {catalog}
-              {oncatalogchanged}
-              classification={classifications[row.record]}
-              discardedClassification={discardedClassifications[row.record]}
-              onclassification={(change) => editClassification(row.record, change)}
-              onclassificationbusy={(value) => setClassificationBusy(row.record, value)}
-              draft={descriptions[row.record]}
-              discardedDraft={discardedDescriptions[row.record]}
-              ondescription={(value) => editDescription(row.record, value)}
-              onediting={(editing) => setEditing(row.record, editing)}
-              selected={false}
-              choice=""
-              {busy}
-              onselect={() => {}}
-              onchoice={() => {}}
-            />{/each}
-        </details>{/if}
-    </div>
-    <div class="import-bottom">
-      {#if discard}<div role="alert">
-          <p>
-            Changing {discard === 'mapping' ? 'the mapping' : 'the file'} clears draft descriptions, categories,
-            labels, selections, and duplicate decisions.
+        {/if}
+        {#each readyRows as row (row.record)}{@render reviewRow(row)}{/each}
+        {#if allKnown}
+          <p class="notice" role="status">
+            You’re up to date. All {rows.length} entries in this file are already imported.
+            {#if savedProfileName}
+              The “{savedProfileName}” profile is saved for next time.{/if}
           </p>
-          <div class="import-actions">
+        {:else if allExcluded}
+          <p class="review-unavailable" role="status">
+            None of the {rows.length} CSV rows can be imported. Go back to check the file or mapping,
+            or choose Done to finish.
+          </p>
+        {:else if !selection.records.length}
+          <p class="muted">
+            Nothing is selected. {selection.excluded}
+            {selection.excluded === 1 ? 'row will' : 'rows will'}
+            be left for later if you finish now.
+          </p>
+        {/if}
+        {#if excludedRows.length}
+          <section aria-label="Excluded CSV rows">
+            <h3 class="group-heading">Excluded · {excludedRows.length}</h3>
+            <p class="muted">Check column mapping or correct the CSV and try again.</p>
+            {#snippet excludedRow(row: ImportRow)}
+              <p class="excluded-row">
+                <strong>CSV row {row.record}</strong>{row.description
+                  ? ` · ${row.description}`
+                  : ''}
+                <span>
+                  {row.error || 'Conflicts with earlier import evidence or repeats a bank ID.'}
+                </span>
+              </p>
+            {/snippet}
+            {@render excludedRow(excludedRows[0])}
+            {#if excludedRows.length > 1}
+              <details class="review-more">
+                <summary>Show {excludedRows.length - 1} more excluded rows</summary>
+                {#each excludedRows.slice(1) as row (row.record)}{@render excludedRow(row)}{/each}
+              </details>
+            {/if}
+          </section>
+        {/if}
+        {#if knownRows.length}<details class="known">
+            <summary>
+              {knownRows.length} already imported · excluded
+            </summary>{#each knownRows as row (row.record)}{@render reviewRow(row)}{/each}
+          </details>{/if}
+      </div>
+      <div class="import-bottom">
+        {#if commitUncertain}
+          <div class="notice" role="alert" id={`${formId}-commit-uncertain`} tabindex="-1">
+            <p>
+              Coinz couldn’t confirm whether the import finished. Your review is still here. Check
+              import history before trying again.
+            </p>
+            <div class="import-actions">
+              <a class="button" href={resolve('/imports')} target="_blank" rel="noopener">
+                Check import history (new tab)
+              </a>
+              <button type="button" class="button quiet" onclick={() => (commitUncertain = false)}>
+                Continue reviewing
+              </button>
+            </div>
+          </div>
+        {/if}
+        {#if !allKnown && !allExcluded}
+          {#if editingRecords.length}<p role="status">
+              Finish or cancel pending description changes before importing.
+            </p>{/if}
+          {#if ruleConflicts.length}<p class="rule-conflict" role="status">
+              Choose a category for {ruleConflicts.length} selected entries with conflicting rules.
+            </p>{/if}
+          <div class="selected-totals">
+            <div>
+              <span class="muted">Selected income</span><strong>{money(selection.income)}</strong>
+            </div>
+            <div>
+              <span class="muted">Selected spending</span><strong>
+                {money(selection.spending)}
+              </strong>
+            </div>
+          </div>
+          <p class="muted" role="status">
+            {selection.additions.length} selected · {selection.matches.length} matches · {selection.excluded}
+            left for later · {knownRows.length} already imported
+          </p>
+        {/if}
+        <div class="import-actions">
+          <button type="button" class="button" disabled={working} onclick={backToFile}>
+            Back to file &amp; profile
+          </button>
+          {#if !selection.records.length && !commitUncertain}
             <button
               type="button"
-              class="button"
-              disabled={working}
-              onclick={() => (discard = null)}
+              class="button primary"
+              disabled={working || editingRecords.length > 0}
+              onclick={onclose}
             >
-              Keep reviewing
-            </button><button
-              type="button"
-              class="button"
-              disabled={working}
-              onclick={() => resetReview(discard!)}
-            >
-              Continue changing {discard}
+              {allKnown || allExcluded ? 'Done' : 'Finish without importing'}
             </button>
-          </div>
-        </div>{/if}
-      {#if !nativeFile}<button
-          type="button"
-          class="button quiet"
-          disabled={working}
-          onclick={() => leaveReview('mapping')}
-        >
-          Check column mapping
-        </button>{/if}
-      {#if editingRecords.length}<p role="status">
-          Finish or cancel pending description changes before importing.
-        </p>{/if}
-      {#if ruleConflicts.length}<p class="rule-conflict" role="status">
-          Choose a category for {ruleConflicts.length} selected entries with conflicting rules.
-        </p>{/if}
-      <div class="selected-totals">
-        <div>
-          <span class="muted">Selected income</span><strong>{money(selection.income)}</strong>
+          {:else}<button
+              type="button"
+              class="button primary"
+              disabled={working ||
+                commitUncertain ||
+                editingRecords.length > 0 ||
+                ruleConflicts.length > 0 ||
+                failedSuggestions.some((id) => selection.records.includes(id)) ||
+                !selection.records.length}
+              onclick={commit}
+            >
+              {busy
+                ? 'Importing…'
+                : `Import ${selection.additions.length} entries${selection.matches.length ? ` + ${selection.matches.length} matches` : ''}`}
+            </button>{/if}
         </div>
-        <div>
-          <span class="muted">Selected spending</span><strong>{money(selection.spending)}</strong>
-        </div>
-      </div>
-      <p class="muted" role="status">
-        {selection.additions.length} selected · {selection.matches.length} matches · {selection.excluded}
-        left for later · {knownRows.length} already imported
-      </p>
-      <div class="import-actions">
-        <button
-          type="button"
-          class="button"
-          disabled={working}
-          onclick={() => {
-            leaveReview('file');
-          }}
-        >
-          Choose file again
-        </button><button
-          type="button"
-          class="button primary"
-          disabled={working ||
-            discard !== null ||
-            editingRecords.length > 0 ||
-            ruleConflicts.length > 0 ||
-            failedSuggestions.some((id) => selection.records.includes(id)) ||
-            !selection.records.length}
-          onclick={commit}
-        >
-          {busy
-            ? 'Importing…'
-            : `Import ${selection.additions.length} entries${selection.matches.length ? ` + ${selection.matches.length} matches` : ''}`}
-        </button>
       </div>
     </div>
   {/if}
-</dialog>
+</section>
 
 <style>
-  .import-dialog {
-    width: min(780px, calc(100% - 2rem));
-  }
-  .import-dialog.mapping-workspace {
-    width: min(1180px, calc(100% - 2rem));
-  }
-  .import-dialog[open] {
-    display: flex;
-    flex-direction: column;
+  .import-workspace,
+  .import-workspace > form {
+    display: grid;
+    min-width: 0;
     gap: 1rem;
-    overflow: hidden;
   }
-  .import-dialog > :global(form) {
-    overflow-y: auto;
+  .import-workspace > form {
+    max-width: 52rem;
   }
   .stages {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.5rem;
-    padding-left: 1.25rem;
-    font-size: 0.875rem;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(100%, 37rem);
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.8rem;
+    background: var(--paper);
   }
-  .stages [aria-current='step'] {
+  .stages li {
+    position: relative;
+    min-width: 0;
+  }
+  .stages li + li {
+    margin-inline-start: 1.15rem;
+  }
+  .stages li + li::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: -0.75rem;
+    top: 50%;
+    width: 0.38rem;
+    height: 0.38rem;
+    border-block-start: 1.5px solid var(--muted);
+    border-inline-end: 1.5px solid var(--muted);
+    transform: translateY(-50%) rotate(45deg);
+  }
+  .stage {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.4rem 0.55rem;
+    text-align: start;
+    color: var(--muted);
+    background: transparent;
+    border: 0;
+    border-radius: 0.55rem;
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+  .stage-number {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 1.45rem;
+    height: 1.45rem;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  button.stage {
+    color: var(--ink);
+  }
+  button.stage:not(:disabled) span:last-child {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+  button.stage:hover:not(:disabled) {
+    background: var(--soft);
+  }
+  .stages [aria-current='step'] .stage {
+    color: var(--ink);
+    background: var(--soft);
     font-weight: 700;
-    color: var(--accent);
+  }
+  .stages [aria-current='step'] .stage-number {
+    color: var(--paper);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  @media (max-width: 520px) {
+    .stage {
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.3rem;
+      min-height: 70px;
+      padding-inline: 0.2rem;
+      text-align: center;
+    }
+  }
+  .review-body {
+    min-width: 0;
+  }
+  .review-body:not([hidden]) {
+    display: grid;
+    gap: 1rem;
+  }
+  .review-summary {
+    margin-top: 0.75rem;
+    color: var(--muted);
+  }
+  .review-unavailable {
+    padding: 0.65rem;
+    border-radius: 0.5rem;
+    background: var(--review-fill);
+    color: var(--review-ink);
+  }
+  .excluded-row {
+    border-inline-start: 2px solid var(--line);
+    padding-inline-start: 0.65rem;
+    margin-block: 0.55rem;
+    overflow-wrap: anywhere;
+  }
+  .excluded-row span {
+    display: block;
+    color: var(--muted);
+  }
+  .review-more {
+    margin-block: 0.5rem;
+  }
+  .review-more summary {
+    min-height: 44px;
+    align-content: center;
+    cursor: pointer;
   }
   .review-scroll {
-    overflow-y: auto;
-    min-height: 0;
+    min-width: 0;
     padding-right: 0.3rem;
   }
   .import-bottom {
-    flex-shrink: 0;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--paper);
+    padding-bottom: 0.75rem;
     border-top: 1px solid var(--line);
     padding-top: 1rem;
     display: grid;
@@ -954,6 +1223,9 @@
     flex-wrap: wrap;
   }
   @media (max-width: 620px) {
+    .import-bottom {
+      position: static;
+    }
     .import-actions > :global(button) {
       flex: 1;
     }

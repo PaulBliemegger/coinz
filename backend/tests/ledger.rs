@@ -2010,6 +2010,22 @@ async fn profiles_preserve_evidence_drafts_atomicity_and_history() {
     assert_eq!(status, StatusCode::OK, "{result}");
     assert_eq!(result["added"], 2);
     assert_eq!(result["spending_cents"], "123456");
+    let batch_query = format!(
+        "/api/entries?import_batch={}",
+        result["batch_id"].as_str().unwrap()
+    );
+    assert_eq!(
+        alice.call("GET", &batch_query, None).await.1["entries"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    let mut other = h.client("bob").await;
+    assert_eq!(
+        other.call("GET", &batch_query, None).await.1["entries"],
+        json!([])
+    );
     let descriptions: Vec<String> =
         sqlx::query_scalar("SELECT description FROM transactions ORDER BY date")
             .fetch_all(&h.pool)
@@ -2079,6 +2095,34 @@ async fn profiles_preserve_evidence_drafts_atomicity_and_history() {
             .await
             .0,
         StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let removal = Some(json!({"revision":2}));
+    let mut bob = h.client("bob").await;
+    assert_eq!(
+        bob.call("DELETE", &path, removal.clone()).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        alice
+            .send("DELETE", &path, removal.clone(), false, ORIGIN)
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        alice
+            .call("DELETE", &path, Some(json!({"revision":1})))
+            .await
+            .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        alice.call("DELETE", &path, removal).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        alice.call("GET", "/api/imports/profiles", None).await.1,
+        json!([])
     );
     let unchanged: String = sqlx::query_scalar("SELECT interpretation FROM import_batches LIMIT 1")
         .fetch_one(&h.pool)

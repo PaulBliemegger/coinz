@@ -67,7 +67,7 @@ test('budget plans reserve savings, fulfill income once and copy only planning a
         category_id: category,
       });
   }
-  await page.getByRole('link', { name: 'Budgets', exact: true }).click();
+  await page.getByRole('link', { name: 'Budget', exact: true }).click();
   await page.getByRole('button', { name: 'Edit monthly plan', exact: true }).click();
   await chooseMonth(page, 'November');
   await page.getByLabel('Recorded through', { exact: true }).fill('2026-11-24');

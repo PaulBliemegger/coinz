@@ -303,6 +303,7 @@ pub async fn preview(
 
 #[derive(Serialize)]
 pub struct Outcome {
+    batch_id: String,
     added: usize,
     matched: usize,
     skipped: usize,
@@ -372,7 +373,9 @@ pub async fn commit(
         ));
     }
     classification::validate(&mut tx, &user.id, &input, &preview).await?;
+    let batch = Uuid::new_v4().to_string();
     let mut outcome = Outcome {
+        batch_id: batch.clone(),
         added: 0,
         matched: 0,
         skipped: 0,
@@ -382,7 +385,6 @@ pub async fn commit(
         income_cents: String::new(),
         spending_cents: String::new(),
     };
-    let batch = Uuid::new_v4().to_string();
     let filename = history::filename(input.filename.as_deref())?;
     let dates: Vec<_> = preview
         .rows

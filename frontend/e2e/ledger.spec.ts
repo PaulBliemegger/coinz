@@ -69,7 +69,7 @@ async function reviewExample(dialog: Locator) {
 
 async function importFile(page: Page, name: string, csv: string, sourceName: string) {
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Import CSV' });
+  const dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByText('Optional source', { exact: true }).click();
   await dialog.getByRole('button', { name: '+ New source', exact: true }).click();
   await dialog.getByLabel('New source name').fill(sourceName);
@@ -298,7 +298,11 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
     .getByLabel('Description', { exact: true })
     .fill('Other edited purchase');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('link', { name: 'Imports', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Transactions' })
+    .click();
+  await page.getByRole('link', { name: 'Import history & profiles', exact: true }).click();
   await page.getByRole('button', { name: `Review ${filename}`, exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove 30 entries', exact: true })).toBeVisible();
   await expect(
@@ -357,7 +361,7 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
   ).toBeVisible();
   // Deletion releases all evidence so the file can be imported again.
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
-  dialog = page.getByRole('dialog', { name: 'Import CSV' });
+  dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByText('Optional source', { exact: true }).click();
   await dialog.getByLabel('Import source').selectOption({ label: `History ${info.project.name}` });
   await dialog
@@ -367,12 +371,14 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
   await expect(
     dialog.getByRole('button', { name: 'Import 32 entries', exact: true }),
   ).toBeEnabled();
-  await dialog.getByRole('checkbox', { name: 'Select new entries', exact: true }).uncheck();
+  await dialog
+    .getByRole('checkbox', { name: 'Select all eligible additions', exact: true })
+    .uncheck();
   await dialog.getByRole('checkbox', { name: 'Include Demo purchase 00', exact: true }).check();
   await dialog.getByRole('button', { name: 'Import 1 entries', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
-  dialog = page.getByRole('dialog', { name: 'Import CSV' });
+  dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByText('Optional source', { exact: true }).click();
   await dialog.getByLabel('Import source').selectOption({ label: `History ${info.project.name}` });
   await dialog
@@ -394,6 +400,7 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
     dialog.getByRole('button', { name: 'Import 31 entries', exact: true }),
   ).toBeEnabled();
 
+  page.once('dialog', (confirmation) => confirmation.accept());
   await dialog.getByRole('button', { name: 'Close import', exact: true }).click();
 });
 
@@ -500,7 +507,11 @@ test('overlapping imports retain one creator and disclose cross-import removals'
     });
     expect(response.ok()).toBeTruthy();
   }
-  await page.getByRole('link', { name: 'Imports', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Transactions' })
+    .click();
+  await page.getByRole('link', { name: 'Import history & profiles', exact: true }).click();
   await page.getByRole('button', { name: `Review ${first}`, exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove 2 entries', exact: true })).toBeEnabled();
   await expect(
@@ -522,7 +533,7 @@ test('overlapping imports retain one creator and disclose cross-import removals'
   await expect(page.getByRole('list', { name: 'Entries included in removal' })).toContainText(
     'Later addition',
   );
-  await page.getByRole('link', { name: 'Entries', exact: true }).click();
+  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
   await expect(page.getByText('1 matching', { exact: true })).toBeVisible();
   await expect(page.getByTestId('spending')).toHaveText('€3.00');
@@ -531,8 +542,7 @@ test('overlapping imports retain one creator and disclose cross-import removals'
 for (const view of ['dashboard', 'insights', 'entries', 'imports']) {
   test(`${view} returns to login after logout in another tab`, async ({ page }, info) => {
     await login(page, `${info.project.name}-user`);
-    if (view === 'insights')
-      await page.getByRole('link', { name: 'Insights', exact: true }).click();
+    if (view === 'insights') await page.getByRole('link', { name: 'Trends', exact: true }).click();
     if (view === 'entries') await page.getByRole('link', { name: 'View all' }).click();
     if (view === 'imports')
       await page.route(
@@ -540,7 +550,10 @@ for (const view of ['dashboard', 'insights', 'entries', 'imports']) {
         (route) => route.fulfill({ status: 503, json: { error: 'Synthetic read failure' } }),
         { times: 1 },
       );
-    if (view === 'imports') await page.getByRole('link', { name: 'Imports', exact: true }).click();
+    if (view === 'imports') {
+      await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+      await page.getByRole('link', { name: 'Import history & profiles', exact: true }).click();
+    }
     if (view !== 'imports')
       await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
     const otherTab = await page.context().newPage();
@@ -594,7 +607,7 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await login(page, `${info.project.name}-user`);
   await clean(page);
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
-  let dialog = page.getByRole('dialog', { name: 'Import CSV' });
+  let dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByText('Optional source', { exact: true }).click();
   await dialog.getByRole('button', { name: '+ New source', exact: true }).click();
   const source = `Profile stream ${info.project.name}`;
@@ -636,7 +649,10 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await expect(
     dialog.getByRole('heading', { name: 'Review 2 entries', exact: true }),
   ).toBeVisible();
-  await dialog.getByRole('button', { name: 'Add description', exact: true }).click();
+  await dialog
+    .getByRole('region', { name: 'Missing descriptions' })
+    .getByRole('button', { name: 'Add description', exact: true })
+    .click();
   await dialog.getByLabel('Description', { exact: true }).fill('Draft to cancel');
   await expect(
     dialog.getByRole('button', { name: 'Import 1 entries', exact: true }),
@@ -652,19 +668,22 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await dialog.getByRole('button', { name: 'Example Cafe — Order 123', exact: true }).click();
   await dialog.getByLabel('Description', { exact: true }).fill('Lunch with Sam');
   await dialog.getByRole('button', { name: 'Save description', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Check column mapping', exact: true }).click();
-  await expect(dialog.getByText(/clears draft descriptions/)).toBeVisible();
-  await expect(
-    dialog.getByRole('button', { name: 'Import 2 entries', exact: true }),
-  ).toBeDisabled();
-  await dialog.getByRole('button', { name: 'Keep reviewing', exact: true }).click();
+  const stages = dialog.getByRole('list', { name: 'Import stages' });
+  await stages.getByRole('button', { name: 'Map columns', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'Map columns', exact: true })).toBeVisible();
+  page.once('dialog', (confirmation) => confirmation.dismiss());
+  await dialog.getByRole('button', { name: 'Save changes & review', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'Map columns', exact: true })).toBeVisible();
+  await stages.getByRole('button', { name: 'File & profile', exact: true }).click();
+  await expect(dialog.getByLabel('CSV file', { exact: true })).toBeFocused();
+  await stages.getByRole('button', { name: 'Review entries', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Lunch with Sam', exact: true })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Import 2 entries', exact: true })).toBeEnabled();
   await page.screenshot({ path: info.outputPath('profile-review-dark.png'), fullPage: true });
   await dialog.getByRole('button', { name: 'Import 2 entries', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
-  dialog = page.getByRole('dialog', { name: 'Import CSV' });
+  dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByText('Optional source', { exact: true }).click();
   await dialog.getByLabel('Import source', { exact: true }).selectOption({ label: source });
   await dialog.getByLabel('CSV file').setInputFiles(upload);
@@ -672,21 +691,22 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await dialog.getByLabel('Import profile', { exact: true }).selectOption({ label: profileName });
   await dialog.getByRole('button', { name: 'Review entries', exact: true }).click();
   await expect(dialog.getByText('2 already imported · excluded', { exact: true })).toBeVisible();
-  await expect(
-    dialog.getByRole('button', { name: 'Import 0 entries', exact: true }),
-  ).toBeDisabled();
-  await expect(dialog.getByRole('heading', { name: 'Map columns', exact: true })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Close import', exact: true }).click();
+  await expect(dialog.getByText(/You’re up to date/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Back to file & profile', exact: true }).click();
+  await expect(dialog.getByLabel('CSV file', { exact: true })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Return to review', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
 
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
-  dialog = page.getByRole('dialog', { name: 'Import CSV' });
+  dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByLabel('CSV file').setInputFiles({
     ...upload,
     buffer: Buffer.from(csv.replace('Booking detail', 'Renamed header')),
   });
   await expect(dialog.getByLabel('Import profile', { exact: true })).toBeEnabled();
   await dialog.getByLabel('Import profile', { exact: true }).selectOption({ label: profileName });
-  await expect(dialog.getByRole('alert')).toContainText('A mapped column is missing or ambiguous');
+  await expect(dialog.getByRole('alert')).toContainText('This profile does not match the file');
   await expect(dialog.getByRole('button', { name: 'Review entries', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Check column mapping', exact: true }).click();
   await dialog.getByRole('button', { name: 'Remove Booking detail from Description' }).click();
@@ -694,6 +714,7 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await expect(
     dialog.getByRole('button', { name: 'Save changes & review', exact: true }),
   ).toBeEnabled();
+  page.once('dialog', (confirmation) => confirmation.accept());
   await dialog.getByRole('button', { name: 'Close import', exact: true }).click();
 });
 
@@ -702,7 +723,11 @@ test('Imports manages profile column names without uploading or changing history
 }, info) => {
   await login(page, `${info.project.name}-user`);
   await clean(page);
-  await page.getByRole('link', { name: 'Imports', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Transactions' })
+    .click();
+  await page.getByRole('link', { name: 'Import history & profiles', exact: true }).click();
   const profiles = page.locator('details.profiles');
   await profiles.locator('summary').click();
   await expect(
@@ -765,13 +790,28 @@ test('Imports manages profile column names without uploading or changing history
   expect(await (await page.request.get('/api/imports/history')).json()).toEqual(historyBefore);
   expect((await (await page.request.get('/api/entries')).json()).entries).toHaveLength(0);
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Import CSV' });
+  const dialog = page.getByRole('region', { name: 'Import CSV' });
   await expect(dialog.getByLabel('Import profile', { exact: true })).toBeEnabled();
   await dialog
     .getByLabel('Import profile', { exact: true })
     .selectOption({ label: `${name} updated` });
   await expect(dialog).toContainText('Description: Reference — Booking detail — Counterparty');
   await dialog.getByRole('button', { name: 'Close import', exact: true }).click();
+  const remove = profiles.getByRole('button', {
+    name: `Delete profile ${name} updated`,
+    exact: true,
+  });
+  await expect(remove).toBeVisible();
+  page.once('dialog', (confirmation) => confirmation.dismiss());
+  await remove.click();
+  await expect(remove).toBeVisible();
+  page.once('dialog', (confirmation) => confirmation.accept());
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+  await expect(profiles.getByRole('status')).toContainText('Profile deleted');
+  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await expect(dialog.getByLabel('Import profile', { exact: true })).toBeEnabled();
+  await expect(dialog.getByRole('option', { name: `${name} updated`, exact: true })).toHaveCount(0);
 });
 
 test('draft-to-match confirmation blocks final import until resolved', async ({ page }, info) => {
@@ -784,8 +824,16 @@ test('draft-to-match confirmation blocks final import until resolved', async ({ 
     'date,description,amount,external_id\n2026-11-03,Match fixture,-1.23,\n',
     `Draft matching ${info.project.name}`,
   );
-  const row = dialog.locator('.review-row');
-  await row.locator('select').selectOption('keep');
+  const duplicates = dialog.getByRole('region', { name: 'Possible duplicates' });
+  const row = duplicates.locator('.review-row');
+  const decision = row.getByRole('combobox', { name: 'Duplicate decision for Match fixture' });
+  await expect(row.getByText('Existing entry', { exact: true })).toBeVisible();
+  await expect(decision).toHaveValue('');
+  await expect(
+    dialog.getByRole('button', { name: 'Finish without importing', exact: true }),
+  ).toBeEnabled();
+  await page.screenshot({ path: info.outputPath('possible-duplicate.png'), fullPage: true });
+  await decision.selectOption('keep');
   await row.getByRole('button', { name: 'Match fixture', exact: true }).click();
   await row.getByLabel('Description', { exact: true }).fill('Draft wording');
   await row.getByRole('button', { name: 'Save description', exact: true }).click();
@@ -875,6 +923,7 @@ test('import category and label drafts support bulk edits and cancel without led
   let row = dialog.locator('.review-row').filter({ hasText: 'Synthetic imported dinner' });
   await row.getByRole('button', { name: /Change category for Synthetic imported dinner/ }).click();
   await row.getByRole('button', { name: 'Import dining fixture', exact: true }).click();
+  page.once('dialog', (confirmation) => confirmation.accept());
   await dialog.getByRole('button', { name: 'Close import', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   expect((await (await page.request.get('/api/entries')).json()).entries).toHaveLength(0);

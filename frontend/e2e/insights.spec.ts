@@ -102,7 +102,7 @@ test('monthly category spending links to its records, including archived and unc
   await expect(
     page.getByRole('heading', { name: 'Follow the patterns.', exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Insights', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Trends', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   );
@@ -122,13 +122,13 @@ test('monthly category spending links to its records, including archived and unc
   await expect(page.getByLabel('Insights fixture 0 · Archived', { exact: true })).toBeChecked();
   await page.getByRole('radio', { name: 'All', exact: true }).check();
   await expect(page.getByTestId('income')).toHaveText('€200.00');
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Overview', exact: true }).click();
   await chooseMonth(page, '2026', 'November');
   await panel.getByRole('link', { name: /1 uncategorized spending entry/ }).click();
   await expect(page.getByTestId('spending')).toHaveText('€2.50');
   await page.getByRole('button', { name: /^Categories/ }).click();
   await expect(page.getByLabel('Uncategorized', { exact: true })).toBeChecked();
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Overview', exact: true }).click();
   await chooseMonth(page, '2025', 'January');
   await expect(panel).toContainText('No spending recorded for January 2025 yet.');
   await expect(panel.getByRole('link')).toHaveCount(0);

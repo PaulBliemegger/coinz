@@ -52,7 +52,11 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
     ).ok(),
   ).toBeTruthy();
   await page.reload();
-  await page.getByRole('link', { name: 'Organize', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Transactions' })
+    .click();
+  await page.getByRole('link', { name: 'Categories, labels & rules', exact: true }).click();
   await page.getByRole('button', { name: 'Rules', exact: true }).click();
   await page.getByRole('button', { name: '+ New rule', exact: true }).click();
   const editor = page.getByRole('region', { name: 'New rule', exact: true });
@@ -68,7 +72,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await editor.screenshot({ path: `test-results/rule-editor-${info.project.name}.png` });
   await editor.getByRole('button', { name: 'Save rule', exact: true }).click();
   await expect(editor).not.toBeVisible();
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Overview', exact: true }).click();
   await page.getByRole('button', { name: '+ Add transaction', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   await dialog.getByLabel('Description', { exact: true }).fill('Coffee from rule');
@@ -80,7 +84,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
     dialog.getByRole('button', { name: /Change category.*Rule food fixture/ }),
   ).toBeVisible();
   await dialog.getByRole('button', { name: 'Close transaction', exact: true }).click();
-  await page.getByRole('link', { name: 'Entries', exact: true }).click();
+  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
   const row = page
     .getByRole('list', { name: 'Recorded entries' })
@@ -95,7 +99,11 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   );
   await expect(fromEntry.getByLabel('Match condition', { exact: true })).toHaveValue('equals');
   await fromEntry.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.getByRole('link', { name: 'Organize', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Transactions' })
+    .click();
+  await page.getByRole('link', { name: 'Categories, labels & rules', exact: true }).click();
   await page.getByRole('button', { name: 'Rules', exact: true }).click();
   await page
     .getByRole('button', { name: 'Preview history Coffee rule fixture', exact: true })

@@ -5,6 +5,11 @@ Status: implemented. Automated evidence is described below; executed checks are 
 
 ## Home dashboard
 
+Overview groups Month and Trends. Transactions groups the ledger, import history
+and profiles, and categories, labels and rules. Budget is a separate destination.
+On narrow screens the primary navigation appears at the bottom, except during
+import review where the import action needs that space.
+
 `/` opens a dashboard after login. A month picker defaults to the browser's current
 calendar month. It shows recorded monthly spending, income, and net, plus spending
 for that calendar year and a twelve-month spending chart. Chart links open the
@@ -28,7 +33,7 @@ They are not account balances, coverage guarantees, budgets, or forecasts.
 The latest entry date and latest recorded import time are separate facts. There
 is no inferred last-import date for legacy imports lacking batch history.
 
-Import CSV and Add transaction sit directly above Latest entries. That preview
+Import CSV and Add transaction appear above the month picker. The Latest entries preview
 shows the five newest entries across all dates, read-only; a View all link below
 opens all history in Entries. Manual additions/imports refresh the current view
 without switching its selected month or silently restricting it to a source.
@@ -152,6 +157,10 @@ page after deletions. No all-results bulk deletion is offered: use
 [import history](import-history.md) for removing an import across pages/months.
 
 ## API and acceptance evidence
+
+An import receipt can open Transactions with `import_batch=<UUID>`. The filter
+shows only live entries added by that owned batch and applies to both the list
+and its totals. Clear import filter returns to the other selected filters.
 
 - `GET /api/entries?start=YYYY-MM-DD&end=YYYY-MM-DD&q=…&page=1&page_size=25`
   returns `{ entries, totals, page, page_size, pages }`. Dates/search are optional;

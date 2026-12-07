@@ -73,7 +73,7 @@ test('compact entry filters search, combine, clear and retain period and descrip
     kind: 'expense',
     amount: '999',
   });
-  await page.getByRole('link', { name: 'Entries', exact: true }).click();
+  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
   await page.getByLabel('From', { exact: true }).fill('2026-11-01');
   await page.getByLabel('Through', { exact: true }).fill('2026-11-30');

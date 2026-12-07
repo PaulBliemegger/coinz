@@ -70,8 +70,7 @@ different profile must not bypass source-scoped duplicate protection.
 Save named profiles persistently for the authenticated user. Reusing a compatible
 profile goes directly to entry review; checking or changing its mapping remains
 available. Distinguish saving a new profile from explicitly saving changes to an
-existing one, and preserve its stable identity when updating it. Profile deletion
-remains deferred. The Imports tab also supports creating and editing profiles
+existing one, and preserve its stable identity when updating it. The Imports tab also supports creating, editing and deleting profiles
 independently of an import; see the editor below.
 
 Implemented parsing scope:
@@ -113,7 +112,9 @@ It creates no entries, provenance or import-history batch and never rewrites pas
 imports. Cancel/Escape discards the local form. Unsaved fields survive list refresh;
 a stale save is rejected and asks the user to cancel, reload and reopen the latest
 profile. A successful save updates the local catalog; the import picker loads saved
-profiles on opening. Profile deletion and automatic profile suggestions are deferred.
+profiles on opening. Confirming **Delete** removes the saved mapping. If it changed
+since the list was loaded, reload it before deleting. Earlier imports and
+transactions keep their original interpretation.
 
 ## Existing guarantees and profile changes
 
@@ -142,11 +143,19 @@ profile definition. Keep uploads and financial contents out of logs.
 
 ## Approved interaction design
 
-The implemented import flow uses Guided selection in a modal. A dedicated-page
-workspace and automatic profile suggestions remain deferred; they are separate
-from the existing file-free profile editor in Imports.
+The import workspace uses Guided selection on a dedicated page. The file-free
+profile editor remains available under Import history & profiles.
 
 ### File and profile
+
+- After file selection, check saved mappings against the headers read with each
+  profile's saved delimiter. A profile matches when every mapped header appears
+  exactly once, including all description columns and any mapped external ID.
+  Preselect a single match unless the user already chose a profile or opted to
+  create one. List multiple matches without choosing between them. The user can
+  always create a new mapping. This check uses saved parsing settings and does
+  not infer a source or guarantee that values parse. Review shows the interpreted
+  entries before import. Native coinz exports bypass profile suggestions.
 
 - Keep the selected file and source visible as context. Source and profile are
   separate choices; a layout can be reused for more than one source.
@@ -154,7 +163,10 @@ from the existing file-free profile editor in Imports.
   mapping**, and **Create a new profile**. Validate the saved mappings against
   the new file before enabling direct continuation to review.
 - Use three clear stages: **File & profile**, **Map columns**, **Review entries**.
-  Existing-profile imports need not repeat the mapping step.
+  Existing-profile imports need not repeat the mapping step. From review, use an
+  earlier stage to inspect the file or mapping. Return to the draft while the file,
+  source, and profile revision still match. Confirm before saving a mapping or
+  starting a replacement review that would clear selections and drafts.
 
 ### Map columns
 
@@ -223,9 +235,9 @@ after an otherwise undescribed entry is saved. A nonempty description may always
 be refined after import. Activate descriptions directly; show a small native
 input with Save/Cancel and Escape to cancel, following the ledger's editing style.
 Do not save on blur or turn the raw CSV table into a spreadsheet editor.
-Finish or cancel open description editors, draft-to-match confirmations, and
-mapping-discard confirmations before the final import action. Navigation controls
-are disabled while an import commit is pending.
+Finish or cancel open description editors and draft-to-match confirmations
+before the final import action. Navigation controls are disabled while a profile
+save or import commit is pending.
 
 Draft descriptions apply to new additions only at final commit. Preserve the
 normalized original row as matching evidence; a
@@ -302,7 +314,7 @@ verification limits are listed below; all fixtures are wholly synthetic.
 - Additional date/number conventions, encodings and delimiter detection remain deferred;
   the implemented presets do not imply arbitrary bank-export support.
 - Structured counterparty metadata, profiles without any description-column
-  mapping, and profile deletion remain deferred.
+  mapping remain deferred.
 - Transfer/refund semantics remain a separate prerequisite for safely supporting
   exports containing those movements; mapping alone does not classify them.
 
@@ -322,6 +334,7 @@ require CSRF and Origin validation through the existing middleware.
 | `GET /api/imports/profiles` | Owned `{ id, name, revision, layout }[]` |
 | `POST /api/imports/profiles` | `{ name, layout }`, returns the created profile (201) |
 | `PUT /api/imports/profiles/{id}` | `{ name, layout, revision }`, returns the updated profile |
+| `DELETE /api/imports/profiles/{id}` | `{ revision }`, removes the owned profile (204) |
 | `POST /api/imports/sample` | `{ csv, delimiter }`, returns `{ headers, sample, total }`; first five original records |
 | `POST /api/imports/preview` | Existing import request plus `profile_id` and `profile_revision`; a draft `layout` instead is allowed only for mapping preview |
 | `POST /api/imports/commit` | Existing import request plus saved `profile_id`, `profile_revision`, optional `descriptions` keyed by record number |

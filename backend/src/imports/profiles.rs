@@ -166,6 +166,35 @@ pub async fn update(
         layout: input.layout,
     }))
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Remove {
+    revision: i64,
+}
+
+pub async fn delete(
+    State(state): State<AppState>,
+    session: Session,
+    Path(id): Path<String>,
+    Json(input): Json<Remove>,
+) -> Result<axum::http::StatusCode> {
+    let user = auth::user(&session, &state.pool).await?;
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let profile = load(&mut tx, &user.id, &id).await?;
+    if input.revision != profile.revision {
+        return Err(AppError::invalid(
+            "Profile changed. Reload profiles before deleting it.",
+        ));
+    }
+    sqlx::query("DELETE FROM import_profiles WHERE id=? AND user_id=?")
+        .bind(id)
+        .bind(user.id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(axum::http::StatusCode::NO_CONTENT)
+}
+
 async fn load(conn: &mut SqliteConnection, user: &str, id: &str) -> Result<Profile> {
     sqlx::query_as::<_, Stored>(
         "SELECT id,name,revision,layout FROM import_profiles WHERE id=? AND user_id=?",

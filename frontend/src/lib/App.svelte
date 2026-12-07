@@ -12,7 +12,9 @@
     ClassificationCatalog,
     ClassificationChange,
   } from '#lib/features/classification/types.ts';
-  import { resolve } from '$app/paths';
+  import { goto, pushState } from '$app/navigation';
+  import { page } from '$app/state';
+  import { asset, resolve } from '$app/paths';
   import {
     api,
     ApiError,
@@ -38,7 +40,9 @@
   import { escapeToCancel } from '#lib/features/ledger/escape.ts';
   let {
     view = 'home',
-  }: { view?: 'home' | 'insights' | 'budgets' | 'entries' | 'imports' | 'organize' } = $props();
+  }: {
+    view?: 'home' | 'insights' | 'budgets' | 'entries' | 'imports' | 'organize' | 'new-import';
+  } = $props();
   let refresh = $state(0);
 
   let user = $state<User | null>(null);
@@ -48,6 +52,8 @@
   let error = $state('');
   let formError = $state('');
   let notice = $state('');
+  let importReceipt = $state('');
+  let importedBatch = $state('');
   let sources = $state<Source[]>([]);
   let catalog = $state<ClassificationCatalog>({ categories: [], labels: [], setup_complete: true });
   let entryCategory = $state<string | null>(null);
@@ -138,7 +144,24 @@
   let entryAmount = $state('');
   let entryDescription = $state('');
   let loadVersion = 0;
-  let importOpen = $state(false);
+  const importOpen = $derived(view === 'new-import' || page.state.importWorkspace === true);
+  let importTrigger: HTMLElement | null = null;
+  $effect(() => {
+    if (!importOpen && importTrigger) {
+      importTrigger.focus();
+      importTrigger = null;
+    }
+  });
+  function openImport() {
+    importTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Keep the originating view mounted so its month and filters survive the import.
+    pushState(resolve('/imports/new'), { importWorkspace: true });
+    window.scrollTo(0, 0);
+  }
+  function closeImport() {
+    if (view === 'new-import') void goto(resolve('/imports'), { replaceState: true });
+    else history.back();
+  }
   let alwaysSelection = $state(false);
   let settingsDialog: HTMLDialogElement;
   let userMenu = $state<HTMLDetailsElement>();
@@ -193,7 +216,6 @@
     user = null;
     sources = [];
     catalog = { categories: [], labels: [], setup_complete: true };
-    importOpen = false;
     transactionDialog?.close();
     sourceDialog?.close();
     ruleSeed = null;
@@ -201,6 +223,8 @@
     entrySuggestions = null;
     entryOpen = false;
     notice = '';
+    importReceipt = '';
+    importedBatch = '';
     loading = false;
     error = 'Your session has ended. Please log in again.';
   }
@@ -409,23 +433,31 @@
 {:else}
   <div class="app-shell">
     <header class="topbar">
-      <a href={resolve('/')} class="wordmark" aria-label="coinz home">coinz<span>.</span></a>
+      <a href={resolve('/')} class="wordmark" aria-label="coinz home">
+        <img src={asset('coinz-stack.svg')} width="30" height="25" alt="" />coinz<span>.</span>
+      </a>
       <nav class="main-nav" aria-label="Main navigation">
-        <a href={resolve('/')} aria-current={view === 'home' ? 'page' : undefined}>Home</a>
-        <a href={resolve('/insights')} aria-current={view === 'insights' ? 'page' : undefined}>
-          Insights
+        <a
+          href={resolve('/')}
+          aria-current={!importOpen && (view === 'home' || view === 'insights')
+            ? 'page'
+            : undefined}
+        >
+          Overview
         </a>
-        <a href={resolve('/entries')} aria-current={view === 'entries' ? 'page' : undefined}>
-          Entries
+        <a
+          href={resolve('/entries')}
+          aria-current={importOpen || ['entries', 'imports', 'organize'].includes(view)
+            ? 'page'
+            : undefined}
+        >
+          Transactions
         </a>
-        <a href={resolve('/budgets')} aria-current={view === 'budgets' ? 'page' : undefined}>
-          Budgets
-        </a>
-        <a href={resolve('/imports')} aria-current={view === 'imports' ? 'page' : undefined}>
-          Imports
-        </a>
-        <a href={resolve('/organize')} aria-current={view === 'organize' ? 'page' : undefined}>
-          Organize
+        <a
+          href={resolve('/budgets')}
+          aria-current={view === 'budgets' && !importOpen ? 'page' : undefined}
+        >
+          Budget
         </a>
       </nav>
       <details
@@ -466,122 +498,180 @@
         </div>
       </details>
     </header>
-    <main class="notebook" aria-busy={loading}>
-      <div class="page-heading">
-        <div>
-          <p class="eyebrow">YOUR MONEY NOTEBOOK</p>
-          <h1>
-            {view === 'home'
-              ? 'The bigger picture.'
-              : view === 'insights'
-                ? 'Follow the patterns.'
-                : view === 'budgets'
-                  ? 'Make room for what matters.'
-                  : view === 'entries'
-                    ? 'Where did it go?'
-                    : view === 'organize'
-                      ? 'A place for everything.'
-                      : 'Imports'}
-          </h1>
-          <p class="muted">
-            {view === 'home'
-              ? 'A few numbers. Considerably less guessing.'
-              : view === 'insights'
-                ? 'A closer look at where your money goes.'
-                : view === 'budgets'
-                  ? 'A monthly plan, with savings kept aside.'
-                  : view === 'entries'
-                    ? 'Every entry, accounted for. Eventually.'
-                    : view === 'organize'
-                      ? 'Categories for the totals. Labels for the connections.'
-                      : 'A paper trail for your paper trail.'}
-          </p>
-        </div>
-        {#if view === 'entries'}<div class="dashboard-actions">
-            <button class="button" onclick={() => (importOpen = true)}>Import CSV</button><button
-              class="button primary"
-              onclick={() => openEntry()}
-            >
-              + Add transaction
-            </button>
-          </div>{/if}
-      </div>
-      {#if error}<div class="error banner" role="alert">
-          {error}<button class="button quiet" onclick={loadData} disabled={loading}>Retry</button>
-        </div>{/if}
-      {#if notice}<p class="notice" role="status">{notice}</p>{/if}
-      {#if recordedRuleSeed}<button
-          class="button quiet"
-          onclick={() => {
-            ruleSeed = recordedRuleSeed;
-            recordedRuleSeed = null;
-          }}
-        >
-          Create rule from the recorded entry…
-        </button>{/if}
-      {#if !catalog.setup_complete && view !== 'organize'}
-        <section class="classification-invitation" aria-label="Set up categories and labels">
-          <p>Make this notebook yours: choose starting categories and optional labels.</p>
-          <div class="classification-actions">
-            <a class="button" href={resolve('/organize')}>Choose your setup</a><button
-              class="button quiet"
-              onclick={skipSetup}
-            >
-              Skip for now
-            </button>
-          </div>
-        </section>
-      {/if}
-      {#if view === 'organize'}<ClassificationManager
-          {catalog}
-          {sources}
-          onchanged={changed}
-          onunauthorized={sessionExpired}
-        />
-      {:else if view === 'home'}<Dashboard
-          onunauthorized={sessionExpired}
-          {refresh}
-          onadd={() => void openEntry()}
-          onimport={() => (importOpen = true)}
-        />
-      {:else if view === 'insights'}<Insights {refresh} {catalog} onunauthorized={sessionExpired} />
-      {:else if view === 'budgets'}<Budgets onunauthorized={sessionExpired} />
-      {:else if view === 'entries'}<EntriesWorkspace
-          onunauthorized={sessionExpired}
+    <main class="notebook" class:import-page={importOpen} aria-busy={loading}>
+      {#if importOpen && importReceipt}
+        <h1>Import complete</h1>
+        <p class="notice" role="status">{importReceipt}</p>
+        {#if importedBatch}<a
+            class="button primary"
+            href={resolve(`/entries?import_batch=${encodeURIComponent(importedBatch)}`)}
+          >
+            View imported entries
+          </a>{/if}
+        <a class="button" href={resolve('/imports')}>View import history</a>
+      {:else if importOpen}
+        <ImportDialog
           {sources}
           {catalog}
           oncatalogchanged={reloadCatalog}
-          always={alwaysSelection}
-          {refresh}
-          onchanged={changed}
-          oncreaterule={createRuleFromEntry}
+          initialSource=""
+          onclose={() => {
+            closeImport();
+            void loadData();
+          }}
+          onimported={async (result) => {
+            const summary = `${result.added} added, ${result.matched} matched, ${result.known} already processed, ${result.excluded} left for later.`;
+            importedBatch = result.added > 0 ? result.batch_id : '';
+            if (view === 'new-import') {
+              importReceipt = summary;
+            } else {
+              notice = `Import complete: ${summary}`;
+              closeImport();
+            }
+            await loadData();
+          }}
         />
-      {:else}<ImportHistory
-          onunauthorized={sessionExpired}
-          {refresh}
-          onchanged={changed}
-          onimport={() => (importOpen = true)}
-        />{/if}
+      {/if}
+      <div hidden={importOpen}>
+        {#if view === 'insights' || view === 'home'}
+          <nav class="section-nav" aria-label="Overview views">
+            <a href={resolve('/')} aria-current={view === 'home' ? 'page' : undefined}>Month</a><a
+              href={resolve('/insights')}
+              aria-current={view === 'insights' ? 'page' : undefined}
+            >
+              Trends
+            </a>
+          </nav>
+        {:else if ['entries', 'imports', 'organize'].includes(view)}
+          <nav class="section-nav" aria-label="Transaction views">
+            <a href={resolve('/entries')} aria-current={view === 'entries' ? 'page' : undefined}>
+              Ledger
+            </a><a
+              href={resolve('/imports')}
+              aria-current={view === 'imports' ? 'page' : undefined}
+            >
+              Import history &amp; profiles
+            </a><a
+              href={resolve('/organize')}
+              aria-current={view === 'organize' ? 'page' : undefined}
+            >
+              Categories, labels &amp; rules
+            </a>
+          </nav>
+        {/if}
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">YOUR MONEY NOTEBOOK</p>
+            <h1>
+              {view === 'home'
+                ? 'The bigger picture.'
+                : view === 'insights'
+                  ? 'Follow the patterns.'
+                  : view === 'budgets'
+                    ? 'Make room for what matters.'
+                    : view === 'entries'
+                      ? 'Where did it go?'
+                      : view === 'organize'
+                        ? 'A place for everything.'
+                        : 'Imports'}
+            </h1>
+            <p class="muted">
+              {view === 'home'
+                ? 'A few numbers. Considerably less guessing.'
+                : view === 'insights'
+                  ? 'A closer look at where your money goes.'
+                  : view === 'budgets'
+                    ? 'A monthly plan, with savings kept aside.'
+                    : view === 'entries'
+                      ? 'Every entry, accounted for. Eventually.'
+                      : view === 'organize'
+                        ? 'Categories for the totals. Labels for the connections.'
+                        : 'A paper trail for your paper trail.'}
+            </p>
+          </div>
+          {#if view === 'entries'}<div class="dashboard-actions">
+              <button class="button" onclick={openImport}>Import CSV</button><button
+                class="button primary"
+                onclick={() => openEntry()}
+              >
+                + Add transaction
+              </button>
+            </div>{/if}
+        </div>
+        {#if error}<div class="error banner" role="alert">
+            {error}<button class="button quiet" onclick={loadData} disabled={loading}>Retry</button>
+          </div>{/if}
+        {#if notice}<p class="notice" role="status">
+            {notice}
+            {#if importedBatch && notice.startsWith('Import complete:')}
+              <a
+                data-sveltekit-reload={view === 'entries'}
+                href={resolve(`/entries?import_batch=${encodeURIComponent(importedBatch)}`)}
+              >
+                View imported entries
+              </a>
+            {/if}
+          </p>{/if}
+        {#if recordedRuleSeed}<button
+            class="button quiet"
+            onclick={() => {
+              ruleSeed = recordedRuleSeed;
+              recordedRuleSeed = null;
+            }}
+          >
+            Create rule from the recorded entry…
+          </button>{/if}
+        {#if !catalog.setup_complete && view !== 'organize'}
+          <section class="classification-invitation" aria-label="Set up categories and labels">
+            <p>Make this notebook yours: choose starting categories and optional labels.</p>
+            <div class="classification-actions">
+              <a class="button" href={resolve('/organize')}>Choose your setup</a><button
+                class="button quiet"
+                onclick={skipSetup}
+              >
+                Skip for now
+              </button>
+            </div>
+          </section>
+        {/if}
+        {#if view === 'organize'}<ClassificationManager
+            {catalog}
+            {sources}
+            onchanged={changed}
+            onunauthorized={sessionExpired}
+          />
+        {:else if view === 'home'}<Dashboard
+            onunauthorized={sessionExpired}
+            {refresh}
+            onadd={() => void openEntry()}
+            onimport={openImport}
+          />
+        {:else if view === 'insights'}<Insights
+            {refresh}
+            {catalog}
+            onunauthorized={sessionExpired}
+          />
+        {:else if view === 'budgets'}<Budgets onunauthorized={sessionExpired} />
+        {:else if view === 'entries'}<EntriesWorkspace
+            onunauthorized={sessionExpired}
+            {sources}
+            {catalog}
+            oncatalogchanged={reloadCatalog}
+            always={alwaysSelection}
+            {refresh}
+            onchanged={changed}
+            oncreaterule={createRuleFromEntry}
+          />
+        {:else if view === 'imports'}<ImportHistory
+            onunauthorized={sessionExpired}
+            {refresh}
+            onchanged={changed}
+            onimport={openImport}
+          />{/if}
+      </div>
       <footer>coinz · Small steps. Fewer financial mysteries.</footer>
     </main>
   </div>
-{/if}
-
-{#if user && importOpen}
-  <ImportDialog
-    {sources}
-    {catalog}
-    oncatalogchanged={reloadCatalog}
-    initialSource=""
-    onclose={() => {
-      importOpen = false;
-      void loadData();
-    }}
-    onimported={async (result) => {
-      notice = `Import complete: ${result.added} added, ${result.matched} matched, ${result.known} already processed, ${result.excluded} left for later.`;
-      await loadData();
-    }}
-  />
 {/if}
 
 <dialog
@@ -777,6 +867,14 @@
 </dialog>
 
 <style>
+  .topbar .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .import-page {
+    max-width: 76rem;
+  }
   .user-menu {
     position: relative;
     display: block;

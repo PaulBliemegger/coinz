@@ -128,7 +128,7 @@ pub async fn app(
                 )
                 .route(
                     "/imports/profiles/{id}",
-                    axum::routing::put(imports::profiles::update),
+                    axum::routing::put(imports::profiles::update).delete(imports::profiles::delete),
                 )
                 .layer(RequestBodyLimitLayer::new(128 * 1024)),
         )

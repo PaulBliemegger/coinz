@@ -26,6 +26,7 @@
     onchanged: (notice: string) => Promise<void>;
   } = $props();
   let period = $state('month');
+  let importBatch = $state('');
   let year = $state<number | undefined>(Number(localDate().slice(0, 4)));
   let start = $state('');
   let end = $state('');
@@ -51,12 +52,19 @@
   }
   onMount(() => {
     const params = new SvelteURLSearchParams(window.location.search);
+    importBatch = params.get('import_batch') ?? '';
     selectedMonths = params.get('months')?.split(',').filter(Boolean) ?? [];
     categoryIds = params.get('category_ids')?.split(',').filter(Boolean) ?? [];
     uncategorized = params.get('uncategorized') === 'true';
     const requestedType = params.get('entry_type');
     if (requestedType === 'spending' || requestedType === 'income') entryType = requestedType;
-    if (params.has('all') || params.has('start') || params.has('end') || params.has('months')) {
+    if (
+      importBatch ||
+      params.has('all') ||
+      params.has('start') ||
+      params.has('end') ||
+      params.has('months')
+    ) {
       start = params.get('start') ?? '';
       end = params.get('end') ?? '';
       period = 'custom';
@@ -77,6 +85,7 @@
       if (start) params.set('start', start);
       if (end) params.set('end', end);
     }
+    if (importBatch) params.set('import_batch', importBatch);
     if (appliedSearch) params.set('q', appliedSearch);
     if (categoryIds.length) params.set('category_ids', categoryIds.join(','));
     if (labelIds.length) params.set('label_ids', labelIds.join(','));
@@ -131,6 +140,20 @@
 </script>
 
 <h2 id="ledger-heading" tabindex="-1" class="sr-only">Entries workspace</h2>
+{#if importBatch}
+  <p class="notice">
+    Showing entries added by this import.
+    <button
+      class="button quiet"
+      onclick={() => {
+        importBatch = '';
+        page = 1;
+      }}
+    >
+      Clear import filter
+    </button>
+  </p>
+{/if}
 <section class="workspace-filters" aria-label="Entry filters">
   <fieldset class="period-pills">
     <legend class="sr-only">Period</legend>

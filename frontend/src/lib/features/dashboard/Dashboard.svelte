@@ -52,6 +52,14 @@
   });
 </script>
 
+<div class="dashboard-actions">
+  <button class="button" onclick={onimport}>Import CSV</button><button
+    class="button primary"
+    onclick={onadd}
+  >
+    + Add transaction
+  </button>
+</div>
 <MonthPicker value={month} onchange={(value) => (month = value)} />
 {#if error}<p class="error" role="alert">
     {error} <button class="button" onclick={() => retry++}>Retry</button>
@@ -101,14 +109,7 @@
     picture.<br />Latest entry: {data.latest_date ? dateLabel(data.latest_date) : 'none yet'} · Latest
     import: {data.latest_import ? dateLabel(data.latest_import.slice(0, 10)) : 'none recorded'}
   </p>
-  <div class="dashboard-actions">
-    <button class="button" onclick={onimport}>Import CSV</button><button
-      class="button primary"
-      onclick={onadd}
-    >
-      + Add transaction
-    </button>
-  </div>
+
   <section class="ledger" aria-labelledby="latest-heading">
     <div class="section-heading">
       <h2 id="latest-heading">Latest entries</h2>

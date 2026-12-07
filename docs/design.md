@@ -65,6 +65,10 @@ Do not add nonfunctional controls for future settings or export.
 
 ## Evolution
 
+The current redesign slice introduces the three-coin mark in the application
+shell and groups navigation by workflow. See [reporting](specs/reporting.md) for
+the navigation and [CSV import](specs/csv-import.md) for the workspace.
+
 Compare concrete designs with synthetic data, pick the interaction that feels
 clearest, and implement one slice at a time. Update the affected feature spec
 when a proposal becomes behavior; remove superseded proposals here instead of

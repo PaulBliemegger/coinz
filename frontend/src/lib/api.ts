@@ -54,6 +54,7 @@ export interface ImportRow {
   candidates: { id: string; date: string; description: string; amount_cents: string }[];
 }
 export interface ImportOutcome {
+  batch_id: string;
   added: number;
   matched: number;
   skipped: number;

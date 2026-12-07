@@ -17,6 +17,7 @@ pub mod trends;
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Filter {
+    import_batch: Option<String>,
     start: Option<String>,
     end: Option<String>,
     q: Option<String>,
@@ -59,6 +60,13 @@ fn ids(value: &Option<String>) -> Vec<&str> {
 }
 impl Filter {
     fn validate(&self) -> Result<()> {
+        if self
+            .import_batch
+            .as_deref()
+            .is_some_and(|id| uuid::Uuid::parse_str(id).is_err())
+        {
+            return Err(AppError::invalid("Invalid import batch."));
+        }
         if let Some(raw) = &self.months {
             let values = raw.split(',').collect::<Vec<_>>();
             if values.is_empty()
@@ -202,6 +210,11 @@ async fn amounts(
 fn query<'a>(filter: &'a Filter, owner: &'a str, select: &str) -> QueryBuilder<'a, Sqlite> {
     let mut sql = QueryBuilder::new(select.to_owned());
     sql.push(" FROM transactions t LEFT JOIN transaction_sources s ON s.id=t.source_id AND s.user_id=t.user_id WHERE t.user_id=").push_bind(owner);
+    if let Some(batch) = &filter.import_batch {
+        sql.push(" AND EXISTS(SELECT 1 FROM import_batch_entries e WHERE e.user_id=t.user_id AND e.transaction_id=t.id AND e.role='added' AND e.batch_id=")
+            .push_bind(batch)
+            .push(")");
+    }
     if let Some(start) = &filter.start {
         sql.push(" AND t.date>=").push_bind(start);
     }
