@@ -91,15 +91,62 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
     .getByRole('list', { name: 'Recorded entries' })
     .getByRole('listitem')
     .filter({ hasText: 'Coffee fixture' });
-  await row.getByRole('button', { name: /Change category.*Uncategorized/ }).click();
-  await row.getByRole('button', { name: 'Rule food fixture', exact: true }).click();
-  await row.getByRole('button', { name: 'Create rule from this entry…', exact: true }).click();
+  const select = row.getByRole('checkbox', { name: 'Select Coffee fixture', exact: true });
+  const actions = page.locator('summary').filter({ hasText: /^Actions/ });
+  const apply = page.getByRole('button', { name: 'Apply to 1 entry', exact: true });
+  await select.check();
+  await actions.click();
+  await page.getByRole('button', { name: 'Set category', exact: true }).click();
+  const setCategory = page.getByRole('dialog', { name: 'Set category', exact: true });
+  await expect(setCategory).toHaveAccessibleDescription(
+    'Applies to 1 selected entry on this page.',
+  );
+  await expect(apply).toBeDisabled();
+  await setCategory
+    .getByRole('combobox', { name: 'Category', exact: true })
+    .selectOption(categoryId);
+  await apply.click();
+  await expect(
+    row.getByRole('button', { name: /Change category.*Rule food fixture/ }),
+  ).toBeVisible();
+  await expect(select).not.toBeChecked();
+
+  await select.check();
+  await actions.click();
+  await expect(page.getByRole('button', { name: 'Remove labels', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Add labels', exact: true }).click();
+  const addLabels = page.getByRole('dialog', { name: 'Add labels', exact: true });
+  await addLabels.getByRole('checkbox', { name: 'Rule optional fixture', exact: true }).check();
+  await page.screenshot({ path: info.outputPath('bulk-labels.png') });
+  await apply.click();
+  await expect(
+    row.getByRole('button', { name: 'Remove label Rule optional fixture' }),
+  ).toBeAttached();
+  await expect(select).not.toBeChecked();
+
+  await select.check();
+  await actions.click();
+  await page.getByRole('button', { name: 'Remove labels', exact: true }).click();
+  const removeLabels = page.getByRole('dialog', { name: 'Remove labels', exact: true });
+  await expect(removeLabels.getByRole('checkbox')).toHaveCount(1);
+  await removeLabels.getByRole('checkbox', { name: 'Rule optional fixture', exact: true }).check();
+  await apply.click();
+  await expect(row.getByRole('button', { name: 'Remove label Rule optional fixture' })).toHaveCount(
+    0,
+  );
+  await expect(select).not.toBeChecked();
+
+  await select.check();
+  await actions.click();
+  await page.getByRole('button', { name: 'Create rule from this entry…', exact: true }).click();
   const fromEntry = page.getByRole('dialog', { name: 'Create labeling rule' });
   await expect(fromEntry.getByLabel('Description text to match', { exact: true })).toHaveValue(
     'Coffee fixture',
   );
   await expect(fromEntry.getByLabel('Match condition', { exact: true })).toHaveValue('equals');
+  await expect(fromEntry.getByLabel('Set category', { exact: true })).toHaveValue(categoryId);
   await fromEntry.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(actions).toBeFocused();
   await page
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Transactions' })

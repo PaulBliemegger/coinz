@@ -576,7 +576,7 @@
       {sources}
       seed={ruleSeed}
       onunauthorized={sessionExpired}
-      onclose={() => (ruleSeed = null)}
+      onclose={() => ruleDialog?.close()}
       onsaved={() => changed('Rule saved. Existing entries stay unchanged.')}
       onbusy={(value) => (ruleBusy = value)}
     />

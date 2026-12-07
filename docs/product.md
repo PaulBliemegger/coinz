@@ -125,9 +125,16 @@ remains a separate operational backup concern. See [entry export and reimport](s
 
 ## Next steps and deferred work
 
-The immediate next slice is the first private Pi deployment: select the tested
-image, prepare the private runtime configuration, check synthetic workflows and
-persistence, then collect manual performance/usability feedback. See the
+For the v1 interface pass, finish ledger actions and review
+[rule suggestions](specs/labeling-rules.md#suggestion-semantics), including
+draft rule proposals after import. Then reduce overlap between Overview and
+Trends, simplify budget edits, and give Appearance and Export/Restore clearer
+homes. Apply the [visual refresh](design.md#evolution) across those flows,
+including selectable palettes.
+
+For the first private Pi deployment, select the tested image, prepare the
+private runtime configuration, check synthetic workflows and persistence, then
+collect performance and usability feedback. See the
 [deployment guide](deployment.md#first-pi-trial). The initial portability and clean
 schema baseline work is complete.
 

@@ -166,6 +166,12 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   const rowTop = () =>
     row.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
   const beforeConfirmation = await rowTop();
+  const actions = page.locator('summary').filter({ hasText: /^Actions/ });
+  await actions.click();
+  await expect(page.getByRole('button', { name: 'Create rule from this entry…' })).toHaveCount(0);
+  expect(await rowTop()).toBeCloseTo(beforeConfirmation);
+  await page.screenshot({ path: info.outputPath('bulk-actions.png') });
+  await actions.press('Escape');
   await deleteBin.click();
   const bulkConfirmation = page.getByRole('dialog', { name: 'Delete 2 entries?', exact: true });
   await expect(bulkConfirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();

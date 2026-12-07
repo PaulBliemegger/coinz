@@ -17,11 +17,9 @@
     disabled,
     onselect,
     onchanged,
-    oncreaterule,
     onedit,
   }: {
     entry: Transaction;
-    oncreaterule: (entry: Transaction) => void;
     onedit: (entry: Transaction) => void;
     catalog: ClassificationCatalog;
     oncatalogchanged: () => Promise<void>;
@@ -31,14 +29,12 @@
     onchanged: (notice: string) => Promise<void>;
   } = $props();
   let classificationBusy = $state(false);
-  let classificationEdited = $state(false);
   const method = $derived(
     entry.origin === 'csv' ? 'CSV' : entry.origin === 'manual' ? 'Manual' : 'Origin unknown',
   );
 
   async function classify(change: ClassificationChange) {
     await api('/transactions/classify', 'POST', { ids: [entry.id], ...change });
-    classificationEdited = true;
     await onchanged('Classification updated.');
   }
 </script>
@@ -107,15 +103,6 @@
       onbusy={(value) => (classificationBusy = value)}
     />
   </div>
-  {#if classificationEdited}<div class="rule-from-entry">
-      <button
-        class="button quiet"
-        disabled={disabled || classificationBusy}
-        onclick={() => oncreaterule(entry)}
-      >
-        Create rule from this entry…
-      </button>
-    </div>{/if}
 </li>
 
 <style>

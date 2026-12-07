@@ -75,3 +75,11 @@ clearest, and implement one slice at a time. Update the affected feature spec
 when a proposal becomes behavior; remove superseded proposals here instead of
 collecting a second roadmap. Favor a quiet ledger over configurable layouts or
 an elaborate design system.
+
+The proposed visual refresh builds on the three-coin mark with clearer comic
+outlines, muted hologram fills, and occasional programming humor. Offer Sage /
+Chalk, Slate / Mist, Lavender / Graphite, Sand / Olive, and Clay / Mushroom in
+Appearance and at first launch. Prioritize Lavender /
+Graphite and Clay / Mushroom for comparison. Preserve the System, Light, and Dark
+preference alongside the palette choice. XP and coin-stack progression are
+deferred.

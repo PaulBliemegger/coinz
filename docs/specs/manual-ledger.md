@@ -122,9 +122,12 @@ or authentication data.
 
 Selection is scoped to displayed entries and cleared when filters change or the list
 reloads. Select up to 100 at a time; the select-all label states first 100 when needed.
-The selection line places count, clear selection, and an accessible bin icon
-on the right of the Select displayed entries control, without a separate card.
-Controls wrap on narrow screens.
+The selection line shows the count, Clear, Actions, and a bin. Actions opens
+a menu for setting a category, adding labels, or removing labels. These actions
+open a dialog showing the selection count and require an explicit choice before
+applying. Remove labels shows only labels present on the selection. Cancel keeps
+the selection, and applying changes clears it. Selecting one entry also offers
+[Create rule from this entry](labeling-rules.md#suggestion-semantics).
 The bin opens one confirmation for the selected entries. It shows the count,
 page scope, and reimport consequences without moving the toolbar or the rows.
 The confirmation appears as a compact dialog on desktop and a bottom sheet on

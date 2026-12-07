@@ -50,10 +50,18 @@ automatically selected. Users can still record an entry manually or without labe
 if suggestion reads fail. General entry-creation API calls do not run rules silently.
 
 After successful manual entry, a contextual Create rule action opens a prefilled
-rule draft. Entries offers the same action after manual classification edits. The
-draft uses the exact description with Equals and the chosen category/labels.
+rule draft. In Entries, select one transaction and choose Create rule from this
+entry under Actions. The draft uses the exact description with Equals and the
+chosen category/labels.
 The user can broaden it, preview, save, or cancel. Entry-origin drafts use a dialog;
 Organize uses the inline editor. Neither path silently learns or saves a rule.
+
+### Proposed rule drafts from imports
+
+After import, offer draft rules for repeated descriptions with consistent
+classification. Show the matching entries and the fields each draft would set.
+Users can edit, preview, or dismiss a draft before saving it. The import review
+continues to explain suggestions from existing rules as described below.
 
 ## Import review and consistency
 
