@@ -75,22 +75,22 @@ keep their entered meaning; the app does not infer a transfer or linked refund.
 ## Direct editing, selection, and provenance
 
 Compact rows show the description, date, source, and amount. The pencil next to
-the amount opens a single transaction editor in a desktop side panel or a
-full-screen phone dialog.
-The editor includes description, amount and kind, date, source, category, and
-labels. Category and label shortcuts remain on each row. Assigned archived
-categories and labels remain available in the editor.
+the amount opens the same dialog used to add a transaction, with the current
+values filled in. Both modes show amount and kind, description, date, category,
+labels, and an optional source disclosure. Add starts with a blank expense and
+can offer rule suggestions. Assigned archived categories and labels remain
+available when editing. Category and label shortcuts remain on each row.
 
-New source, New category, and New label open a short name form under the field.
-Create & select makes the item available immediately and selects it in the
-transaction draft. Save changes applies the selection. Discarding the draft
+The category and label pickers support creation through search. New source opens
+a short name form inside the source disclosure. Creating any of these items
+makes it available immediately and selects it in the draft. Discarding the draft
 leaves the new item available for future transactions.
 
-Save changes applies the draft as one atomic update. Validation errors leave the
-draft open. Cancel or Escape closes a clean editor. A changed draft asks whether
-to keep editing or discard before closing. The list is inactive while the editor
-is open, so a second draft cannot be started. After closing, focus returns to
-the pencil, or to the workspace heading if the entry left the filtered results.
+Record transaction or Save changes applies the draft as one atomic write.
+Validation errors leave the draft open. Close or Escape closes a clean dialog.
+A changed draft asks whether to keep editing or discard before closing. Only
+one draft can be open at a time. After editing, focus returns to the pencil, or
+to the workspace heading if the entry left the filtered results.
 
 The editor submits only changed fields and category, plus label additions and
 removals. Unrelated concurrent changes are preserved. Concurrent changes to the

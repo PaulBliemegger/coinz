@@ -9,6 +9,8 @@
     labels,
     disabled = false,
     compactUncategorized = false,
+    retainedCategoryId,
+    retainedLabelIds = [],
     name,
     idPrefix,
     onchange,
@@ -20,6 +22,8 @@
     labels: ClassificationItem[];
     disabled?: boolean;
     compactUncategorized?: boolean;
+    retainedCategoryId?: string;
+    retainedLabelIds?: string[];
     name: string;
     idPrefix: string;
     onchange: (change: ClassificationChange) => Promise<void>;
@@ -39,7 +43,9 @@
       .filter(
         (item) =>
           !item.archived ||
-          (mode === 'category' ? category?.id === item.id : labels.some((l) => l.id === item.id)),
+          (mode === 'category'
+            ? category?.id === item.id || retainedCategoryId === item.id
+            : labels.some((l) => l.id === item.id) || retainedLabelIds.includes(item.id)),
       )
       .filter((item) => item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),
   );

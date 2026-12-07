@@ -1,17 +1,12 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import SettingsPortability from '#lib/features/settings/SettingsPortability.svelte';
   import '#lib/features/classification/classification.css';
   import '#lib/features/rules/rules.css';
   import RuleEditor from '#lib/features/rules/RuleEditor.svelte';
-  import RuleExplanation from '#lib/features/rules/RuleExplanation.svelte';
-  import type { RuleSeed, RuleSuggestions } from '#lib/features/rules/types.ts';
-  import ClassificationEditor from '#lib/features/classification/ClassificationEditor.svelte';
+  import type { RuleSeed } from '#lib/features/rules/types.ts';
   import ClassificationManager from '#lib/features/classification/ClassificationManager.svelte';
-  import type {
-    ClassificationCatalog,
-    ClassificationChange,
-  } from '#lib/features/classification/types.ts';
+  import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
   import { goto, pushState } from '$app/navigation';
   import { page } from '$app/state';
   import { asset, resolve } from '$app/paths';
@@ -24,10 +19,9 @@
     type User,
     type Transaction,
   } from '#lib/api.ts';
-  import { localDate } from '#lib/money.ts';
   import ImportDialog from '#lib/features/imports/ImportDialog.svelte';
   import EntriesWorkspace from '#lib/features/ledger/EntriesWorkspace.svelte';
-  import type { CreatedOption } from '#lib/features/ledger/TransactionEditor.svelte';
+  import TransactionEditor from '#lib/features/ledger/TransactionEditor.svelte';
   import Dashboard from '#lib/features/dashboard/Dashboard.svelte';
   import Insights from '#lib/features/insights/Insights.svelte';
   import Budgets from '#lib/features/budgets/Budgets.svelte';
@@ -51,20 +45,12 @@
   let busy = $state(false);
   let loading = $state(false);
   let error = $state('');
-  let formError = $state('');
   let notice = $state('');
   let importReceipt = $state('');
   let importedBatch = $state('');
   let sources = $state<Source[]>([]);
   let catalog = $state<ClassificationCatalog>({ categories: [], labels: [], setup_complete: true });
-  let entryCategory = $state<string | null>(null);
-  let entryLabels = $state<string[]>([]);
-  let classificationBusy = $state(false);
   let entryOpen = $state(false);
-  let entryCategoryManual = $state(false);
-  let entryLabelsManual = $state(false);
-  let entrySuggestions = $state<RuleSuggestions | null>(null);
-  let suggestionError = $state('');
   let ruleSeed = $state<RuleSeed | null>(null);
   let recordedRuleSeed = $state<RuleSeed | null>(null);
   let ruleDialog = $state<HTMLDialogElement>();
@@ -72,39 +58,6 @@
   $effect(() => {
     if (ruleSeed && ruleDialog && !ruleDialog.open) ruleDialog.showModal();
   });
-  $effect(() => {
-    const description = entryDescription.trim();
-    const source = entrySource;
-    void refresh;
-    const open = entryOpen;
-    let active = true;
-    entrySuggestions = null;
-    suggestionError = '';
-    if (!open || !description || description.length > 200) return;
-    const timeout = setTimeout(() => {
-      api<RuleSuggestions>('/rules/suggest', 'POST', { description, source_id: source || null })
-        .then((plan) => {
-          if (active) entrySuggestions = plan;
-        })
-        .catch((cause) => {
-          if (active && cause instanceof ApiError && cause.status === 401) sessionExpired();
-          if (active)
-            suggestionError =
-              cause instanceof Error ? cause.message : 'Could not load rule suggestions.';
-        });
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timeout);
-    };
-  });
-  function acceptSuggestions() {
-    if (!entrySuggestions) return;
-    if (!entryCategoryManual && !entrySuggestions.conflict)
-      entryCategory = entrySuggestions.category_id;
-    if (!entryLabelsManual)
-      entryLabels = [...new Set([...entryLabels, ...entrySuggestions.label_ids])];
-  }
   function createRuleFromEntry(entry: Transaction) {
     ruleSeed = {
       description: entry.description,
@@ -112,28 +65,13 @@
       label_ids: entry.labels.map((l) => l.id),
     };
   }
-  const draftCategory = $derived(catalog.categories.find((c) => c.id === entryCategory) ?? null);
-  const draftLabels = $derived(catalog.labels.filter((l) => entryLabels.includes(l.id)));
-  async function draftClassification(change: ClassificationChange) {
-    if (change.action === 'set_category') {
-      entryCategory = change.category_id;
-      entryCategoryManual = true;
-    } else if (change.action === 'add_labels')
-      entryLabels = [...new Set([...entryLabels, ...change.label_ids])];
-    else entryLabels = entryLabels.filter((id) => !change.label_ids.includes(id));
-    if (change.action !== 'set_category') entryLabelsManual = true;
-  }
   async function reloadCatalog() {
     const version = loadVersion;
     const next = await api<ClassificationCatalog>('/classification');
     if (version === loadVersion && user) catalog = next;
   }
-  function addTransactionOption(option: CreatedOption) {
-    if (option.kind === 'source') sources = [...sources, option.item];
-    else {
-      const group = option.kind === 'category' ? 'categories' : 'labels';
-      catalog = { ...catalog, [group]: [...catalog[group], option.item] };
-    }
+  function addTransactionSource(source: Source) {
+    sources = [...sources, source];
   }
   async function skipSetup() {
     try {
@@ -144,13 +82,6 @@
     }
   }
 
-  let sourceDialog: HTMLDialogElement;
-  let transactionDialog: HTMLDialogElement;
-  let entrySource = $state('');
-  let entryDate = $state(localDate());
-  let entryKind = $state('expense');
-  let entryAmount = $state('');
-  let entryDescription = $state('');
   let loadVersion = 0;
   const importOpen = $derived(view === 'new-import' || page.state.importWorkspace === true);
   let importTrigger: HTMLElement | null = null;
@@ -224,11 +155,8 @@
     user = null;
     sources = [];
     catalog = { categories: [], labels: [], setup_complete: true };
-    transactionDialog?.close();
-    sourceDialog?.close();
     ruleSeed = null;
     recordedRuleSeed = null;
-    entrySuggestions = null;
     entryOpen = false;
     notice = '';
     importReceipt = '';
@@ -292,7 +220,6 @@
       user = null;
       ruleSeed = null;
       recordedRuleSeed = null;
-      entrySuggestions = null;
       entryOpen = false;
       sources = [];
       catalog = { categories: [], labels: [], setup_complete: true };
@@ -306,74 +233,13 @@
     }
   }
 
-  function openSource() {
-    formError = '';
-    sourceDialog.showModal();
-  }
-
-  async function saveSource(event: SubmitEvent) {
-    event.preventDefault();
-    const form = event.currentTarget as HTMLFormElement;
-    const values = new FormData(form);
-    busy = true;
-    formError = '';
-    try {
-      const created = await api<{ id: string }>('/sources', 'POST', Object.fromEntries(values));
-      entrySource = created.id;
-      sourceDialog.close();
-      form.reset();
-      notice = 'Source added.';
-      await loadData();
-    } catch (cause) {
-      formError = message(cause);
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function openEntry() {
-    entrySource = '';
-    entryDate = localDate();
-    entryKind = 'expense';
-    entryAmount = '';
-    entryDescription = '';
-    entryCategory = null;
-    entryLabels = [];
-    entryCategoryManual = false;
-    entryLabelsManual = false;
+  function openEntry() {
     entryOpen = true;
-    formError = '';
-    await tick();
-    transactionDialog.showModal();
   }
 
-  async function saveEntry(event: SubmitEvent) {
-    event.preventDefault();
-    busy = true;
-    formError = '';
-    try {
-      await api('/transactions', 'POST', {
-        source_id: entrySource || null,
-        date: entryDate,
-        kind: entryKind,
-        amount: entryAmount,
-        description: entryDescription,
-        category_id: entryCategory,
-        label_ids: entryLabels,
-      });
-      transactionDialog.close();
-      recordedRuleSeed = {
-        description: entryDescription.trim(),
-        category_id: entryCategory,
-        label_ids: [...entryLabels],
-      };
-      notice = 'Transaction recorded.';
-      await loadData();
-    } catch (cause) {
-      formError = message(cause);
-    } finally {
-      busy = false;
-    }
+  function recordedEntry(seed: RuleSeed) {
+    recordedRuleSeed = seed;
+    void changed('Transaction recorded.');
   }
 
   async function changed(message: string) {
@@ -600,7 +466,7 @@
           {#if view === 'entries'}<div class="dashboard-actions">
               <button class="button" onclick={openImport}>Import CSV</button><button
                 class="button primary"
-                onclick={() => openEntry()}
+                onclick={openEntry}
               >
                 + Add transaction
               </button>
@@ -651,7 +517,7 @@
         {:else if view === 'home'}<Dashboard
             onunauthorized={sessionExpired}
             {refresh}
-            onadd={() => void openEntry()}
+            onadd={openEntry}
             onimport={openImport}
           />
         {:else if view === 'insights'}<Insights
@@ -665,7 +531,7 @@
             {sources}
             {catalog}
             oncatalogchanged={reloadCatalog}
-            onoptioncreated={addTransactionOption}
+            onsourcecreated={addTransactionSource}
             always={alwaysSelection}
             {refresh}
             onchanged={changed}
@@ -683,137 +549,18 @@
   </div>
 {/if}
 
-<dialog
-  bind:this={sourceDialog}
-  oncancel={(event) => {
-    if (busy) event.preventDefault();
-  }}
-  aria-labelledby="source-title"
->
-  <form onsubmit={saveSource}>
-    <div class="dialog-heading">
-      <div>
-        <p class="eyebrow">WHERE IT CAME FROM</p>
-        <h2 id="source-title">Add a source</h2>
-      </div>
-      <button
-        type="button"
-        class="button quiet"
-        onclick={() => sourceDialog.close()}
-        disabled={busy}
-        aria-label="Close add source"
-      >
-        Close
-      </button>
-    </div>
-    <label>Source name<input name="name" placeholder="e.g. N26" required maxlength="80" /></label>
-    {#if formError}<p class="error" role="alert">{formError}</p>{/if}
-    <button class="button primary full" disabled={busy || classificationBusy}>
-      {busy ? 'Saving…' : 'Create source'}
-    </button>
-  </form>
-</dialog>
-
-<dialog
-  bind:this={transactionDialog}
-  onclose={() => (entryOpen = false)}
-  oncancel={(event) => {
-    if (busy) event.preventDefault();
-  }}
-  aria-labelledby="transaction-title"
->
-  <form onsubmit={saveEntry}>
-    <div class="dialog-heading">
-      <div>
-        <p class="eyebrow">IN THE NOTEBOOK</p>
-        <h2 id="transaction-title">Add a transaction</h2>
-      </div>
-      <button
-        type="button"
-        class="button quiet"
-        onclick={() => transactionDialog.close()}
-        disabled={busy}
-        aria-label="Close transaction"
-      >
-        Close
-      </button>
-    </div>
-    <div class="kind-selector" aria-label="Transaction type">
-      <label class:chosen={entryKind === 'expense'}>
-        <input type="radio" name="kind" value="expense" bind:group={entryKind} />Expense
-      </label><label class:chosen={entryKind === 'income'}>
-        <input type="radio" name="kind" value="income" bind:group={entryKind} />Income
-      </label>
-    </div>
-    <label>
-      Amount (€)<input bind:value={entryAmount} inputmode="decimal" placeholder="0.00" required />
-    </label>
-    <label>
-      Description<input
-        bind:value={entryDescription}
-        placeholder="What was it for?"
-        required
-        maxlength="200"
-      />
-    </label>
-    <div class="form-row">
-      <label>
-        Date<input type="date" bind:value={entryDate} min="0001-01-01" max="9999-12-31" required />
-      </label>
-    </div>
-    {#if entrySuggestions?.matched_rules.length}<section
-        class="rule-suggestions"
-        aria-label="Rule suggestions"
-      >
-        <RuleExplanation plan={entrySuggestions} {catalog} confirmed={entryCategoryManual} /><button
-          type="button"
-          class="button quiet"
-          disabled={busy}
-          onclick={acceptSuggestions}
-        >
-          Use suggestions for untouched fields
-        </button>
-        <p class="muted">Your manual category and label choices are kept.</p>
-      </section>{/if}
-    {#if suggestionError}<p class="muted" role="status">
-        {suggestionError} You can still record this entry manually.
-      </p>{/if}
-    <ClassificationEditor
-      {catalog}
-      category={draftCategory}
-      labels={draftLabels}
-      name="this entry"
-      idPrefix="new-entry"
-      disabled={busy}
-      onchange={draftClassification}
-      oncatalogchanged={reloadCatalog}
-      onbusy={(value) => (classificationBusy = value)}
-    />
-    <details>
-      <summary>Source (optional)</summary>
-      <label>
-        Source (optional)<select bind:value={entrySource}>
-          <option value="">Manual · no source</option>
-          {#each sources as source (source.id)}<option value={source.id}>
-              {source.name}
-            </option>{/each}
-        </select>
-      </label>
-      <div class="source-help">
-        <p class="form-help">
-          A source records where an entry came from, such as N26 or Erste. You can leave it blank.
-        </p>
-        <button type="button" class="button quiet" onclick={openSource} disabled={busy}>
-          + Add source
-        </button>
-      </div>
-    </details>
-    {#if formError}<p class="error" role="alert">{formError}</p>{/if}
-    <button class="button primary full" disabled={busy || classificationBusy}>
-      {busy ? 'Saving…' : 'Record transaction'}
-    </button>
-  </form>
-</dialog>
+{#if entryOpen}
+  <TransactionEditor
+    {sources}
+    {catalog}
+    {refresh}
+    onsourcecreated={addTransactionSource}
+    oncatalogchanged={reloadCatalog}
+    onunauthorized={sessionExpired}
+    onrecorded={recordedEntry}
+    onclose={() => (entryOpen = false)}
+  />
+{/if}
 
 {#if ruleSeed}
   <dialog

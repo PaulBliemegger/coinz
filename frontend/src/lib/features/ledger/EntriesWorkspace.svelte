@@ -4,14 +4,14 @@
   import { api, ApiError, type EntriesPage, type Source, type Transaction } from '#lib/api.ts';
   import { localDate, money } from '#lib/money.ts';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
-  import TransactionEditor, { type CreatedOption } from './TransactionEditor.svelte';
+  import TransactionEditor from './TransactionEditor.svelte';
   import EntriesList from './EntriesList.svelte';
   import EntryClassificationFilters from './EntryClassificationFilters.svelte';
   let {
     sources,
     catalog,
     oncatalogchanged,
-    onoptioncreated,
+    onsourcecreated,
     always,
     refresh,
     onchanged,
@@ -23,7 +23,7 @@
     sources: Source[];
     catalog: ClassificationCatalog;
     oncatalogchanged: () => Promise<void>;
-    onoptioncreated: (option: CreatedOption) => void;
+    onsourcecreated: (source: Source) => void;
     always: boolean;
     refresh: number;
     onchanged: (notice: string) => Promise<void>;
@@ -312,14 +312,18 @@
 {/if}
 
 {#if editing}
+  {@const editedEntry = editing}
   <TransactionEditor
-    entry={editing}
+    entry={editedEntry}
     {sources}
     {catalog}
-    {onoptioncreated}
-    onclose={async (id, saved) => {
+    {refresh}
+    {onsourcecreated}
+    {oncatalogchanged}
+    {onunauthorized}
+    onclose={async (saved) => {
+      const focusId = `entry-${editedEntry.id}-edit`;
       editing = null;
-      const focusId = `entry-${id}-edit`;
       if (saved) await changed('Transaction updated.', focusId);
       else {
         await tick();

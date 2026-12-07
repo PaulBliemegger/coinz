@@ -1,34 +1,36 @@
-<script module lang="ts">
-  import type { Source } from '#lib/api.ts';
-  import type {
-    ClassificationItem,
-    ClassificationKind,
-  } from '#lib/features/classification/types.ts';
-
-  type OptionKind = 'source' | ClassificationKind;
-  export type CreatedOption =
-    { kind: 'source'; item: Source } | { kind: ClassificationKind; item: ClassificationItem };
-</script>
-
 <script lang="ts">
   import { beforeNavigate } from '$app/navigation';
   import { onMount, tick, untrack } from 'svelte';
-  import { api, type Transaction } from '#lib/api.ts';
-  import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
-  import { amountInput } from '#lib/money.ts';
+  import { api, ApiError, type Source, type Transaction } from '#lib/api.ts';
+  import ClassificationEditor from '#lib/features/classification/ClassificationEditor.svelte';
+  import type {
+    ClassificationCatalog,
+    ClassificationChange,
+  } from '#lib/features/classification/types.ts';
+  import RuleExplanation from '#lib/features/rules/RuleExplanation.svelte';
+  import type { RuleSeed, RuleSuggestions } from '#lib/features/rules/types.ts';
+  import { amountInput, localDate } from '#lib/money.ts';
 
   let {
     entry,
     sources,
     catalog,
-    onoptioncreated,
+    refresh,
+    onsourcecreated,
+    oncatalogchanged,
+    onunauthorized,
+    onrecorded,
     onclose,
   }: {
-    entry: Transaction;
+    entry?: Transaction;
     sources: Source[];
     catalog: ClassificationCatalog;
-    onoptioncreated: (option: CreatedOption) => void;
-    onclose: (id: string, saved: boolean) => void;
+    refresh: number;
+    onsourcecreated: (source: Source) => void;
+    oncatalogchanged: () => Promise<void>;
+    onunauthorized: () => void;
+    onrecorded?: (seed: RuleSeed) => void;
+    onclose: (saved: boolean) => void;
   } = $props();
 
   type Kind = 'expense' | 'income';
@@ -37,44 +39,47 @@
     | { field: 'amount'; value: string; kind: Kind }
     | { field: 'source'; value: string | null };
 
-  function draftFor(entry: Transaction) {
+  function draftFor(entry?: Transaction) {
+    const kind: Kind = entry && BigInt(entry.amount_cents) > 0n ? 'income' : 'expense';
     return {
-      description: entry.description,
-      date: entry.date,
-      amount: amountInput(entry.amount_cents),
-      kind: (BigInt(entry.amount_cents) < 0n ? 'expense' : 'income') as Kind,
-      source: entry.source_id ?? '',
-      category: entry.category?.id ?? '',
-      labels: entry.labels.map((label) => label.id),
+      description: entry?.description ?? '',
+      date: entry?.date ?? localDate(),
+      amount: entry ? amountInput(entry.amount_cents) : '',
+      kind,
+      source: entry?.source_id ?? '',
+      category: entry?.category?.id ?? '',
+      labels: entry?.labels.map((label) => label.id) ?? [],
     };
   }
 
   const original = untrack(() => draftFor(entry));
   let draft = $state({ ...original, labels: [...original.labels] });
+  let sourceOpen = $state(Boolean(original.source));
   let dialog: HTMLDialogElement;
   let heading: HTMLHeadingElement;
   let resumeTarget: HTMLElement | null;
-  let cancelButton = $state<HTMLButtonElement>();
+  let closeButton: HTMLButtonElement;
   let keepEditing = $state<HTMLButtonElement>();
   let formError = $state<HTMLParagraphElement>();
   let confirming = $state(false);
   let saving = $state(false);
   let error = $state('');
-  let creating = $state<OptionKind | null>(null);
+  let creatingSource = $state(false);
   let creatingBusy = $state(false);
   let newName = $state('');
   let createError = $state('');
   let createdNotice = $state('');
   let creatorInput = $state<HTMLInputElement>();
-  let creatorTrigger: HTMLButtonElement;
-  const categories = $derived(
-    catalog.categories.filter((item) => !item.archived || item.id === entry.category?.id),
+  let sourceTrigger: HTMLButtonElement;
+  let classificationBusy = $state(false);
+  let categoryManual = $state(false);
+  let labelsManual = $state(false);
+  let suggestions = $state<RuleSuggestions | null>(null);
+  let suggestionError = $state('');
+  const draftCategory = $derived(
+    catalog.categories.find((item) => item.id === draft.category) ?? null,
   );
-  const labels = $derived(
-    catalog.labels.filter(
-      (item) => !item.archived || entry.labels.some((label) => label.id === item.id),
-    ),
-  );
+  const draftLabels = $derived(catalog.labels.filter((item) => draft.labels.includes(item.id)));
   const changes = $derived.by(() => {
     const fields: FieldChange[] = [];
     if (draft.description !== original.description)
@@ -98,6 +103,53 @@
       removedLabels.length > 0,
   );
 
+  $effect(() => {
+    if (entry) return;
+    void refresh;
+    const description = draft.description.trim();
+    const source = draft.source;
+    suggestions = null;
+    suggestionError = '';
+    if (!description || description.length > 200) return;
+    let active = true;
+    const timeout = setTimeout(() => {
+      api<RuleSuggestions>('/rules/suggest', 'POST', { description, source_id: source || null })
+        .then((plan) => {
+          if (active) suggestions = plan;
+        })
+        .catch((cause) => {
+          if (!active) return;
+          if (cause instanceof ApiError && cause.status === 401) onunauthorized();
+          else
+            suggestionError =
+              cause instanceof Error ? cause.message : 'Could not load rule suggestions.';
+        });
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  });
+
+  function acceptSuggestions() {
+    if (!suggestions) return;
+    if (!categoryManual && !suggestions.conflict) draft.category = suggestions.category_id ?? '';
+    if (!labelsManual) draft.labels = [...new Set([...draft.labels, ...suggestions.label_ids])];
+  }
+
+  async function classify(change: ClassificationChange) {
+    if (change.action === 'set_category') {
+      draft.category = change.category_id ?? '';
+      categoryManual = true;
+    } else {
+      draft.labels =
+        change.action === 'add_labels'
+          ? [...new Set([...draft.labels, ...change.label_ids])]
+          : draft.labels.filter((id) => !change.label_ids.includes(id));
+      labelsManual = true;
+    }
+  }
+
   onMount(() => {
     dialog.showModal();
     heading.focus();
@@ -107,6 +159,7 @@
     if (
       saving ||
       creatingBusy ||
+      classificationBusy ||
       ((dirty || newName.trim()) &&
         (willUnload || !window.confirm('Discard unsaved transaction changes?')))
     )
@@ -115,18 +168,18 @@
 
   function close(saved = false) {
     dialog.close();
-    onclose(entry.id, saved);
+    onclose(saved);
   }
 
   async function resume() {
     confirming = false;
     await tick();
-    (resumeTarget?.isConnected ? resumeTarget : cancelButton)?.focus();
+    (resumeTarget?.isConnected ? resumeTarget : closeButton)?.focus();
   }
 
   async function requestClose() {
-    if (saving || creatingBusy) return;
-    if (creating) await closeCreator();
+    if (saving || creatingBusy || classificationBusy) return;
+    if (creatingSource) await closeCreator();
     else if (confirming) await resume();
     else if (!dirty) close();
     else {
@@ -137,42 +190,33 @@
     }
   }
 
-  async function openCreator(kind: OptionKind, trigger: HTMLButtonElement) {
-    creatorTrigger = trigger;
-    creating = kind;
+  async function openCreator() {
+    sourceOpen = true;
+    creatingSource = true;
     await tick();
     creatorInput?.focus();
   }
 
   async function closeCreator() {
-    creating = null;
+    creatingSource = false;
     newName = '';
     createError = '';
     await tick();
-    creatorTrigger.focus();
+    sourceTrigger.focus();
   }
 
-  async function createOption() {
-    const kind = creating;
+  async function createSource() {
     const name = newName.trim();
-    if (!kind || !name || creatingBusy) return;
+    if (!creatingSource || !name || creatingBusy) return;
     creatingBusy = true;
     createError = '';
     createdNotice = '';
     try {
-      if (kind === 'source') {
-        const { id } = await api<{ id: string }>('/sources', 'POST', { name });
-        onoptioncreated({ kind, item: { id, name, latest_transaction_date: null } });
-        draft.source = id;
-      } else {
-        const color = 'sage';
-        const { id } = await api<{ id: string }>('/classification', 'POST', { kind, name, color });
-        onoptioncreated({ kind, item: { id, name, color, archived: false } });
-        if (kind === 'category') draft.category = id;
-        else draft.labels = [...draft.labels, id];
-      }
+      const { id } = await api<{ id: string }>('/sources', 'POST', { name });
+      onsourcecreated({ id, name, latest_transaction_date: null });
+      draft.source = id;
     } catch (cause) {
-      createError = cause instanceof Error ? cause.message : `Could not create the ${kind}.`;
+      createError = cause instanceof Error ? cause.message : 'Could not create the source.';
     } finally {
       creatingBusy = false;
     }
@@ -187,16 +231,31 @@
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (!dirty || saving || confirming || creating) return;
+    if ((entry && !dirty) || saving || confirming || creatingSource || classificationBusy) return;
     saving = true;
     error = '';
+    const seed = {
+      description: draft.description.trim(),
+      category_id: draft.category || null,
+      label_ids: [...draft.labels],
+    };
     try {
-      await api(`/transactions/${entry.id}`, 'PATCH', {
-        changes,
-        category,
-        add_label_ids: addedLabels,
-        remove_label_ids: removedLabels,
-      });
+      if (entry) {
+        await api(`/transactions/${entry.id}`, 'PATCH', {
+          changes,
+          category,
+          add_label_ids: addedLabels,
+          remove_label_ids: removedLabels,
+        });
+      } else {
+        await api('/transactions', 'POST', {
+          ...seed,
+          source_id: draft.source || null,
+          date: draft.date,
+          amount: draft.amount,
+          kind: draft.kind,
+        });
+      }
     } catch (cause) {
       error = cause instanceof Error ? cause.message : 'Could not save this transaction.';
       saving = false;
@@ -205,259 +264,214 @@
       return;
     }
     close(true);
+    if (!entry) onrecorded?.(seed);
   }
 </script>
 
-{#snippet newOption(kind: OptionKind)}
-  <button
-    type="button"
-    class="button quiet new-option"
-    aria-expanded={creating === kind}
-    disabled={creating !== null}
-    onclick={(event) => openCreator(kind, event.currentTarget)}
-  >
-    + New {kind}
-  </button>
-{/snippet}
-
-{#snippet inlineCreator(kind: OptionKind)}
-  {#if creating === kind}
-    <div class="inline-creator">
-      <label>
-        New {kind} name<input
-          bind:this={creatorInput}
-          bind:value={newName}
-          maxlength={kind === 'source' ? 80 : 60}
-          oninput={() => (createError = '')}
-          onkeydown={(event) => {
-            if (event.key === 'Enter' && !event.isComposing) {
-              event.preventDefault();
-              void createOption();
-            }
-          }}
-        />
-      </label>
-      <p class="muted">Creates a reusable {kind}. Save changes to apply it here.</p>
-      {#if createError}<p class="error" role="alert">{createError}</p>{/if}
-      <div class="editor-buttons">
-        <button
-          type="button"
-          class="button"
-          aria-label={`Cancel new ${kind}`}
-          onclick={closeCreator}
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="button primary"
-          disabled={!newName.trim()}
-          onclick={createOption}
-        >
-          {creatingBusy ? 'Creating…' : 'Create & select'}
-        </button>
-      </div>
-    </div>
-  {/if}
-{/snippet}
-
 <dialog
   bind:this={dialog}
-  class="transaction-editor"
-  aria-labelledby="edit-transaction-title"
-  aria-describedby="editing-transaction"
+  aria-labelledby="transaction-title"
+  aria-describedby={entry ? 'editing-transaction' : undefined}
   oncancel={(event) => {
     event.preventDefault();
     void requestClose();
   }}
 >
   <form onsubmit={save}>
-    <header>
-      <h2 id="edit-transaction-title" bind:this={heading} tabindex="-1">Edit transaction</h2>
-      <p id="editing-transaction" class="muted">{entry.description}</p>
-    </header>
-    <div class="editor-body">
-      <fieldset disabled={saving || confirming || creatingBusy}>
-        <label>
-          Description<input bind:value={draft.description} maxlength="200" required />
-        </label>
-        <div class="editor-pair">
-          <label>
-            Amount<input bind:value={draft.amount} inputmode="decimal" maxlength="30" required />
-          </label>
-          <label>
-            Kind<select bind:value={draft.kind}>
-              <option value="expense">Expense</option>
-              <option value="income">Income</option>
-            </select>
-          </label>
-        </div>
-        <div class="editor-pair">
-          <label>
-            Date<input
-              bind:value={draft.date}
-              type="date"
-              min="0001-01-01"
-              max="9999-12-31"
-              required
-            />
-          </label>
-          <div>
-            <label>
-              Source<select bind:value={draft.source}>
-                <option value="">No source</option>
-                {#each sources as source (source.id)}
-                  <option value={source.id}>{source.name}</option>
-                {/each}
-              </select>
-            </label>
-            {@render newOption('source')}
-          </div>
-        </div>
-        {@render inlineCreator('source')}
-        <div>
-          <label>
-            Category<select bind:value={draft.category}>
-              <option value="">Uncategorized</option>
-              {#each categories as item (item.id)}
-                <option value={item.id}>
-                  {item.name}{item.archived ? ' · Archived' : ''}
-                </option>
-              {/each}
-            </select>
-          </label>
-          {@render newOption('category')}
-        </div>
-        {@render inlineCreator('category')}
-        <fieldset class="label-options">
-          <legend>Labels</legend>
-          {@render newOption('label')}
-          {@render inlineCreator('label')}
-          {#each labels as item (item.id)}
-            <label>
-              <input type="checkbox" bind:group={draft.labels} value={item.id} />
-              <span>{item.name}{item.archived ? ' · Archived' : ''}</span>
-            </label>
-          {:else}
-            <p class="muted">No labels yet.</p>
-          {/each}
-        </fieldset>
-        <span class="sr-only" role="status">{createdNotice}</span>
-      </fieldset>
+    <div class="dialog-heading">
+      <div>
+        <h2 id="transaction-title" bind:this={heading} tabindex="-1">
+          {entry ? 'Edit transaction' : 'Add a transaction'}
+        </h2>
+        {#if entry}<p id="editing-transaction" class="muted">{entry.description}</p>{/if}
+      </div>
+      <button
+        type="button"
+        class="button quiet"
+        aria-label="Close transaction"
+        bind:this={closeButton}
+        disabled={saving || confirming || creatingSource || classificationBusy}
+        onclick={requestClose}
+      >
+        Close
+      </button>
     </div>
-    <div class="editor-actions">
-      {#if confirming}
-        <p role="status">Discard unsaved changes to this transaction?</p>
-        <div class="editor-buttons">
-          <button type="button" class="button" bind:this={keepEditing} onclick={resume}>
-            Keep editing
+
+    <fieldset class="transaction-fields" disabled={saving || confirming || creatingBusy}>
+      <div class="kind-selector" aria-label="Transaction type">
+        <label class:chosen={draft.kind === 'expense'}>
+          <input type="radio" name="kind" value="expense" bind:group={draft.kind} />Expense
+        </label>
+        <label class:chosen={draft.kind === 'income'}>
+          <input type="radio" name="kind" value="income" bind:group={draft.kind} />Income
+        </label>
+      </div>
+      <label>
+        Amount (€)<input
+          bind:value={draft.amount}
+          inputmode="decimal"
+          placeholder="0.00"
+          maxlength="30"
+          required
+        />
+      </label>
+      <label>
+        Description<input
+          bind:value={draft.description}
+          placeholder="What was it for?"
+          maxlength="200"
+          required
+        />
+      </label>
+      <div class="form-row">
+        <label>
+          Date<input
+            type="date"
+            bind:value={draft.date}
+            min="0001-01-01"
+            max="9999-12-31"
+            required
+          />
+        </label>
+      </div>
+
+      {#if suggestions?.matched_rules.length}
+        <section class="rule-suggestions" aria-label="Rule suggestions">
+          <RuleExplanation plan={suggestions} {catalog} confirmed={categoryManual} />
+          <button type="button" class="button quiet" onclick={acceptSuggestions}>
+            Use suggestions for untouched fields
           </button>
-          <button type="button" class="button destructive" onclick={() => close()}>
-            Discard changes
-          </button>
-        </div>
-      {:else}
-        {#if error}<p class="error" role="alert" tabindex="-1" bind:this={formError}>
-            {error}
-          </p>{/if}
-        <div class="editor-buttons">
+          <p class="muted">Your manual category and label choices are kept.</p>
+        </section>
+      {/if}
+      {#if suggestionError}<p class="muted" role="status">
+          {suggestionError} You can still record this entry manually.
+        </p>{/if}
+
+      <ClassificationEditor
+        {catalog}
+        category={draftCategory}
+        labels={draftLabels}
+        retainedCategoryId={original.category}
+        retainedLabelIds={original.labels}
+        name="this entry"
+        idPrefix="transaction-form"
+        disabled={saving || confirming || creatingSource}
+        onchange={classify}
+        {oncatalogchanged}
+        onbusy={(value) => (classificationBusy = value)}
+      />
+
+      <details bind:open={sourceOpen}>
+        <summary
+          onclick={(event) => {
+            if (creatingSource || saving || confirming) event.preventDefault();
+          }}
+        >
+          Source (optional)
+        </summary>
+        <label>
+          Source<select bind:value={draft.source}>
+            <option value="">No source</option>
+            {#each sources as source (source.id)}
+              <option value={source.id}>{source.name}</option>
+            {/each}
+          </select>
+        </label>
+        <div class="source-help">
+          <p class="form-help">
+            A source records where an entry came from, such as a bank or cash.
+          </p>
           <button
             type="button"
-            class="button"
-            bind:this={cancelButton}
-            disabled={saving || creating !== null}
-            onclick={requestClose}
+            class="button quiet"
+            bind:this={sourceTrigger}
+            aria-expanded={creatingSource}
+            disabled={creatingSource || classificationBusy}
+            onclick={openCreator}
           >
-            Cancel
-          </button>
-          <button class="button primary" disabled={!dirty || saving || creating !== null}>
-            {saving ? 'Saving…' : 'Save changes'}
+            + New source
           </button>
         </div>
-      {/if}
-    </div>
+        {#if creatingSource}
+          <div class="inline-creator">
+            <label>
+              New source name<input
+                bind:this={creatorInput}
+                bind:value={newName}
+                maxlength="80"
+                oninput={() => (createError = '')}
+                onkeydown={(event) => {
+                  if (event.key === 'Enter' && !event.isComposing) {
+                    event.preventDefault();
+                    void createSource();
+                  }
+                }}
+              />
+            </label>
+            <p class="muted">
+              Creates a reusable source. {entry ? 'Save changes' : 'Record the transaction'} to apply
+              it here.
+            </p>
+            {#if createError}<p class="error" role="alert">{createError}</p>{/if}
+            <div class="editor-buttons">
+              <button
+                type="button"
+                class="button"
+                aria-label="Cancel new source"
+                onclick={closeCreator}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="button primary"
+                disabled={!newName.trim()}
+                onclick={createSource}
+              >
+                {creatingBusy ? 'Creating…' : 'Create & select'}
+              </button>
+            </div>
+          </div>
+        {/if}
+      </details>
+      <span class="sr-only" role="status">{createdNotice}</span>
+    </fieldset>
+
+    {#if confirming}
+      <p role="status">Discard unsaved changes to this transaction?</p>
+      <div class="editor-buttons">
+        <button type="button" class="button" bind:this={keepEditing} onclick={resume}>
+          Keep editing
+        </button>
+        <button type="button" class="button destructive" onclick={() => close()}>
+          Discard changes
+        </button>
+      </div>
+    {:else}
+      {#if error}<p class="error" role="alert" tabindex="-1" bind:this={formError}>{error}</p>{/if}
+      <button
+        class="button primary full"
+        disabled={(entry && !dirty) || saving || creatingSource || classificationBusy}
+      >
+        {saving ? 'Saving…' : entry ? 'Save changes' : 'Record transaction'}
+      </button>
+    {/if}
   </form>
 </dialog>
 
 <style>
-  .transaction-editor {
-    position: fixed;
-    inset: 0 0 0 auto;
-    margin: 0;
-    width: min(30rem, 100%);
-    height: 100dvh;
-    max-width: none;
-    max-height: none;
-    padding: 0;
-    border-radius: 0;
-    border-block: 0;
-    border-inline-end: 0;
-    overflow: hidden;
-  }
-  form {
-    height: 100%;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: 0;
-  }
-  header,
-  .editor-body,
-  .editor-actions {
-    padding: 1.15rem clamp(1rem, 4vw, 1.75rem);
-  }
-  header {
-    border-bottom: 1px solid var(--line);
-  }
-  header p {
+  #editing-transaction {
     margin: 0.3rem 0 0;
     overflow-wrap: anywhere;
   }
-  h2 {
-    margin: 0;
-  }
-  .editor-body {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  fieldset,
-  .editor-pair {
+  .transaction-fields {
     display: grid;
-    gap: 1rem;
+    gap: 1.1rem;
     min-width: 0;
-  }
-  fieldset {
-    padding: 0;
     margin: 0;
+    padding: 0;
     border: 0;
-  }
-  .editor-pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-  .editor-pair label,
-  .editor-pair input {
-    min-width: 0;
-  }
-  .label-options {
-    gap: 0;
-  }
-  .label-options > label {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    min-height: 44px;
-    overflow-wrap: anywhere;
-  }
-  .label-options > label input {
-    width: 1rem;
-    min-height: 1rem;
-    accent-color: var(--accent);
-  }
-  .label-options > p {
-    margin: 0.4rem 0;
-  }
-  .new-option {
-    justify-self: start;
-    padding-inline: 0;
   }
   .inline-creator {
     display: grid;
@@ -471,23 +485,10 @@
     margin: 0;
     font-size: 0.875rem;
   }
-  .editor-actions {
-    border-top: 1px solid var(--line);
-    padding-bottom: max(1.15rem, env(safe-area-inset-bottom));
-  }
-  .editor-actions p {
-    margin: 0 0 0.75rem;
-  }
   .editor-buttons {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.5rem;
-  }
-  @media (max-width: 620px) {
-    .transaction-editor {
-      width: 100%;
-      border: 0;
-    }
   }
 </style>

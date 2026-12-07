@@ -37,6 +37,14 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await dialog.getByRole('button', { name: 'Add labels to this entry', exact: true }).click();
   await dialog.getByRole('button', { name: '+ Italy fixture', exact: true }).click();
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  await dialog.locator('summary').filter({ hasText: 'Source (optional)' }).click();
+  await dialog.getByRole('button', { name: '+ New source', exact: true }).click();
+  await dialog.getByLabel('New source name', { exact: true }).fill('Add source fixture');
+  await dialog.getByRole('button', { name: 'Create & select', exact: true }).click();
+  await expect(
+    dialog.getByRole('combobox', { name: 'Source', exact: true }).locator('option:checked'),
+  ).toHaveText('Add source fixture');
+  await page.screenshot({ path: info.outputPath('add-transaction.png') });
   await dialog.getByRole('button', { name: 'Record transaction', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
@@ -45,6 +53,7 @@ test('categories and labels stay distinct through editing, filtering and archivi
     .getByRole('listitem')
     .filter({ hasText: 'Synthetic holiday dinner' });
   await expect(row.getByRole('button', { name: /Change category.*Dining fixture/ })).toBeVisible();
+  await expect(row).toContainText('Add source fixture');
   const contentBox = await row.locator('.entry-content').boundingBox();
   const classificationBox = await row.locator('.classification-line').boundingBox();
   expect(contentBox).not.toBeNull();
@@ -99,11 +108,18 @@ test('categories and labels stay distinct through editing, filtering and archivi
     .getByRole('button', { name: 'Edit transaction: Synthetic holiday dinner', exact: true })
     .click();
   const editor = page.getByRole('dialog', { name: 'Edit transaction' });
-  await expect(editor.getByRole('checkbox', { name: 'Italy fixture · Archived' })).toBeChecked();
-  await editor.getByRole('checkbox', { name: 'Italy fixture · Archived' }).uncheck();
-  await editor
-    .getByRole('combobox', { name: 'Category', exact: true })
-    .selectOption({ label: 'Uncategorized' });
+  const italy = editor.getByRole('button', { name: 'Remove label Italy fixture' });
+  await expect(italy).toBeAttached();
+  await italy.click();
+  const addLabels = editor.getByRole('button', { name: 'Add labels to this entry', exact: true });
+  await addLabels.click();
+  await editor.getByRole('button', { name: 'All labels…', exact: true }).click();
+  await editor.getByRole('button', { name: 'Italy fixture · Archived', exact: true }).click();
+  await editor.getByRole('button', { name: 'Done', exact: true }).click();
+  await italy.click();
+  const categoryTrigger = editor.getByRole('button', { name: /Change category for this entry/ });
+  await categoryTrigger.click();
+  await editor.getByRole('button', { name: 'Uncategorized', exact: true }).click();
   await editor.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(row.getByRole('button', { name: /Change category.*Uncategorized/ })).toBeVisible();
   await expect(row.getByRole('button', { name: 'Remove label Italy fixture' })).toHaveCount(0);
@@ -119,29 +135,32 @@ test('categories and labels stay distinct through editing, filtering and archivi
   const source = editor.getByRole('combobox', { name: 'Source', exact: true });
   await expect(source.locator('option:checked')).toHaveText('Editor source fixture');
   await expect(editor.getByLabel('Description', { exact: true })).toHaveValue('Dinner draft');
-  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await editor.getByRole('button', { name: 'Close transaction', exact: true }).click();
   await editor.getByRole('button', { name: 'Discard changes', exact: true }).click();
-  await expect(row).toContainText('No source');
+  await expect(row).toContainText('Add source fixture');
   await pencil.click();
-  await expect(source.locator('option:checked')).toHaveText('No source');
+  await expect(source.locator('option:checked')).toHaveText('Add source fixture');
   await source.selectOption({ label: 'Editor source fixture' });
 
-  await editor.getByRole('button', { name: '+ New category', exact: true }).click();
-  const categoryName = editor.getByLabel('New category name', { exact: true });
+  await categoryTrigger.click();
+  const categoryName = editor.getByLabel('Find or create a category', { exact: true });
   await categoryName.fill('Dining fixture');
-  const create = editor.getByRole('button', { name: 'Create & select', exact: true });
-  await create.click();
-  await expect(editor.getByRole('alert')).toContainText('That name already exists');
+  await expect(editor.getByRole('button', { name: 'Dining fixture', exact: true })).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Create “Dining fixture”' })).toHaveCount(0);
   await categoryName.fill('Editor category fixture');
   await page.screenshot({ path: info.outputPath('editor-create-category.png') });
-  await create.click();
+  await editor
+    .getByRole('button', { name: 'Create “Editor category fixture”', exact: true })
+    .click();
+  await expect(categoryTrigger).toHaveAccessibleName(/Editor category fixture/);
+  await addLabels.click();
+  await editor.getByRole('button', { name: 'All labels…', exact: true }).click();
+  await editor.getByLabel('Find or create a label').fill('Editor label fixture');
+  await editor.getByRole('button', { name: 'Create “Editor label fixture”', exact: true }).click();
   await expect(
-    editor.getByRole('combobox', { name: 'Category', exact: true }).locator('option:checked'),
-  ).toHaveText('Editor category fixture');
-  await editor.getByRole('button', { name: '+ New label', exact: true }).click();
-  await editor.getByLabel('New label name', { exact: true }).fill('Editor label fixture');
-  await create.click();
-  await expect(editor.getByRole('checkbox', { name: 'Editor label fixture' })).toBeChecked();
+    editor.getByRole('button', { name: 'Remove label Editor label fixture' }),
+  ).toBeAttached();
+  await editor.getByRole('button', { name: 'Done', exact: true }).click();
   await editor.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(row).toContainText('Editor source fixture');
   await expect(
