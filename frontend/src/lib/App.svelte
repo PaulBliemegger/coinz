@@ -512,6 +512,7 @@
             {catalog}
             {sources}
             onchanged={changed}
+            oncatalogchanged={reloadCatalog}
             onunauthorized={sessionExpired}
           />
         {:else if view === 'home'}<Dashboard
@@ -575,6 +576,7 @@
       {catalog}
       {sources}
       seed={ruleSeed}
+      oncatalogchanged={reloadCatalog}
       onunauthorized={sessionExpired}
       onclose={() => ruleDialog?.close()}
       onsaved={() => changed('Rule saved. Existing entries stay unchanged.')}

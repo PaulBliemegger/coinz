@@ -24,20 +24,6 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
       ).ok(),
     ).toBeTruthy();
   }
-  const category = await page.request.post('/api/classification', {
-    headers,
-    data: { kind: 'category', name: 'Rule food fixture', color: 'sage' },
-  });
-  expect(category.ok()).toBeTruthy();
-  const categoryId = (await category.json()).id;
-  expect(
-    (
-      await page.request.post('/api/classification', {
-        headers,
-        data: { kind: 'label', name: 'Rule optional fixture', color: 'blue' },
-      })
-    ).ok(),
-  ).toBeTruthy();
   expect(
     (
       await page.request.post('/api/transactions', {
@@ -61,13 +47,27 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await page.getByRole('button', { name: '+ New rule', exact: true }).click();
   const editor = page.getByRole('region', { name: 'New rule', exact: true });
   await editor.getByLabel('Rule name', { exact: true }).fill('Coffee rule fixture');
-  await editor.getByLabel('Match condition', { exact: true }).selectOption('contains_word');
+  await editor
+    .getByRole('combobox', { name: 'Match condition', exact: true })
+    .selectOption('contains_word');
   await editor.getByLabel('Description text to match', { exact: true }).fill('coffee');
-  await editor.getByLabel('Set category', { exact: true }).selectOption(categoryId);
-  await editor.getByLabel('Rule optional fixture', { exact: true }).check();
+  await expect(editor.getByRole('button', { name: 'Preview matching entries' })).toBeDisabled();
+  const categoryAction = editor.getByRole('button', { name: /Change category for this rule/ });
+  await expect(categoryAction).toHaveAccessibleName(/Leave category unchanged/);
+  await categoryAction.click();
+  await editor.getByLabel('Find or create a category').fill('Rule food fixture');
+  await editor.getByRole('button', { name: 'Create “Rule food fixture”', exact: true }).click();
+  await expect(categoryAction).toHaveAccessibleName(/Rule food fixture/);
+  await editor.getByRole('button', { name: 'Add labels to this rule', exact: true }).click();
+  await editor.getByLabel('Find or create a label').fill('Rule optional fixture');
+  await editor.getByRole('button', { name: 'Create “Rule optional fixture”', exact: true }).click();
+  await expect(
+    editor.getByRole('button', { name: 'Remove label Rule optional fixture' }),
+  ).toBeVisible();
+  await editor.getByRole('button', { name: 'Done', exact: true }).click();
   await editor.getByRole('button', { name: 'Preview matching entries', exact: true }).click();
   await expect(editor.getByRole('region', { name: 'Matching entries' })).toContainText(
-    '1 matching entries',
+    '1 matching entry',
   );
   await editor.screenshot({ path: `test-results/rule-editor-${info.project.name}.png` });
   await editor.getByRole('button', { name: 'Save rule', exact: true }).click();
@@ -83,6 +83,9 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await expect(
     dialog.getByRole('button', { name: /Change category.*Rule food fixture/ }),
   ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Remove label Rule optional fixture' }),
+  ).toBeAttached();
   await dialog.getByRole('button', { name: 'Close transaction', exact: true }).click();
   await dialog.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await page.getByRole('link', { name: 'Transactions', exact: true }).click();
@@ -104,7 +107,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await expect(apply).toBeDisabled();
   await setCategory
     .getByRole('combobox', { name: 'Category', exact: true })
-    .selectOption(categoryId);
+    .selectOption({ label: 'Rule food fixture' });
   await apply.click();
   await expect(
     row.getByRole('button', { name: /Change category.*Rule food fixture/ }),
@@ -143,16 +146,45 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await expect(fromEntry.getByLabel('Description text to match', { exact: true })).toHaveValue(
     'Coffee fixture',
   );
-  await expect(fromEntry.getByLabel('Match condition', { exact: true })).toHaveValue('equals');
-  await expect(fromEntry.getByLabel('Set category', { exact: true })).toHaveValue(categoryId);
+  await expect(
+    fromEntry.getByRole('combobox', { name: 'Match condition', exact: true }),
+  ).toHaveValue('equals');
+  await expect(
+    fromEntry.getByRole('button', { name: /Change category for this rule/ }),
+  ).toHaveAccessibleName(/Rule food fixture/);
   await fromEntry.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(actions).toBeFocused();
+  await actions.click();
+  await page.getByRole('button', { name: 'Create rule from this entry…', exact: true }).click();
+  await fromEntry.getByLabel('Rule name', { exact: true }).fill('Coffee from ledger fixture');
+  await fromEntry.getByRole('button', { name: /Change category for this rule/ }).click();
+  await fromEntry.getByLabel('Find or create a category').fill('Rule modal category');
+  await fromEntry
+    .getByRole('button', { name: 'Create “Rule modal category”', exact: true })
+    .click();
+  await fromEntry.getByRole('button', { name: 'Add labels to this rule', exact: true }).click();
+  await fromEntry.getByLabel('Find or create a label').fill('Rule modal label');
+  await fromEntry.getByRole('button', { name: 'Create “Rule modal label”', exact: true }).click();
+  await fromEntry.getByRole('button', { name: 'Done', exact: true }).click();
+  await fromEntry
+    .getByRole('combobox', { name: 'Rule status', exact: true })
+    .selectOption({ label: 'Paused' });
+  await page.screenshot({ path: info.outputPath('new-rule-dialog.png') });
+  await fromEntry.getByRole('button', { name: 'Save rule', exact: true }).click();
+  await expect(fromEntry).not.toBeVisible();
+
   await page
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Transactions' })
     .click();
   await page.getByRole('link', { name: 'Categories, labels & rules', exact: true }).click();
   await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  const pausedRule = page.getByRole('listitem').filter({ hasText: 'Coffee from ledger fixture' });
+  await expect(
+    pausedRule.getByRole('checkbox', { name: 'Paused Coffee from ledger fixture' }),
+  ).not.toBeChecked();
+  await expect(pausedRule).toContainText('Rule modal category');
+  await expect(pausedRule).toContainText('Rule modal label');
   await page
     .getByRole('button', { name: 'Preview history Coffee rule fixture', exact: true })
     .click();

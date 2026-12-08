@@ -9,6 +9,8 @@
     labels,
     disabled = false,
     compactUncategorized = false,
+    categoryFallback = 'Uncategorized',
+    labelSearch = false,
     retainedCategoryId,
     retainedLabelIds = [],
     name,
@@ -22,6 +24,8 @@
     labels: ClassificationItem[];
     disabled?: boolean;
     compactUncategorized?: boolean;
+    categoryFallback?: string;
+    labelSearch?: boolean;
     retainedCategoryId?: string;
     retainedLabelIds?: string[];
     name: string;
@@ -158,7 +162,7 @@
       title={compactUncategorized && !category ? 'Uncategorized · choose a category' : undefined}
       bind:this={categoryTrigger}
       id={`${idPrefix}-category`}
-      aria-label={`Change category for ${name}: ${category?.name ?? 'Uncategorized'}`}
+      aria-label={`Change category for ${name}: ${category?.name ?? categoryFallback}`}
       aria-expanded={mode === 'category'}
       aria-controls={`${idPrefix}-picker`}
       disabled={busy || disabled}
@@ -177,7 +181,7 @@
         >
           <path d="M3 7V5h6l2 2h10v13H3Z" />
         </svg>
-        <span>{category?.name ?? 'Uncategorized'}</span><span
+        <span>{category?.name ?? categoryFallback}</span><span
           class="category-chevron"
           aria-hidden="true"
         >
@@ -193,16 +197,16 @@
         />{/each}
       <button
         type="button"
-        class="label-plus"
+        class={labelSearch ? 'button quiet' : 'label-plus'}
         bind:this={labelTrigger}
         id={`${idPrefix}-labels`}
         aria-label={`Add labels to ${name}`}
         aria-expanded={mode === 'quick' || mode === 'labels'}
         aria-controls={`${idPrefix}-picker`}
         disabled={busy || disabled}
-        onclick={() => open('quick')}
+        onclick={() => open(labelSearch ? 'labels' : 'quick')}
       >
-        +
+        {labelSearch ? '+ Add labels' : '+'}
       </button>
     </div>
   </div>
@@ -268,7 +272,9 @@
             placeholder={mode === 'category' ? 'Find a category…' : 'Find a label…'}
           />
           <div class="classification-choices">
-            {#if mode === 'category' && 'uncategorized'.includes(search.trim().toLocaleLowerCase())}
+            {#if mode === 'category' && categoryFallback
+                .toLocaleLowerCase()
+                .includes(search.trim().toLocaleLowerCase())}
               <button
                 type="button"
                 class="classification-choice"
@@ -276,7 +282,7 @@
                 aria-pressed={!category}
                 onclick={() => apply({ action: 'set_category', category_id: null })}
               >
-                Uncategorized <span aria-hidden="true">{!category ? '✓' : ''}</span>
+                {categoryFallback} <span aria-hidden="true">{!category ? '✓' : ''}</span>
               </button>
             {/if}
             {#each candidates as item (item.id)}

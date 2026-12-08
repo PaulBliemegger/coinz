@@ -9,11 +9,11 @@ and label meaning, assignment, archival, and deletion.
 ## Rule definition and management
 
 Organize → Rules lists owned rules with conditions, category/label actions,
-enabled/paused state, and editing controls. New/Edit opens an inline form. A rule
-has a name (1–60 trimmed characters), one description condition, optional source
-restriction, and at least one action. Source restriction is under Advanced and
-defaults to all sources and source-free manual entries. It is independent of CSV
-parsing profiles.
+active/paused state, and editing controls. New/Edit opens an inline form. A rule
+has a name (1–60 trimmed characters), a Rule status, one description condition,
+optional source restriction, and at least one action. Source is shown with the
+match fields when sources exist and defaults to all sources and source-free
+manual entries. It is independent of CSV parsing profiles.
 
 Conditions: equals, contains, or contains word, with 1–200 trimmed characters.
 Matching uses Unicode lowercase conversion. Contains is a literal substring, not
@@ -23,8 +23,11 @@ word boundaries. It matches “COFFEE-shop” but not “coffeeshop”. Unicode 
 equivalence and locale-specific case folding are not promised.
 
 Actions set a category (or leave it unchanged) and/or add distinct labels (up to
-100). Enabled rules must target active owned items. Paused rules may retain
-archived targets for editing. Choosing no actions is invalid. Edits require the
+100). The rule form uses searchable category and label pickers. Create an item
+from search to add it to the shared catalog and select it in the rule draft.
+Canceling the rule leaves the new item available. Active rules must target
+active owned items. Paused rules may retain archived targets for editing.
+Choosing no actions is invalid. Edits require the
 current rule revision, preventing stale saves. Rules can be deleted with explicit
 confirmation; existing entry classifications are preserved.
 

@@ -9,12 +9,14 @@
     catalog,
     sources,
     onchanged,
+    oncatalogchanged,
     onbusy = () => {},
     onunauthorized = () => {},
   }: {
     catalog: ClassificationCatalog;
     sources: Source[];
     onchanged: (notice: string) => Promise<void>;
+    oncatalogchanged: () => Promise<void>;
     onbusy?: (value: boolean) => void;
     onunauthorized?: () => void;
   } = $props();
@@ -157,6 +159,7 @@
   {#if creating || editing}{#key editing?.id ?? 'new'}<RuleEditor
         {catalog}
         {sources}
+        {oncatalogchanged}
         initial={editing}
         onbusy={setBusy}
         {onunauthorized}

@@ -15,11 +15,13 @@
     catalog,
     sources,
     onchanged,
+    oncatalogchanged,
     onunauthorized = () => {},
   }: {
     catalog: ClassificationCatalog;
     sources: Source[];
     onchanged: (notice: string) => Promise<void>;
+    oncatalogchanged: () => Promise<void>;
     onunauthorized?: () => void;
   } = $props();
   const formId = $props.id();
@@ -260,6 +262,7 @@
       {catalog}
       {sources}
       {onchanged}
+      {oncatalogchanged}
       {onunauthorized}
       onbusy={(value) => (busy = value)}
     />{:else}
