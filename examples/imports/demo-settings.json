@@ -167,5 +167,68 @@
       "pause_reason": null
     }
   ],
-  "budgets": []
+  "budgets": [
+    {
+      "month": "2026-10",
+      "savings_cents": "20000",
+      "categories": [
+        {
+          "category_id": "00000000-0000-4000-8000-000000000002",
+          "amount_cents": "23000"
+        },
+        {
+          "category_id": "00000000-0000-4000-8000-000000000003",
+          "amount_cents": "82000"
+        },
+        {
+          "category_id": "00000000-0000-4000-8000-000000000004",
+          "amount_cents": "5000"
+        }
+      ],
+      "income": [
+        {
+          "name": "Salary",
+          "amount_cents": "240000",
+          "complete": false,
+          "entry_refs": []
+        }
+      ]
+    },
+    {
+      "month": "2026-11",
+      "savings_cents": "30000",
+      "categories": [
+        {
+          "category_id": "00000000-0000-4000-8000-000000000001",
+          "amount_cents": "0"
+        },
+        {
+          "category_id": "00000000-0000-4000-8000-000000000002",
+          "amount_cents": "26000"
+        },
+        {
+          "category_id": "00000000-0000-4000-8000-000000000003",
+          "amount_cents": "82000"
+        },
+        {
+          "category_id": "00000000-0000-4000-8000-000000000004",
+          "amount_cents": "4500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Salary",
+          "amount_cents": "240000",
+          "complete": false,
+          "entry_refs": []
+        },
+        {
+          "name": "Freelance",
+          "amount_cents": "35000",
+          "complete": false,
+          "entry_refs": []
+        }
+      ]
+    }
+  ]
 }

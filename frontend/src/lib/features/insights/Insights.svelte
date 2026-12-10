@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { api, ApiError, type DashboardData } from '#lib/api.ts';
-  import { localDate } from '#lib/money.ts';
+  import { localDate, money } from '#lib/money.ts';
   import MonthPicker from '../dashboard/MonthPicker.svelte';
-  import MonthlySummary from '../dashboard/MonthlySummary.svelte';
-  import SpendingByCategory from '../dashboard/SpendingByCategory.svelte';
+  import BudgetYear from '../budgets/BudgetYear.svelte';
   import InsightTrends from './InsightTrends.svelte';
   import ExpenseSplits from './ExpenseSplits.svelte';
   import type { ClassificationCatalog } from '../classification/types.ts';
@@ -15,6 +14,15 @@
     onunauthorized,
   }: { refresh: number; catalog: ClassificationCatalog; onunauthorized: () => void } = $props();
   let month = $state(localDate().slice(0, 7));
+  let budgetHeading: HTMLHeadingElement;
+  async function selectBudgetMonth(value: string) {
+    month = value;
+    await tick();
+    const target = document.getElementById(`budget-month-${value}`) ?? budgetHeading;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+  let year = $derived(month.slice(0, 4));
   let data = $state<DashboardData | null>(null);
   let loading = $state(false);
   let error = $state('');
@@ -48,49 +56,106 @@
   });
 </script>
 
-<label class="insights-year">
-  Overview year<input
-    type="number"
-    min="1"
-    max="9999"
-    value={Number(month.slice(0, 4))}
-    onchange={(event) => {
-      const year = Number(event.currentTarget.value);
-      if (Number.isInteger(year) && year >= 1 && year <= 9999)
-        month = `${String(year).padStart(4, '0')}${month.slice(4)}`;
-      else event.currentTarget.value = String(Number(month.slice(0, 4)));
-    }}
-  />
-</label>
-<InsightTrends {month} {refresh} {catalog} {onunauthorized} />
-<h2>Monthly overview</h2>
-<MonthPicker value={month} onchange={(value) => (month = value)} />
-{#if error}
-  <p class="error" role="alert">
-    {error} <button class="button" onclick={() => retry++}>Retry</button>
-  </p>
-{:else if loading}
-  <p role="status">Gathering the details…</p>
-{:else if data}
-  <MonthlySummary month={data.month} totals={data.monthly} />
-{/if}
-{#key month.slice(0, 4)}<ExpenseSplits
-    {month}
-    {refresh}
-    {onunauthorized}
-    colorKeys={['uncategorized', ...catalog.categories.map((c) => c.id).sort()]}
-  />{/key}
-{#if data && !loading && !error}
-  <SpendingByCategory month={data.month} items={data.spending_categories} compact={false} />
-  <p class="data-note">
-    Recorded entries for the selected calendar month, including future-dated records. Missing
-    entries can change the picture. Category amounts add up to recorded spending; percentage shares
-    are rounded. Income is shown separately.
-  </p>
-{/if}
+<div class="trends-layout">
+  <InsightTrends {month} {refresh} {catalog} {onunauthorized} onselectmonth={selectBudgetMonth}>
+    {#snippet yearOverview()}
+      <div class="report-heading">
+        <label class="insights-year">
+          Calendar year<input
+            type="number"
+            min="1"
+            max="9999"
+            value={Number(month.slice(0, 4))}
+            onchange={(event) => {
+              const year = Number(event.currentTarget.value);
+              if (Number.isInteger(year) && year >= 1 && year <= 9999)
+                month = `${String(year).padStart(4, '0')}${month.slice(4)}`;
+              else event.currentTarget.value = String(Number(month.slice(0, 4)));
+            }}
+          />
+        </label>
+        {#if data && !loading && !error}
+          <div class="annual-total">
+            <span>{data.month.slice(0, 4)} recorded spending</span>
+            <strong>{money(data.yearly.spending_cents)}</strong>
+          </div>
+        {:else if error}
+          <div class="annual-total">
+            <p class="error" role="alert">Could not load the annual spending total.</p>
+            <button class="button" onclick={() => retry++}>Retry summary</button>
+          </div>
+        {/if}
+      </div>
+    {/snippet}
+    {#snippet budgetPerformance()}
+      <section class="trend-panel budget-performance" aria-labelledby="budget-performance">
+        <h2 id="budget-performance" bind:this={budgetHeading} tabindex="-1">Budget performance</h2>
+        <p class="muted">January–December {year} · Recorded spending and saved category targets</p>
+        <MonthPicker value={month} onchange={(value) => (month = value)} />
+        <BudgetYear
+          {year}
+          {month}
+          {refresh}
+          {onunauthorized}
+          onselect={(value) => (month = value)}
+        />
+      </section>
+    {/snippet}
+  </InsightTrends>
+
+  {#key month.slice(0, 4)}<ExpenseSplits
+      {month}
+      {refresh}
+      {onunauthorized}
+      colorKeys={['uncategorized', ...catalog.categories.map((c) => c.id).sort()]}
+    />{/key}
+</div>
 
 <style>
+  .trends-layout {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .trends-layout :global(.trend-panel) {
+    min-width: 0;
+    padding: clamp(1rem, 3vw, 1.65rem);
+    border: 1px solid var(--line);
+    border-radius: 1.1rem;
+    background: var(--paper);
+  }
+
+  .report-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 0.75rem 1.5rem;
+  }
+
+  .annual-total {
+    display: grid;
+    gap: 0.15rem;
+    color: var(--muted);
+  }
+
+  .annual-total strong {
+    color: var(--ink);
+    font-size: 1.55rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .budget-performance :global(.overview-picker) {
+    margin: 0.65rem 0 1rem;
+  }
+
   .insights-year {
-    max-width: 12rem;
+    max-width: 9rem;
+  }
+
+  #budget-performance {
+    scroll-margin-top: 1.5rem;
   }
 </style>

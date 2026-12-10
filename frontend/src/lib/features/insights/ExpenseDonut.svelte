@@ -3,25 +3,31 @@
   import { money } from '#lib/money.ts';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import type { ExpenseSlice } from './split-types.ts';
-  import { monthEntriesPath } from '../dashboard/category-spending.ts';
+  import {
+    type CategoryPreviewSource,
+    categoryChartColor,
+    monthEntriesPath,
+  } from '../dashboard/category-spending.ts';
   let {
     title,
     slices,
     total,
     months,
     colorKeys,
+    activeCategory,
+    onpreview,
+    showLegend = true,
   }: {
     title: string;
     slices: ExpenseSlice[];
     total: string;
     months: string[];
     colorKeys: string[];
+    activeCategory?: string | null;
+    onpreview?: (key: string | null, source: CategoryPreviewSource) => void;
+    showLegend?: boolean;
   } = $props();
   const id = $props.id();
-  function color(key: string) {
-    const index = Math.max(0, colorKeys.indexOf(key));
-    return `hsl(${(index * 137.5 + 25) % 360} 30% 48%)`;
-  }
   let segments = $derived.by(() => {
     let offset = 0;
     return slices.map((slice) => {
@@ -33,7 +39,7 @@
         ...slice,
         percent,
         offset,
-        color: color(slice.category?.id ?? 'uncategorized'),
+        color: categoryChartColor(slice.category?.id ?? 'uncategorized', colorKeys),
       };
       offset += percent;
       return segment;
@@ -57,16 +63,25 @@
 </script>
 
 <section aria-labelledby={`${id}-heading`}>
-  <h3 id={`${id}-heading`}>{title}</h3>
+  <h3 id={`${id}-heading`} class:sr-only={!showLegend}>{title}</h3>
   {#if BigInt(total) > 0n}
     <div class="expense-donut">
       <svg viewBox="0 0 42 42" aria-label={`${title} expense distribution`}>
         <title>{title} expense split</title>
         {#each segments as slice (slice.category?.id ?? 'uncategorized')}
+          {@const key = slice.category?.id ?? 'uncategorized'}
           <a
+            class:highlighted={activeCategory === key}
+            onpointerenter={(event) => {
+              if (event.pointerType !== 'touch') onpreview?.(key, 'pointer');
+            }}
+            onpointerleave={() => onpreview?.(null, 'pointer')}
+            onfocus={() => onpreview?.(key, 'focus')}
+            onblur={() => onpreview?.(null, 'focus')}
             href={resolve(path(slice.category?.id ?? null))}
             aria-label={`${slice.category?.name ?? 'Uncategorized'}: ${money(slice.amount_cents)}. View entries.`}
           >
+            <title>{slice.category?.name ?? 'Uncategorized'} · {money(slice.amount_cents)}</title>
             <circle
               cx="21"
               cy="21"
@@ -83,19 +98,19 @@
       </svg>
       <strong class="donut-total">{money(total)}<small>expenses</small></strong>
     </div>
-    <ul class="donut-legend">
-      {#each segments as slice (slice.category?.id ?? 'uncategorized')}<li>
-          <a href={resolve(path(slice.category?.id ?? null))}>
-            <span class="swatch" style:background={slice.color} aria-hidden="true"></span><span>
-              {slice.category?.name ?? 'Uncategorized'}{slice.category?.archived
-                ? ' · Archived'
-                : ''}
-            </span><strong>{money(slice.amount_cents)}</strong><span class="muted">
-              {slice.percent.toFixed(1)}%
-            </span>
-          </a>
-        </li>{/each}
-    </ul>
+    {#if showLegend}<ul class="donut-legend">
+        {#each segments as slice (slice.category?.id ?? 'uncategorized')}<li>
+            <a href={resolve(path(slice.category?.id ?? null))}>
+              <span class="swatch" style:background={slice.color} aria-hidden="true"></span><span>
+                {slice.category?.name ?? 'Uncategorized'}{slice.category?.archived
+                  ? ' · Archived'
+                  : ''}
+              </span><strong>{money(slice.amount_cents)}</strong><span class="muted">
+                {slice.percent.toFixed(1)}%
+              </span>
+            </a>
+          </li>{/each}
+      </ul>{/if}
   {:else}<p class="muted">
       {months.length
         ? 'No expenses in the selected months.'
@@ -117,6 +132,7 @@
     display: block;
     width: 100%;
   }
+  svg a.highlighted circle,
   svg a:focus-visible circle {
     stroke-width: 10;
   }

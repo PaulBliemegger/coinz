@@ -29,6 +29,7 @@ pub struct TrendMonth {
     totals: Totals,
     category_spending_cents: String,
     category_entry_count: usize,
+    category_target_cents: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -89,6 +90,20 @@ pub async fn get(
     } else {
         None
     };
+    let targets: Vec<(String, i64)> = if let Some(id) = &input.category_id {
+        sqlx::query_as(
+            "SELECT month, amount_cents FROM category_budgets
+             WHERE user_id = ? AND category_id = ? AND month BETWEEN ? AND ?",
+        )
+        .bind(&user.id)
+        .bind(id)
+        .bind(window.first())
+        .bind(window.last())
+        .fetch_all(&mut *tx)
+        .await?
+    } else {
+        Vec::new()
+    };
     let mut months = Vec::new();
     for month in window {
         let (start, end) = domain::month_range(&month)?;
@@ -101,7 +116,12 @@ pub async fn get(
             .filter(|r| r.amount_cents < 0 && r.category_id == input.category_id)
             .map(|r| r.amount_cents)
             .collect();
+        let category_target_cents = targets
+            .iter()
+            .find(|(period, _)| period == &month)
+            .map(|(_, amount)| amount.to_string());
         months.push(TrendMonth {
+            category_target_cents,
             month,
             totals: totals(&all)?,
             category_spending_cents: totals(&selected)?.spending_cents,

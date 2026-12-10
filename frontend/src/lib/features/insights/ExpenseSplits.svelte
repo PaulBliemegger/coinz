@@ -48,7 +48,8 @@
   }
 </script>
 
-<section aria-label="Monthly expense splits">
+<section class="trend-panel" aria-label="Monthly expense splits">
+  <h2>Monthly spending splits</h2>
   {#if error}<p role="alert" class="error">
       {error}<button class="button" onclick={() => retry++}>Retry expense splits</button>
     </p>
@@ -57,10 +58,10 @@
     <div class="expense-splits">
       <ExpenseDonut
         {colorKeys}
-        title={monthLabel(month)}
+        title={monthLabel(data.month)}
         slices={data.current}
         total={data.current_total_cents}
-        months={[month]}
+        months={[data.month]}
       />
       <ExpenseDonut
         {colorKeys}
@@ -71,10 +72,10 @@
       />
     </div>
     <p class="muted">
-      Average of {data.selected_months.length} selected completed months: {data.selected_months.join(
-        ', ',
-      ) || 'none'}. Initially includes completed months with recorded entries; this does not prove
-      complete history. Deselect partial history. Amounts are rounded to cents.
+      Average of {data.selected_months.length} selected completed months: {data.selected_months
+        .map(monthLabel)
+        .join(', ') || 'none'}. Initially includes completed months with recorded entries; this does
+      not prove complete history. Deselect partial history. Amounts are rounded to cents.
     </p>
   {/if}
   {#if data}
@@ -97,8 +98,8 @@
 </section>
 
 <style>
-  section {
-    margin: 1.5rem 0;
+  .expense-splits {
+    margin-top: 1rem;
   }
   .expense-splits {
     display: grid;

@@ -608,6 +608,7 @@
         {:else if view === 'home'}<Dashboard
             onunauthorized={sessionExpired}
             {refresh}
+            {catalog}
             onadd={openEntry}
             onimport={openImport}
           />

@@ -2403,6 +2403,14 @@ async fn monthly_budgets_reserve_savings_match_income_and_keep_unset_distinct() 
         StatusCode::OK
     );
     let plan = alice.call("GET", read, None).await.1;
+    for (category, expected) in [(&groceries, "30000"), (&leisure, "0")] {
+        let path = format!("/api/insights/trends?year=2026&category_id={category}");
+        let (status, report) = alice.call("GET", &path, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(report["months"][10]["category_target_cents"], expected);
+        assert_eq!(report["months"][11]["category_target_cents"], Value::Null);
+        assert_eq!(bob.call("GET", &path, None).await.0, StatusCode::NOT_FOUND);
+    }
     assert_eq!(plan["from_recorded_cents"], "54000");
     assert_eq!(plan["including_pending_cents"], "214000");
     assert_eq!(plan["unallocated_cents"], "200000");
@@ -4817,7 +4825,7 @@ async fn example_settings_restore_and_map_both_example_csvs() {
     assert_eq!(status, StatusCode::OK, "{summary}");
     assert_eq!(
         summary,
-        json!({"categories":5,"labels":4,"sources":1,"profiles":2,"rules":5,"budgets":0,"receipt_links":0})
+        json!({"categories":5,"labels":4,"sources":1,"profiles":2,"rules":5,"budgets":2,"receipt_links":0})
     );
     assert_eq!(
         alice
@@ -4825,6 +4833,31 @@ async fn example_settings_restore_and_map_both_example_csvs() {
             .await
             .0,
         StatusCode::NO_CONTENT
+    );
+    let september = alice
+        .call("GET", "/api/budgets/2026-09?as_of=2026-11-30", None)
+        .await
+        .1;
+    let october = alice
+        .call("GET", "/api/budgets/2026-10?as_of=2026-11-30", None)
+        .await
+        .1;
+    let november = alice
+        .call("GET", "/api/budgets/2026-11?as_of=2026-11-30", None)
+        .await
+        .1;
+    assert_eq!(september["revision"], 0);
+    assert_eq!(october["budget_total_cents"], "110000");
+    assert_eq!(november["budget_total_cents"], "112500");
+    assert_eq!(november["planned_income_cents"], "275000");
+    assert!(
+        november["categories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|category| {
+                category["category"]["name"] == "Eating out" && category["budget_cents"] == "0"
+            })
     );
     let sources = alice.call("GET", "/api/sources", None).await.1;
     let profiles = alice.call("GET", "/api/imports/profiles", None).await.1;
@@ -5110,5 +5143,77 @@ async fn settings_restore_rejects_invalid_stale_and_unauthorized_requests_atomic
             .await
             .1["profiles"],
         json!([])
+    );
+}
+
+#[tokio::test]
+async fn two_year_demo_restores_category_plans_and_annual_performance() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let settings = serde_json::from_str(include_str!(
+        "../../examples/imports/two-year-demo-settings.json"
+    ))
+    .unwrap();
+    let (status, _) = alice
+        .call("POST", "/api/settings/restore/commit", Some(settings))
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let csv = include_str!("../../examples/imports/two-year-demo.csv");
+    let (status, restored) = alice
+        .call(
+            "POST",
+            "/api/imports/restore/commit",
+            Some(json!({"csv": csv})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{restored}");
+    assert_eq!(
+        alice.call("GET", "/api/entries", None).await.1["totals"]["transaction_count"],
+        500
+    );
+
+    for year in ["2025", "2026"] {
+        let path = format!("/api/budgets/yearly/{year}");
+        let (status, report) = alice.call("GET", &path, None).await;
+        assert_eq!(status, StatusCode::OK, "{report}");
+        let months = report.as_array().unwrap();
+        assert_eq!(months.len(), 12);
+        assert_eq!(
+            months.iter().filter(|row| row["has_plan"] == true).count(),
+            11
+        );
+        assert_eq!(months[11]["month"], format!("{year}-12"));
+        assert_eq!(
+            months[11]["target_cents"],
+            if year == "2025" { "165000" } else { "173500" }
+        );
+
+        let (_, other_user) = bob.call("GET", &path, None).await;
+        assert!(
+            other_user
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|row| row["has_plan"] == false && row["outside_spending_cents"] == "0")
+        );
+    }
+    let (_, annual) = alice.call("GET", "/api/budgets/yearly/2026", None).await;
+    let (_, november) = alice
+        .call("GET", "/api/budgets/2026-11?as_of=2026-11-30", None)
+        .await;
+    assert_eq!(
+        annual[10]["outside_spending_cents"],
+        november["unbudgeted_spending_cents"]
+    );
+    assert_eq!(annual[10]["target_cents"], november["budget_total_cents"]);
+    assert_eq!(november["income"][0]["unrestored_receipt_count"], 0);
+    assert_eq!(november["income"][0]["received_cents"], "275000");
+    assert_eq!(annual[2]["has_plan"], false);
+    assert_eq!(annual[2]["target_cents"], Value::Null);
+    assert_ne!(annual[2]["outside_spending_cents"], "0");
+    assert_eq!(
+        alice.call("GET", "/api/budgets/yearly/0000", None).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY
     );
 }

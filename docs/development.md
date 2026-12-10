@@ -93,8 +93,9 @@ fix and rerun it locally, then run `make check` before pushing. CI verifies the
 result. No Git commit or GitHub run is needed for each debugging attempt.
 See [Playwright's debugging options](https://playwright.dev/docs/test-cli#common-options).
 
-Each invocation creates a fresh synthetic database and removes it when the test
-server exits. Prefer restarting the command between debugging attempts: the current
+Each invocation creates a fresh synthetic database in the OS temporary directory.
+Playwright asks the test server to shut down gracefully so it can remove its run
+directory. Prefer restarting the command between debugging attempts: the current
 journeys share their project user's state within a server lifetime, so repeated
 execution in a long-running UI/watch session can collide with earlier fixture
 names. App changes require rebuilding the artifacts; the Make targets do that.
@@ -146,6 +147,14 @@ modified migration bytes: keep SQL files at LF and rebuild before diagnosing it.
 Do not bypass checksum validation or delete migration metadata.
 
 ## Verification status
+
+2026-12-10, Overview and Trends. Formatting, lint, Rust and frontend tests,
+frontend type checks and both production builds passed. The sandbox blocked
+Playwright server startup during `make check`. All 56 desktop and phone
+journeys passed across separate localhost runs with temporary synthetic data.
+Overview and Trends, including the category doughnuts, were visually reviewed
+at both widths. The synthetic settings fixture restored its two monthly plans.
+Frontend checks used Node 26 and emitted the engine warning.
 
 2026-12-10, color palettes and first-launch picker. Formatting, lint, Rust and
 frontend tests, frontend type checks, and both production builds passed. The

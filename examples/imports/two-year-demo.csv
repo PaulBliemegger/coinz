@@ -1,0 +1,501 @@
+date,amount,description,category,labels,source,entry_ref,source_ref,origin
+2025-01-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,0a4e2bbf-8fd9-518f-8314-f773243b9b47,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-01-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,516ec08e-b76c-56bf-8548-f1b639790985,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-01-03,-94.75,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,5894ccf2-aa9a-54b6-bdd9-8687e4aad6ed,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-01-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,1a200749-ff93-55e7-8823-2a729bc3979d,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-01-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,599bba5b-081d-51ab-a195-8dcef071b674,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-01-05,-94.05,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,7b410c80-d680-5b2a-8efe-3365d429554b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,051279ef-6f4a-55be-b122-f4608efd82f9,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,15d51231-fa27-56b9-9f49-fd6491479a62,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-07,-17.70,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,415ddeca-ed2b-54d1-8d1f-41383fc358b6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-10,-73.50,Lighthouse Cinema,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,10835708-d4d9-5e16-81b9-6f39bebd1df6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-11,-59.40,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,3ff1e1c9-adbb-5847-bd23-f25a9fd52aae,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-14,-43.20,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,fcd000e0-3c6b-5cd1-9e8f-7281a7f58a2d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-16,-51.00,Parcel and Ribbon gift,Gifts,"[""Discretionary""]",Demo credit card,73485688-20eb-569a-86b8-e9ca63ead6df,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-18,-79.70,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,4c8fd46c-a942-527f-930e-88364a43dfc1,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-21,-19.70,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,07d6db22-f7e8-5c31-94eb-7ec1e2f65b6a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-23,-56.00,Hem & Pine,Shopping,"[""Discretionary""]",Demo credit card,921ea2fa-5a39-52e7-b6b8-7f0b7edae810,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-24,-68.50,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,bcf634ae-11c5-56de-959d-a290a00b5087,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-26,-26.20,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,5f3c278b-65e1-5004-84c5-7b528f67ba2a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-01-28,-49.60,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,94527249-d420-58ca-ad76-5e1a0aac8fd5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,db693208-dd6a-520d-9070-dff41b6f18d7,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-02-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,7e9f8b11-7d5c-5084-8258-167d7cc66bd8,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-02-03,-79.75,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,5635d1e7-804e-550a-a72c-9c13d8256357,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-02-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,3a93bbe3-1263-57a2-85ce-79e4102afe8a,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-02-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,f70bd78b-a0c3-5480-8bd7-8296f082ae1d,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-02-05,-66.40,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,a90f5606-ff50-5fa6-96ee-c23e54940bbc,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,7a50b464-afbf-50f9-a81b-80264352d1c8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,01b2f25f-ddf3-5136-b3e1-dc701c0d7247,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-07,-33.95,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,e609273c-1dd4-5cb9-8fa5-9551cf57fb05,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-10,-46.50,Paper Lantern Books,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,d262fb7d-0e27-56f9-a7bd-6d026eef53c6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-11,-82.50,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,aa3695e6-f675-5751-aa1c-9408d7ac9a56,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-14,-13.70,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,49b4d5f2-de37-5883-872d-98427cf9615f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-15,-42.50,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,a8d6a715-824d-5831-8938-3f79f6dc5a04,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-16,-135.00,Glassworks evening course,Education,"[""Discretionary""]",Demo credit card,abebf285-cb2e-5b12-af4c-ef240aa60671,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-18,-51.00,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,8748ef48-a274-5b19-a9a4-af4d43801886,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-19,460.00,Juniper Studio invoice,Freelance,"[""Work""]",Demo bank account,63a11260-a387-58ad-94b6-f8189f7969c7,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-02-21,-22.95,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,24bd429b-19c5-534c-ae8e-7462bcf66096,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-23,-152.00,Hem & Pine,Shopping,"[""Discretionary""]",Demo credit card,0413b797-a4e0-5667-b900-602e81b0851b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-24,-67.45,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,0b547008-6db6-58b1-a430-20b3459958f2,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-26,-21.45,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,1ddee3d7-05d9-56c4-a001-a4c1d2221807,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-02-28,-44.35,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,ff194f06-189f-56e0-86af-c1603225efa5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,946d3e79-5552-536e-a05e-c023dd1ba0ca,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-03-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,ac221aac-bfd7-5837-9255-f65fdd3635a5,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-03-03,-74.75,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,4c253ae4-7dcc-5ef2-9958-38c670191299,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-03-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,fe6cd42d-0f5e-589c-80bd-324b69783c09,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-03-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,f1b74de2-55e2-5478-8233-546af4b42aaa,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-03-05,-73.05,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,65f475d8-2bb1-5201-912c-5331d56f0b1b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,168cd01f-a8a0-55f5-b4a2-b792cd139a8b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,c6bb1b75-75bc-5f2e-b51a-bdb9ccc338e3,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-07,-21.95,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,e6e5f762-9102-5c96-8981-0c5cf32dc9b4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-10,-66.50,Willow Art Supply,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,825c1146-2ce5-563e-9f00-cdaf2719587c,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-11,-75.50,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,bb8257b0-df2d-5281-aff7-57b8a6c92704,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-14,-20.20,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,5ee29830-64f4-53d1-980b-652ed4634102,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-18,-60.10,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,fdc41f1e-fc94-5180-86de-777070319947,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-21,-12.45,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,0aafb929-340a-55e0-a953-597fe07521cc,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-23,-32.00,Hem & Pine,Shopping,"[""Discretionary""]",Demo credit card,f4f2d2f5-2cd5-5374-ae4d-4945b96e47a8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-24,-39.10,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,9c2df0ea-b6c5-57dd-a3d2-78b61b4cb34a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-26,-26.20,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,0067dceb-d285-5ac9-b4e1-e6646ed95a40,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-27,-21.50,"Card purchase, category to review",,[],Demo credit card,d13fe3ed-661d-5e50-8b6a-e8dc0e6e11c2,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-03-28,-100.70,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,ecf692e3-3c89-553a-aaeb-bdb0680b50c6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,6b9d0782-8845-582c-9fd4-8cc84ca2a51e,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-04-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,79dd6acc-898e-5fd7-8dc9-7e8b84e46b30,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-04-03,-54.75,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,3017743b-e547-5d0c-950b-674bef926872,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-04-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,1507b9f1-1772-583d-bfb8-5a90d9c7af0b,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-04-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,b000d84a-9501-5e6a-9d0e-65a7f3a5c8d6,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-04-05,-91.95,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,0e193023-c206-57aa-aa5c-5cdc59440914,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,c416fea2-8d13-5252-82bc-d6edfe0f3a77,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,3c7b5c99-4cda-53ff-8382-474867f8165f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-07,-19.95,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,3ad6a2e5-2e6f-542b-ab87-1e894a65dbaf,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-10,-35.50,Willow Art Supply,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,3eeb9901-a32a-56cd-9649-180f496084e3,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-11,-93.35,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,0111afb8-da54-5323-b5fc-e65f716962ec,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-12,-71.00,Meadow Rail weekend tickets,Travel,"[""Trip""]",Demo credit card,afa378f2-dec6-5152-a534-4d59b9f4c539,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-13,-430.00,North Pier guesthouse,Travel,"[""Trip""]",Demo credit card,a6c74842-9fba-5bd2-a3e8-d35fd4aea446,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-14,-7.20,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,d5ffb617-1c4d-54fc-b80c-a44f1d103a2d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-14,-78.00,Fern Station car share,Transport,"[""Trip""]",Demo credit card,1199a9c6-aee3-5eee-a69f-2a60316fe10e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-15,-58.50,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,850dce5d-dc60-541e-a9d5-4ed70a76bc1b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-16,-20.00,Parcel and Ribbon gift,Gifts,"[""Discretionary""]",Demo credit card,e989f8ad-6aac-5648-a2c8-282c366b8568,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-18,-97.55,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,e295a1d3-ed44-5662-bd1d-1854e1745b95,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-19,535.00,Juniper Studio invoice,Freelance,"[""Work""]",Demo bank account,fd3fd380-32d9-5a4f-90d6-f97ec14fcd11,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-04-21,-23.70,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,36383699-412a-5a5c-bf71-17103b6b2369,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-23,-47.00,Hem & Pine,Shopping,"[""Discretionary""]",Demo credit card,d56bf3e0-3069-58c4-8a90-0752f654b02e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-24,-55.90,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,62b5c813-2520-57da-ac33-2e32b4e23291,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-26,-27.70,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,e3930da1-5938-5e6f-9935-f2c1fd0c8cab,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-04-28,-41.20,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,27f6edcf-a41b-5d13-8d42-21c2ce7839d5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,c4f3b7d4-40f1-5a24-8b07-cc3a717cd792,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-05-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,6ea17a9d-4c50-5cc8-b2e4-4e764c1cc1cf,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-05-03,-81.00,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,85cb6b10-b5d0-5ed1-aee2-8f5e1441298d,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-05-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,21b0e2e1-8903-540b-8ca5-2739c1747796,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-05-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,0346b340-85f9-5209-85cf-143324b32b63,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-05-05,-89.15,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,9050205c-f80d-5017-b554-5ae78b6f7ec1,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,7b0f18e0-cca4-562f-8a5a-986234db157e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,fd9066f5-9858-5039-8862-bd8d31b00aa7,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-07,-17.45,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,f05b6e7f-0803-5e25-9ab4-64d44e70cd7f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-10,-22.50,Willow Art Supply,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,db1459f8-dd24-589f-ae3b-0fc4f116889e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-11,-44.35,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,bcd05986-69cb-56a7-9c62-10de3cd581b9,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-14,-44.20,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,bb8ba1f6-ad6d-5286-8afc-56ff8ed5c26e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-18,-76.55,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,f939e7b2-bc1b-5a5e-b027-575448b97f63,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-21,-25.95,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,52378d49-c964-524a-b89c-257a4bf9f89b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-23,-33.00,Hem & Pine,Shopping,"[""Discretionary""]",Demo credit card,70e18695-ab03-55ea-967a-446a68705084,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-24,-53.80,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,e21db895-9eed-5547-a575-e8c9e924e0d5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-26,-25.45,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,01c6a2fa-9615-51d9-919c-5c9b0cec2ad3,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-05-28,-94.75,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,e7407a7d-713f-574e-b3a9-0c7f5bed6a83,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,3f2e135b-0c9c-5f65-aa1d-3566c826e3c7,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-06-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,01cbc372-b422-50f6-8b02-b78ee416fc4c,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-06-03,-53.50,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,ba2e4dc4-a2c1-5c97-950f-42de00bd558d,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-06-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,cd79cc00-738f-58c2-b552-824298ea41f1,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-06-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,5377e9ec-355e-5473-8c33-868fc1c7815d,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-06-05,-60.45,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,133cfb08-0725-5a55-9e30-ef3cd4e229d2,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,4af7f5b2-dbcc-52c7-ad00-19b85ed435a7,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,a27262c2-34ad-5b42-bedb-dea7ac539d71,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-07,-20.70,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,fd92cd04-a1c2-5a34-a000-4d2192c2c8be,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-10,-42.50,Paper Lantern Books,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,90f91275-acf9-5231-a518-448610491170,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-11,-49.95,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,d824d476-9da5-5a70-99cb-aa37c5771119,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-14,-16.70,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,658439a2-ebdd-5f0c-a825-45678939d8ca,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-15,-61.50,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,b3347cfd-f5ac-56d4-abe7-5182e5428d55,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-18,-41.55,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,842ab77e-0218-53fa-8856-bb99b61cc22d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-21,-24.20,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,7a3c0203-2464-5689-8d9f-79db62879912,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-23,-85.00,Foundry Hardware,Shopping,"[""Discretionary""]",Demo credit card,44ed2b4a-0ca6-5649-9b93-2463c65e95d4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-24,-89.15,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,f65889df-aa09-5034-8946-39a142cc3023,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-26,-11.45,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,ffb4fdbc-8ca7-5d27-9c32-72b007cbc202,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-27,-33.50,"Card purchase, category to review",,[],Demo credit card,eacc3a21-236a-5a61-b8f9-9a29fff80383,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-06-28,-50.30,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,06802260-0f64-5d5b-b265-1a6fa853ceb7,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,67c26993-e8af-5548-bb7b-bcf96cdfc604,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-07-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,e8a94779-dd5e-55ad-9863-199d25c6ed34,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-07-03,-93.50,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,d3749b10-d977-54cd-a5bd-fa7871b344d0,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-07-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,168f354f-77df-5666-83f2-26b60e2f41ff,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-07-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,ab5fcd2a-b90f-593c-8d4b-f8f72f3307b2,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-07-05,-95.45,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,50abf4e5-edcd-5728-9473-ee918aaa7a5f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,c74c7c51-ad80-513a-b834-116d0e1694ec,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,17c5a452-9a3f-5635-bf6c-0a9fa6c404d6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-07,-7.70,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,7f4914fa-68c3-5c87-80c4-a1cba94f051d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-10,-35.50,Lighthouse Cinema,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,35b46e5f-c90c-5235-8534-13a7199444d7,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-11,-63.95,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,d16285ed-e742-5dac-a5c8-700181e6137f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-12,-124.00,Meadow Rail weekend tickets,Travel,"[""Trip""]",Demo credit card,1c2acf9d-b475-5b5d-b493-1f40e57eb8f0,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-13,-330.00,North Pier guesthouse,Travel,"[""Trip""]",Demo credit card,75ef62be-7763-5a82-b495-2fa7a9695c18,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-14,-33.95,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,fde52705-f3c1-5926-bb05-638af6b31603,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-14,-64.00,Fern Station car share,Transport,"[""Trip""]",Demo credit card,a7cb7e37-38c3-5e94-9fc7-6c13d1de23d6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-18,-67.10,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,0e0a47e1-bff9-5243-8575-372a04a9a524,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-19,450.00,Juniper Studio invoice,Freelance,"[""Work""]",Demo bank account,44ec0e32-2f65-55b8-8684-c50434bb5830,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-07-21,-18.20,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,2c97966a-c970-58cd-ac58-a05fdbf67034,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-23,-166.00,Foundry Hardware,Shopping,"[""Discretionary""]",Demo credit card,e0ce9c59-d558-5e00-a7ec-9eb44a0d67e1,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-24,-74.10,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,e9ab068d-9556-5eef-9f04-592b3276e961,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-26,-6.45,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,a95ae245-e945-530e-a82a-fa579d20b26d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-07-28,-49.95,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,7efcdce2-0dd8-5d5e-9520-0b8d39f3d7d7,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,fe7c4eaa-1ed2-57ac-aa95-01d25093bbdc,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-08-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,ebd048ec-3f1f-5f67-973d-3223cb5ea4ac,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-08-03,-87.25,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,61d54122-2d2e-5190-bc8d-fa3a4c5f6a3c,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-08-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,bbbe1490-c2ea-562d-9ab4-8d5beaa02ffe,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-08-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,71585d6a-fa6e-57c3-9f75-b2df65fd6d39,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-08-05,-87.40,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,8f47eb08-76d1-5621-897b-bf7af9674e02,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,936c3d3f-42b8-5769-baba-034019d55403,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,95e2b963-7271-59dd-b623-c3781d867f66,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-07,-7.45,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,bbc82960-ed01-5fca-933e-087403172193,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-10,-32.50,Paper Lantern Books,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,16af94ac-17f6-50c8-aa05-9a06d32f757a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-11,-56.95,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,5bf3f177-a678-55fc-baae-46ee5c599aba,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-12,-92.00,Meadow Rail weekend tickets,Travel,"[""Trip""]",Demo credit card,bed3b4b9-e10f-565d-b9b7-a212236e21c3,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-13,-260.00,North Pier guesthouse,Travel,"[""Trip""]",Demo credit card,7e1bd711-76c0-5dd5-b737-2c94a393589d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-14,-6.95,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,f48c0edb-935d-5727-b00c-821716cdb000,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-14,-69.00,Fern Station car share,Transport,"[""Trip""]",Demo credit card,3af2bd43-e4c3-555c-92b9-b23e2c28b31a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-15,-16.00,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,6daf9703-3b4e-5fab-8b46-b3891276b92c,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-16,-73.00,Parcel and Ribbon gift,Gifts,"[""Discretionary""]",Demo credit card,985f77e8-b23a-527e-baed-df34c2a3ff8a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-18,-90.55,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,e971ceb1-6029-5cf1-be1c-9d556f8d3255,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-21,-25.20,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,2e65301d-fec9-5364-8b75-606e13f0fcf3,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-23,-122.00,Bramble Outfitters,Shopping,"[""Discretionary""]",Demo credit card,09688a65-9280-554e-b32a-042f1a7faa10,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-24,-91.25,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,5289db4a-0cf2-5298-9ea6-3f40c298e7b9,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-26,-41.70,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,1c447613-ac11-5eeb-9e27-4e1e4271bb55,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-08-28,-64.30,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,b06e9105-a5ae-522b-aff7-16a81a6900ce,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,7e7864d6-949b-5371-93b3-40aff8e688b7,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-09-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,53c92a66-410d-57fd-94a4-acbcd83251e1,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-09-03,-93.50,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,b3374bd6-dd85-5239-aa9f-e3b055d6587d,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-09-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,f2eef814-51be-5c44-918a-475774e10897,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-09-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,7465395d-51d6-5bad-a4de-efa2978b9138,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-09-05,-72.00,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,4791ded0-3cde-5d03-936e-375da481bf70,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,e7f2291f-4252-522a-987e-0c68a05cabd3,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,ed164b5d-421b-5093-bb3e-dfd4fdd978ea,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-07,-11.95,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,221d1a6d-b0e5-517e-8fa4-5b2945f1c4bb,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-10,-65.50,Lighthouse Cinema,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,6f743235-b2b9-5f8f-bb5b-63ab371ca605,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-11,-49.95,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,92cd6b61-25ac-5f55-b1d0-4c6e85681fbb,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-14,-10.70,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,83318748-7e0d-5d98-bdd6-63a3421f9a61,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-16,-155.00,Glassworks evening course,Education,"[""Discretionary""]",Demo credit card,672ff405-6369-5b2b-9076-3ae617018c91,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-18,-44.35,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,161ee0d1-8a9f-5c8d-a94f-2879315f7d18,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-19,550.00,Juniper Studio invoice,Freelance,"[""Work""]",Demo bank account,900b072a-1b4d-53d5-be28-2a5147048fa2,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-09-21,-5.95,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,e1cc772f-cea3-56f9-ab52-aa2f0b898fc6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-23,-93.00,Foundry Hardware,Shopping,"[""Discretionary""]",Demo credit card,c32c1339-44d6-5468-a7df-fe15401f3a50,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-24,-50.30,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,00aa2c42-12f4-5c9e-aac1-0b06bd635de9,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-26,-8.95,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,c73d5424-9df8-5a22-81aa-7a0e875c4920,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-27,-15.25,"Card purchase, category to review",,[],Demo credit card,291515ec-a62b-5972-a67f-083f12a1da2c,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-09-28,-55.20,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,8f8c7d10-42aa-5e76-b652-aa1045038b48,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,febff332-872a-5544-a819-2f9ea3ba8217,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-10-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,f5dea2aa-00d8-53f2-a9aa-5d82d2eb5b73,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-10-03,-96.00,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,a99b7da4-5355-53e8-ad0a-ce99a5afa6bc,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-10-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,76dbb37f-9e89-5ee0-95c3-059d4c8470e3,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-10-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,c27fd20d-c869-5eed-a4c9-ac61300e2ed8,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-10-05,-95.10,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,c000d6a3-ca87-5f5d-8657-36b8a9ac1a96,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,1a094b62-b808-58fd-be34-764b7d49ebaa,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,6f4d429a-00a4-5da1-a740-450d91fcf117,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-07,-6.70,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,4910b9fc-e16f-5091-9d81-5fae55986c54,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-10,-79.50,Willow Art Supply,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,c2635ac0-cb3c-5cbd-b408-f0fd702f1c45,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-11,-94.05,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,e350b203-c2ef-5e6b-89ea-44369c472e22,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-12,-95.00,Meadow Rail weekend tickets,Travel,"[""Trip""]",Demo credit card,ef28e97e-af18-53fb-b266-2ff5cc3f6c67,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-13,-285.00,North Pier guesthouse,Travel,"[""Trip""]",Demo credit card,64d04105-28cc-5306-8d3a-65849eb5adf0,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-14,-24.20,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,79224bf6-ad32-5878-84a8-5f48f2911853,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-14,-48.00,Fern Station car share,Transport,"[""Trip""]",Demo credit card,b2885fdc-b56e-5ef6-bae8-f098ef39cb98,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-15,-11.00,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,2b4cf9ef-0c9b-514e-8d87-1fa8ac4ef5c2,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-18,-40.15,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,9b57849d-3f34-5db6-94ec-3f1c9404242a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-21,-26.45,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,200bdd41-c3a8-5a2a-a27c-9e1c6efc8c62,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-23,-105.00,Foundry Hardware,Shopping,"[""Discretionary""]",Demo credit card,c9997a65-da00-51f8-95ea-8e69335d898c,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-24,-94.05,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,5a2ec00f-9a06-51c7-b3bf-b61963382dd7,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-26,-36.20,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,8e835bef-dc02-5142-9e35-5fb36323fa63,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-10-28,-91.60,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,3195d664-e6fc-5f54-8a18-548846065ec3,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,a912f310-9983-542b-9e72-381b47eac223,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-11-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,37dd26cb-1216-50cb-9989-d3eedc61d60b,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-11-03,-67.25,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,1cbf7d88-5dcb-553c-bf4d-1ed16bd922da,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-11-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,7ee1691a-a549-5281-b7e3-d06bb2c86c93,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-11-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,8e6612dd-4601-561f-93de-f31c30f78ac9,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-11-05,-74.10,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,3e9156f5-14bd-54ef-97a7-7540d272fa17,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,34318df4-2175-521c-a409-171823b9d25d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,08a9188a-e6ff-5a95-b230-5c7ca88239af,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-07,-20.95,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,de727a3a-bf98-539f-9328-4b4f0956076e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-10,-58.50,Lighthouse Cinema,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,fa71b632-55ef-501a-b964-48dfe9986d8b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-11,-71.65,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,50a7ea43-1cc9-50d5-9ad2-ecd4ddfc6f34,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-14,-16.20,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,b14d3177-12e1-5770-8cbc-b795fb428acb,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-18,-97.20,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,66d3551f-49b0-5947-b38d-f56a205e3bcd,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-19,230.00,Juniper Studio invoice,Freelance,"[""Work""]",Demo bank account,cdf42e74-fda5-5c16-8a7b-5c7ddc60226f,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-11-21,-31.95,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,b38bed69-42d6-5c32-8665-c1295117f744,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-23,-137.00,Bramble Outfitters,Shopping,"[""Discretionary""]",Demo credit card,45753628-b8a0-5c8d-b9e9-92fddba94752,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-24,-74.80,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,a45f23ce-afa1-5c17-983c-463a4be4072e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-26,-43.70,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,64e2c916-dfaa-588f-af5d-d83509bf6da9,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-11-28,-61.15,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,a02a28f6-ec9d-5a03-b707-a61335c38147,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-01,2550.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,ccc9513a-34a7-5851-bb5e-1819f89ce45e,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-12-02,-930.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,712671e7-368f-57e5-8328-2be9fe75df4b,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-12-03,-73.50,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,81f36316-3637-553a-930d-a702575310c6,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-12-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,be1e6ff7-fe06-5faf-936c-838e50d3366c,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-12-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,284d2755-9494-5fa1-b1a0-436789ce8aa5,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-12-05,-52.75,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,fe897745-bb75-5925-8530-67178240eee0,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,c704d06e-abd6-5062-b738-f9391a4f6541,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,2dd60113-fd54-5a57-be62-11d41c61cc8c,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-07,-19.20,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,e647a56b-4a90-518c-88b7-1fc1973da850,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-10,-19.50,Paper Lantern Books,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,9fad3ce5-544f-5df3-84e9-f31ca084c9ef,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-11,-93.35,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,db270cce-9389-53c6-a2f7-fb8134c62939,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-12,400.00,Studio Lark year-end bonus,Salary,"[""Work""]",Demo bank account,159bbb5e-dca5-59a7-b586-28e381d69729,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2025-12-14,-40.95,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,b5d8f9d9-917a-518d-8bdc-7c86d2a1a7fb,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-15,-38.50,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,22cf8b17-ea65-5150-969e-218be67e0326,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-16,-21.00,Parcel and Ribbon gift,Gifts,"[""Discretionary""]",Demo credit card,7e8f6383-fd17-518d-9f4e-0a82482059d5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-18,-59.40,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,0a5ebb6b-17f5-57b6-a3b8-ae1c918dacb8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-21,-27.70,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,b12b7873-2e42-53dd-9112-a2590c1da867,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-23,-148.00,Foundry Hardware,Shopping,"[""Discretionary""]",Demo credit card,7049b208-d440-52da-9017-09fe3be298ba,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-24,-51.00,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,69c050cf-943a-506d-a3c5-3fe836d30817,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-26,-13.20,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,d10c85f4-2ba7-51a3-aa92-ffb245f7f0b8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-27,-38.75,"Card purchase, category to review",,[],Demo credit card,a0491c8a-69ce-59e2-9cb3-3d4ce9c9e585,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2025-12-28,-90.90,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,717cd8a0-4064-5a65-b6c9-31a009276cd0,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,45c617fe-0945-58ab-af06-272541be1123,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-01-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,15e2f710-092e-5241-8da8-f00357663f41,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-01-03,-74.75,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,96ff0e88-e2e5-5312-aacd-0960f590de4f,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-01-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,02897181-771f-5c78-9774-b91cb156db2f,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-01-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,965f6e2b-e60e-5fe4-950d-ddbb87e37a5f,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-01-05,-58.00,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,8a3a9363-a533-5ece-8af7-484958a098ca,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,d0a31c9e-8af0-531e-85bf-cd7e789cf73c,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,69803411-4347-5503-adcf-84c94644378f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-07,-25.95,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,a44540da-ca59-5e8b-9ad6-71c57900b9ae,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-10,-72.50,Willow Art Supply,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,1974f867-9a69-5c83-9f2e-9bd2624c67c2,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-11,-71.65,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,4c430931-ca5f-57f7-a69f-6d8395707be4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-14,-16.20,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,41eaf4f4-350d-590e-8e9f-595a13efc9e5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-16,-26.00,Parcel and Ribbon gift,Gifts,"[""Discretionary""]",Demo credit card,9d54779b-bcbc-5397-9a56-5a8b2eaa597d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-18,-61.15,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,1438fa3a-c0cf-5757-b79b-bb0039895bb0,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-21,-10.45,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,77aa1ca3-7094-5b38-a3f9-9615b3c8c8ed,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-23,-135.00,Foundry Hardware,Shopping,"[""Discretionary""]",Demo credit card,7a12bc16-d704-50bc-b165-fb409ee270ab,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-24,-49.25,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,917875b8-11bb-5a75-bf89-f17d10a3988f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-26,-11.70,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,11c55a61-130b-50e6-939c-53e793e4a8fd,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-01-28,-49.25,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,b73005ff-88ff-57b7-9edd-70c792c1635e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,ac0b98d9-d733-5429-8584-111a52489207,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-02-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,0257f044-3de8-5fa3-aa91-d54dbad6f95c,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-02-03,-76.00,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,b9d21199-acbe-5910-8609-9608b00b6691,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-02-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,301e74ee-78fb-5fb9-92d7-0a278d8ed27d,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-02-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,d3b3b284-6116-512d-bad7-d3442cba2d5b,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-02-05,-69.55,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,73919aba-be09-5475-afd2-3a75344cc608,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,c23ff270-6707-5f3c-9171-8d23626e4d1e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,09a93a37-9643-5da1-8999-23084d303869,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-07,-39.70,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,c65f0e10-ca8e-57e8-9e86-d195b057d35d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-10,-39.50,Paper Lantern Books,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,44f909d9-5b42-5293-acb4-c99ff07d071f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-11,-42.95,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,83280322-f1cb-5df7-8ba9-3f5395f343f8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-14,-15.70,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,53c9f308-dcf9-5dfd-919a-a7d24559b88e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-15,-28.00,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,b85200a1-c54d-550c-aeb7-4691bfc9e257,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-16,-140.00,Glassworks evening course,Education,"[""Discretionary""]",Demo credit card,15a08fe9-a9bb-5061-ad7b-ef1af86ae1bf,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-18,-75.85,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,c9749b4d-3948-5f6d-8aa6-54a450e873b7,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-19,545.00,Juniper Studio invoice,Freelance,"[""Work""]",Demo bank account,0261093b-fca5-54bc-a627-78d9c190708b,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-02-21,-25.95,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,cce2fc83-419a-5e06-81c1-ec57a6a3ebe1,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-23,-171.00,Bramble Outfitters,Shopping,"[""Discretionary""]",Demo credit card,db323e99-7623-5449-aa1e-87a01f8adc8e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-24,-75.85,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,63bd2be3-4836-578c-9733-870db4ee1060,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-26,-14.45,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,ce3e798d-8346-5ca2-91c2-874fa879602a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-02-28,-64.65,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,671152a1-b157-522c-bc25-7c920e9f8ad0,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,4f66987f-4c7a-5361-949f-e5a9e8becf16,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-03-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,c9adb666-fac7-5fa7-b159-62d39b0ad348,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-03-03,-98.50,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,34390d05-cc0f-5993-8cc5-b62f91cb0c49,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-03-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,09b1f124-857e-52fc-b71a-94be3fafb32a,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-03-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,3c12ac74-f8d5-5760-913d-1552c57567e9,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-03-05,-59.40,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,a4eb2d29-6415-553b-9e87-4dd460f37642,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,0aee4353-7a71-50ff-8dbc-be139142d636,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,644834e6-6adb-5d65-bfc7-4eaa1cd3fd96,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-07,-43.95,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,d8aca0fe-d6ac-59e6-9ba9-d02ee90be003,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-10,-61.50,Willow Art Supply,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,5d650f79-4bc8-5d26-ba50-c3114ae02c0b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-11,-74.10,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,1c772a33-ad3a-5bb9-8474-ed4225fecd65,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-14,-12.70,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,91149cf2-171d-5cfa-8202-39e365a9d05a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-18,-56.95,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,21c7e827-316b-5f45-88af-def980822227,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-21,-17.95,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,368fae27-6040-5c78-a962-3ea18b01dd30,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-23,-151.00,Hem & Pine,Shopping,"[""Discretionary""]",Demo credit card,1ac0377d-1bc8-57fe-87eb-a20bd4b84bb9,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-24,-51.00,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,06529f96-ee87-5bc7-baae-c8454f841b11,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-26,-35.70,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,0e828b86-a0dd-5bca-ba04-16c052634dc6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-27,-36.75,"Card purchase, category to review",,[],Demo credit card,626c9c48-c0d1-522d-b449-3e4b1df92a01,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-03-28,-94.05,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,d6958695-4388-5eac-b22d-53629dcb399e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,e2bfe317-6476-58cd-9773-723af6bb8964,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-04-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,961ce10d-681f-562c-9a15-7226ce7500b3,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-04-03,-89.75,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,08cfd01f-19e1-5a74-97d8-e20b2096751c,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-04-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,fde75ea4-a754-5bfe-a6e8-937d85327f10,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-04-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,a569486e-ef5f-5c02-a9bc-7fb6faec29ce,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-04-05,-47.85,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,220e3d4a-eba7-5b1b-95ec-e97697d5cc3c,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,7c312937-eda0-5024-88e2-d4ef991e3ec2,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,c33b356f-5166-5cc6-a340-0100067e8e63,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-07,-33.45,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,8342a2cb-5cf2-57e6-84ab-91faf8ab20a8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-10,-62.50,Lighthouse Cinema,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,dcbbebce-4f29-5a2d-a3af-617bfcd66984,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-11,-98.60,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,aa7503fd-fbf5-5585-be26-8a6c4cb35142,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-12,-158.00,Meadow Rail weekend tickets,Travel,"[""Trip""]",Demo credit card,6e1276ab-82d5-5e33-bb4c-94566f95ef80,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-13,-120.00,North Pier guesthouse,Travel,"[""Trip""]",Demo credit card,86a3b32b-3f0a-5063-bb2f-df4d09772dc5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-14,-39.45,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,83296d2c-09dc-56ab-94a3-5f7016194d3d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-14,-56.00,Fern Station car share,Transport,"[""Trip""]",Demo credit card,6f753b01-5018-5d5c-8d76-2cba9a954248,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-15,-53.00,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,6893320b-2d94-50e2-b737-ad8f3e8c0ab9,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-16,-70.00,Parcel and Ribbon gift,Gifts,"[""Discretionary""]",Demo credit card,71ee4272-010d-5c75-82e1-dc60b26f6270,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-18,-101.40,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,6ad3948c-7af2-52f1-bd11-d1b6866800f4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-19,310.00,Juniper Studio invoice,Freelance,"[""Work""]",Demo bank account,5d474336-41af-5334-9ead-cbc466ce06e0,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-04-21,-24.70,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,cec8d566-04d8-5643-ad24-58bcb27fc0cc,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-23,-71.00,Hem & Pine,Shopping,"[""Discretionary""]",Demo credit card,7ce130a7-5c31-5b7a-b592-d72f248abf93,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-24,-72.70,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,12309a34-e7db-5096-9df9-4b77aa9317f9,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-26,-25.95,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,dd8478f9-0e48-5727-a33b-e9820e571210,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-04-28,-89.50,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,0db8676a-315a-5050-a518-9200effeda94,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,0af1e15e-67ae-5af3-b951-d5b69b142f48,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-05-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,687972d5-1ef1-5eb0-94d2-2c68afc08018,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-05-03,-68.50,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,aee78496-3a83-5bd4-9df6-2ad09e8fd7e3,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-05-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,5bace327-1062-5df0-ab71-151501136693,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-05-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,f23b9591-5382-5c84-8e6e-c9c7047b4485,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-05-05,-98.25,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,c8d90e04-6e4d-5889-9fb3-2552ed8e40e1,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,42b54787-a09d-5262-b065-2419bf5b50de,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,6109c841-f516-5f0d-9ba5-a2c9c2aa0b5c,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-07,-30.70,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,e7e89281-d481-50d9-ab53-4241c4318e7d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-10,-22.50,Paper Lantern Books,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,04c6dee6-f515-5f0f-802e-ca580f81d2a0,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-11,-85.30,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,c73858be-5fd7-5aca-b59b-80f37224cca3,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-14,-26.45,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,b9fa682c-608f-5412-8a0f-4e46256832b8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-18,-87.40,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,a956bce4-7e5a-5ced-90b0-2541b4175d19,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-21,-26.95,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,e33cf8e4-ad55-5a75-b057-931e49a60796,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-23,-70.00,Foundry Hardware,Shopping,"[""Discretionary""]",Demo credit card,19441dca-7e00-5605-99e1-ba2e2d6f2fe8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-24,-46.80,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,5121d1d4-ea44-5c87-bf2f-f992b2a87ed7,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-26,-40.70,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,fef62921-fb90-5b27-92aa-8a840d4eb31f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-05-28,-78.30,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,0831800f-f61f-5a4d-89c4-a30c9ec9ad17,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,8be3acaf-ef9c-596e-9058-8a36c8883e6b,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-06-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,8c688726-67bc-581e-8d5d-7f8ae6de50f3,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-06-03,-63.50,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,1fad75ef-7dd1-563c-9b9c-8e3c65d00ed8,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-06-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,beaaeb08-4bdc-5b73-9840-ed43cd400eed,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-06-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,6f0a9fd5-e9d0-5555-8b66-7567cfaf82df,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-06-05,-51.00,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,78756d69-bcd5-55e3-b178-ad24350b3801,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,5ea94d86-d8af-5767-a959-805c91a43e5d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,519e8977-e127-5ac3-8ae9-43e726381d17,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-07,-39.70,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,77588590-4103-56b5-bd08-dbca723e1bd2,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-10,-22.50,Willow Art Supply,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,defa9b08-8e12-5e8d-9e72-62654e10c158,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-11,-54.15,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,d39f41a1-986b-5699-96fd-be17bb55ed24,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-14,-14.95,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,4d920c60-5b7f-5859-8808-e3eaf381c4f6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-15,-62.50,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,2559ab7c-b6f1-5c35-ae3a-2270d706fd10,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-18,-82.85,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,50c18cf9-3719-5db4-9352-ec5bdfc5e51d,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-21,-10.70,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,eaf654a3-d972-562b-b3e2-87c376f331b5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-23,-179.00,Bramble Outfitters,Shopping,"[""Discretionary""]",Demo credit card,589a6a23-3af1-5523-86e5-903c067cd71a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-24,-65.70,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,771acfa5-b4b2-5c56-9f99-836057c78dd5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-26,-28.45,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,c0394c59-f1c1-569d-9de3-1b706eeacfb0,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-27,-38.25,"Card purchase, category to review",,[],Demo credit card,c4a10c82-fa0e-55bc-a88a-6d870ad923c8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-06-28,-98.25,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,b73a18e7-90c6-56e8-af65-47c25d0db59a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,5345d927-2a52-500d-8467-b5717bf902eb,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-07-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,54c9e730-730f-56b9-8dca-ca4a6c9ccdc5,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-07-03,-89.75,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,3b190ce8-b60e-5703-8aa6-a9b3fde84f01,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-07-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,e570c0fb-1dbc-5d1b-8e24-1bf9f5205625,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-07-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,edd85c5c-5c76-5bee-8f69-dd09df102f51,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-07-05,-47.50,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,f2089aa0-3975-57a1-ab08-9381d65c74e8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,381f2e49-6a43-5cfe-9b0a-331d51c80668,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,6e726566-f8c1-572c-bca1-7a005f7759a3,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-07,-23.70,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,2184af0a-6611-5ca4-80e2-9de82524e467,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-10,-19.50,Paper Lantern Books,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,a7323acd-f83f-5f4c-a283-ec8549614221,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-11,-59.05,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,17b8bf05-a332-5f99-94a6-4bc6aae045c5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-12,-164.00,Meadow Rail weekend tickets,Travel,"[""Trip""]",Demo credit card,d6c15e75-cab8-5470-8dd3-f9e19bd6d370,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-13,-215.00,North Pier guesthouse,Travel,"[""Trip""]",Demo credit card,3b39719d-ac6c-5f8a-81ae-abb1872db65a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-14,-43.70,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,84e0a2c8-1393-5699-bfa3-9585161cd473,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-14,-64.00,Fern Station car share,Transport,"[""Trip""]",Demo credit card,ff56b830-6ba1-52c5-917d-c58c8209afc4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-18,-54.85,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,0b31e0fa-9c08-5031-aaa1-1b7d2e532e85,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-19,365.00,Juniper Studio invoice,Freelance,"[""Work""]",Demo bank account,07d2edab-d421-54bc-9e55-00b912514bf2,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-07-21,-26.20,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,6c747198-41a7-5d09-9967-1676586076c8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-23,-104.00,Hem & Pine,Shopping,"[""Discretionary""]",Demo credit card,75cb32e6-3be3-5517-81b0-f4c790004cb4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-24,-69.90,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,ee14f7b2-ea55-5891-98f0-3626a5231253,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-26,-43.20,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,fab277fe-7b0f-5f35-a9e9-56412d4f4ae1,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-07-28,-59.75,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,2f80b86a-89de-59af-93bb-ad5f048fb72a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,afa707a4-9757-5f41-b03b-8c40e4da933c,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-08-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,0069fe19-1d00-589b-9cde-747d2bf42d90,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-08-03,-76.00,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,83507741-be08-5c6c-9468-1cc7390d3842,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-08-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,d0494ef1-959a-5177-8406-62c941c92be0,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-08-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,45ba837b-95d1-555b-9d53-1f022819ec0d,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-08-05,-65.70,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,7ee7e1db-99bf-5af4-9881-acf0f1e99de8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,b8687cca-2afc-535e-8fc8-4dd77fda47f7,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,65bebac0-16cb-5c42-b750-dc432c4848d5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-07,-24.20,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,49250676-21d0-512a-8c5b-1cda869c48c0,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-10,-34.50,Paper Lantern Books,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,5bf9599f-9bcb-50ce-81d3-7f2291cc48ff,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-11,-94.40,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,0fd75705-58cd-5a40-bc3a-f6bab4f0b56a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-12,-150.00,Meadow Rail weekend tickets,Travel,"[""Trip""]",Demo credit card,e46dd0a8-9949-5f0d-a348-df996ec8c0e2,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-13,-130.00,North Pier guesthouse,Travel,"[""Trip""]",Demo credit card,b5dcfb6b-0f72-5c93-9890-ceec36215564,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-14,-41.20,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,f8bc49d4-4949-561c-bb51-c94ff94915d0,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-14,-76.00,Fern Station car share,Transport,"[""Trip""]",Demo credit card,9ea3d349-40de-521a-a23d-dac200f31293,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-15,-43.50,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,68e3a98f-731d-5ae3-8604-ab36b50227b4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-16,-64.00,Parcel and Ribbon gift,Gifts,"[""Discretionary""]",Demo credit card,8d9868d2-8204-5fe7-9069-1ecd3a1ec8b5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-18,-59.05,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,eaef71e5-09b5-5612-825c-339774a2d166,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-21,-29.45,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,cd9547d1-ecaf-5292-94ac-1ec025fc265b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-23,-186.00,Bramble Outfitters,Shopping,"[""Discretionary""]",Demo credit card,5e8366d7-b1fd-5071-a72e-f7d859f6f993,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-24,-53.45,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,8fd8f1bf-5035-5982-b9df-019857332671,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-26,-32.95,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,f705fbcd-0ef1-5107-b8db-485cdabe3284,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-08-28,-101.05,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,0133fe0c-5e0b-58bb-819a-1c24ae6bbea8,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,eebb1384-6690-5806-89fb-5ae7edec30a6,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-09-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,aa7a3136-0fcf-52b1-abb5-0a06480d53d8,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-09-03,-61.00,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,ed0cd205-9112-5b12-b631-17a5689695ed,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-09-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,4f4c8ac5-6d27-576f-a2cf-2cf52a10e026,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-09-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,ebd26564-df46-5d41-92eb-4e3d872ae975,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-09-05,-37.00,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,9b47ff29-0d73-5f72-8864-c6af2276f98f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,796d359a-1aa3-57a3-8b17-ef8749c8aa04,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,247b0b9b-acb4-5fd2-a980-b88e216dea1b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-07,-28.70,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,522472d2-84e5-5850-bdb6-f77d711c37e6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-10,-20.50,Lighthouse Cinema,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,8413fb26-d1b0-5428-b385-3f2f8cbc2122,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-11,-73.05,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,97026ee3-2eea-5e79-bab8-5c37c1b80572,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-14,-16.45,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,bbdb11c1-00e7-5579-b960-9231c1abe9b7,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-16,-70.00,Glassworks evening course,Education,"[""Discretionary""]",Demo credit card,f90d0405-3d24-5596-aff8-f87e0caff3b5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-18,-38.40,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,de98295a-5288-5001-b7a0-2725faf3874a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-19,485.00,Juniper Studio invoice,Freelance,"[""Work""]",Demo bank account,b581aa34-793c-5618-ba77-35d25b7b9206,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-09-21,-5.70,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,a66ad35e-8f34-52d9-9c79-c810dbe73613,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-23,-101.00,Bramble Outfitters,Shopping,"[""Discretionary""]",Demo credit card,54e41cc0-9299-5666-8c8d-3c2c5c8f39e7,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-24,-74.10,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,0d815707-3971-5ebe-ac12-acdc6422d7d9,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-26,-35.70,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,f2973186-1b98-58d2-8760-d74741998269,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-27,-36.50,"Card purchase, category to review",,[],Demo credit card,d15ac6ff-d35e-5d26-bafd-bd971ad50004,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-09-28,-63.95,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,74573d6a-4210-5c61-88c4-8797bb7f2fa5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,20657030-b740-5ad6-835c-9142953402c0,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-10-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,19664f06-3a4b-5323-a1c8-8604dbc47072,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-10-03,-61.00,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,8039d89b-1876-599c-8019-33bf40f8610b,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-10-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,c5febe15-cb10-5094-8634-c572c7a0a073,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-10-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,01f3e3cc-c9dc-528e-8f2f-517b3f600fcd,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-10-05,-41.20,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,90d56d6d-b76e-5126-b887-bd41be9f826e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,be2569ac-a259-572f-9dbb-4e03ed3f5fa4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,475dfdaa-550f-527b-918d-317b59549e8f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-07,-44.95,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,2cf692cc-2bee-5448-81af-e1e98b9018d1,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-10,-48.50,Willow Art Supply,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,2c9cd8cd-84f2-51f5-a7c2-1be685cf7bfa,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-11,-51.00,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,51068a64-f8cc-5c58-9739-67b037bdc22e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-12,-109.00,Meadow Rail weekend tickets,Travel,"[""Trip""]",Demo credit card,2fef2e6c-a022-5c6e-8280-f6e897fd4b84,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-13,-210.00,North Pier guesthouse,Travel,"[""Trip""]",Demo credit card,ac85db48-e109-507c-9930-3754eb48b24f,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-14,-31.95,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,63e238b9-6e3c-5a84-acc4-09d7c20c977b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-14,-85.00,Fern Station car share,Transport,"[""Trip""]",Demo credit card,1400fc38-9f55-5897-9bb7-f1c59003b820,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-15,-26.50,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,432134ba-4f43-5354-9fcf-d05b027322c4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-18,-53.45,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,4f06ba6c-b875-5dc6-95cb-9bbb11e7e7d6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-21,-18.95,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,be0eb5b9-fe7e-59a5-8b27-95d2dbf7511e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-23,-42.00,Hem & Pine,Shopping,"[""Discretionary""]",Demo credit card,b1bfcb01-8dec-54ae-87e4-efd287f9e273,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-24,-97.55,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,02aba52e-5cf4-59e8-b0e3-3be2fb7abe5a,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-26,-14.20,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,4edb2191-5184-5b4a-a0ae-903e7c485ad5,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-10-28,-96.85,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,5e9b1fe0-943d-50fa-aada-efbc263c76d4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,fe6a5884-1995-59f2-a2ed-6ae0adc169d0,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-11-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,99394a90-facc-5dfe-98b8-fc1552db3089,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-11-03,-91.00,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,28e182ff-7fe3-56bd-ac0d-844b1bc9ecfd,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-11-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,fc097d9b-df03-5e77-b753-f166131a4225,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-11-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,b3e594cf-3ce5-51b3-a87d-7e626a67c367,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-11-05,-76.90,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,49550c3d-413e-507e-94c8-244c002cc66e,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,dc2df8b4-a8ff-51df-bbdb-f48f8c176413,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,982a0955-99ae-5945-9433-ba469f4340de,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-07,-24.45,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,b6faf518-2d13-5ed0-a548-244b4a6f0dcb,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-10,-72.50,Paper Lantern Books,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,9851acab-ba9d-592a-8082-61c831ef04a2,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-11,-38.40,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,1efb8d4c-ffe4-5496-a465-15abdd28a2c2,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-14,-13.70,Blue Spruce pizza,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,5e4b8d16-e9dc-5208-86a8-6d21dc0e12e9,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-18,-45.40,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,5d0b8211-db8d-595c-bf02-c26262f94a44,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-19,610.00,Juniper Studio invoice,Freelance,"[""Work""]",Demo bank account,942257f2-3c23-5271-be48-a71c1b3194b2,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-11-21,-7.95,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,6c5458e1-649c-55ad-a78e-b78ff9cbd420,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-23,-161.00,Foundry Hardware,Shopping,"[""Discretionary""]",Demo credit card,0179409b-444a-5f83-9d84-2d8b2242bd89,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-24,-65.00,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,e18451aa-56d6-5768-b2a1-5b6f4e735df9,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-26,-30.45,Brick Oven Bakery,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,09401f40-b478-50e3-862c-cfacaead657b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-11-28,-54.15,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,d4f9a92f-60ad-57fe-823a-ee080153ffa4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-01,2750.00,Studio Lark payroll,Salary,"[""Work""]",Demo bank account,19498987-486d-56bc-b858-8b732f3580a7,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-12-02,-980.00,Maple Court rent and service charge,Housing,"[""Essential"", ""Home""]",Demo bank account,bf7cdbd7-e7fd-5fd3-bb5b-12fb607b592c,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-12-03,-97.25,Bright Harbour electricity,Utilities,"[""Essential"", ""Home""]",Demo bank account,5a020d8f-b8f0-52e5-8144-cd0df6db49f5,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-12-04,-29.90,Cloudline broadband,Utilities,"[""Essential"", ""Home""]",Demo bank account,7668f6e1-3347-5328-b0ca-aaf030f23033,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-12-05,-49.00,Harbor Metro monthly pass,Transport,"[""Essential""]",Demo bank account,c57baf92-3c1b-5695-8d56-2beab82a3a67,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-12-05,-89.85,Juniper Market groceries · shop 1,Groceries,"[""Essential""]",Demo credit card,6899a784-7245-5042-a9db-8f8c5a8c7b82,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-06,-12.99,Picturehouse streaming subscription,Leisure,"[""Subscription""]",Demo credit card,6861bddc-9b40-58e6-abda-071fa1878748,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-07,-18.99,Trailhead audio subscription,Leisure,"[""Subscription""]",Demo credit card,02c1fc9e-36dc-5f11-bde4-ff20b271e0ab,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-07,-22.20,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,b67be0a2-3aa3-5423-a833-723d629ad380,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-10,-34.50,Paper Lantern Books,Leisure,"[""Weekend"", ""Discretionary""]",Demo credit card,71499f84-8913-55b0-90b4-96560b60543b,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-11,-44.00,Juniper Market groceries · shop 2,Groceries,"[""Essential""]",Demo credit card,6572f640-a567-5875-9e46-29ba2d3d2a80,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-12,500.00,Studio Lark year-end bonus,Salary,"[""Work""]",Demo bank account,e730c072-edc2-547c-a163-b9931863c666,8302a1aa-5b18-587d-9273-d85e483473c4,csv
+2026-12-14,-30.45,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,aba9d43a-d4bc-5c07-9f1d-cd40cb804524,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-15,-28.00,Birch Pharmacy,Health,"[""Essential""]",Demo credit card,f16e4d32-3866-5a52-820c-da1e9251b73c,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-16,-22.00,Parcel and Ribbon gift,Gifts,"[""Discretionary""]",Demo credit card,4f706bcb-f6a9-5e80-8dbd-1c49b63de1b2,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-18,-57.30,Juniper Market groceries · shop 3,Groceries,"[""Essential""]",Demo credit card,007139bf-4187-52b1-b6a0-11ac58f7bef4,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-21,-23.20,Wren Corner café,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,c91913b1-138a-51a6-8b1c-c4943fa4d675,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-23,-53.00,Bramble Outfitters,Shopping,"[""Discretionary""]",Demo credit card,e62fd8d7-d918-5106-81b7-7b9400c272ca,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-24,-86.00,Juniper Market groceries · shop 4,Groceries,"[""Essential""]",Demo credit card,a285ad7b-ab8d-5082-8b40-d76c6ddfbbe6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-26,-14.70,Moss Table lunch,Eating out,"[""Discretionary"", ""Weekend""]",Demo credit card,4daffd33-e948-5324-86a5-9c89219cc3bf,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-27,-36.25,"Card purchase, category to review",,[],Demo credit card,ca605a84-8b5b-5a0d-aaf2-ba6caa0ecaa6,1e90da81-e636-581a-81a0-6a30a9d1d536,csv
+2026-12-28,-39.45,Juniper Market groceries · shop 5,Groceries,"[""Essential""]",Demo credit card,c44bb39a-5977-55d0-899b-633e0512e4bb,1e90da81-e636-581a-81a0-6a30a9d1d536,csv

@@ -34,6 +34,7 @@ export default defineConfig({
     command: 'node e2e/server.mjs',
     url: 'http://127.0.0.1:4100/api/health',
     reuseExistingServer: false,
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
     timeout: 30_000,
   },
 });

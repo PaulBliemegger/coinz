@@ -114,6 +114,7 @@ pub async fn app(
         .route("/exports/settings.json", get(settings_portability::export))
         .route("/dashboard", get(reports::dashboard))
         .route("/budgets/{month}", get(budgets::get).put(budgets::save))
+        .route("/budgets/yearly/{year}", get(budgets::get_year))
         .route("/insights/trends", get(reports::trends::get))
         .route("/insights/split", get(reports::split::get))
         .route("/imports/history", get(imports::history::list))

@@ -14,8 +14,8 @@ or deduplicate the earlier dataset. No existing user data is reset automatically
 
 In a synthetic **empty account**, choose Settings → Your data → Settings JSON
 file, select [demo-settings.json](demo-settings.json), and preview and restore it.
-The preview shows 5 categories, 4 labels, 1 source, 2 profiles and 5 rules;
-there are no budgets or receipt links. Settings restoration cannot merge into
+The preview shows 5 categories, 4 labels, 1 source, 2 profiles, 5 rules and
+2 monthly budgets. Expected income items have no receipt links. Settings restoration cannot merge into
 an account that already has entries or setup. These files are synthetic examples,
 not an export of an account or a matching portable entry snapshot.
 
@@ -49,9 +49,12 @@ not duplicates of the main demo. Review before committing.
 4. Review suggested classifications. Some entries deliberately remain
    Uncategorized so that per-row and bulk labeling can be exercised. Change an
    assignment manually to check that your choice survives rule suggestions.
-5. Import, then open Insights and select September, October or November 2026.
-   Drill into a category and check the selected dates and Expenses filter.
-   September includes a small Salzburg trip. November includes freelance income.
+5. Import, then open Overview and select September, October or November 2026.
+   Drill into a category and check the selected dates and Expenses filter. In
+   Trends, select November to compare its plan with October.
+   September includes a small Salzburg trip and has no saved plan. October and
+   November have different targets and savings reservations. November's Eating
+   out target is explicitly €0, and its plan includes freelance income.
 6. In Entries, try the Subscription or Salzburg weekend label filter, matching
    any/all labels, and removing or clearing filters. Search for `Flat white`:
    each month has two legitimate identical purchases on the 7th, with distinct IDs.
@@ -64,3 +67,18 @@ The CSV has no category/label columns; those are assigned through rules or impor
 review. It contains ordinary income and expenses, not transfers, linked refunds,
 opening balances or forecasts. Dates are fixed, including later-in-month dates;
 recorded figures are not proof of complete coverage.
+
+## Two-year demo for Trends and Budget
+
+Use a separate user in your synthetic dev instance. Restore
+[two-year-demo-settings.json](two-year-demo-settings.json) into the empty account,
+then upload [two-year-demo.csv](two-year-demo.csv) through Import CSV. Coinz
+recognizes its native CSV header. Preview and import the full file to restore
+the saved categories, labels, source assignments and expected-income receipts.
+
+The snapshot has 500 entries spanning January 2025 through December 2026,
+13 categories, 7 labels, 2 sources, 2 profiles, 4 rules and 22 monthly plans.
+April 2025 and March 2026 deliberately have no plan. November 2026 has an
+explicit €0 Eating out target. Seasonal travel, variable groceries, freelance
+income, recurring costs and occasional uncategorized purchases give the annual
+reports and ledger filters different patterns to explore.

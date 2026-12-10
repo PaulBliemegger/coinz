@@ -39,6 +39,15 @@ test('monthly category spending links to its records, including archived and unc
       ids: existing.entries.map((entry: { id: string }) => entry.id),
     });
   }
+  const catalog = await (await page.request.get('/api/classification')).json();
+  const existingActiveCount = catalog.categories.filter(
+    (category: { archived: boolean }) => !category.archived,
+  ).length;
+  await post('/classification', {
+    kind: 'category',
+    name: 'Insights unused category',
+    color: 'sage',
+  });
   const ids: string[] = [];
   for (const [index, amount] of ['60', '50', '40', '30', '20', '10', '5'].entries()) {
     const category = await post('/classification', {
@@ -87,16 +96,102 @@ test('monthly category spending links to its records, including archived and unc
     kind: 'expense',
     amount: '999',
   });
+  for (const [month, target] of [
+    ['2026-11', '0'],
+    ['2026-12', '100'],
+  ]) {
+    const current = await page.request.get(`/api/budgets/${month}?as_of=2026-12-31`);
+    expect(current.ok(), await current.text()).toBeTruthy();
+    const { revision } = await current.json();
+    const response = await page.request.put(`/api/budgets/${month}`, {
+      headers: { 'X-CSRF-Token': token },
+      data: {
+        revision,
+        savings: '0',
+        categories: [{ category_id: ids[1], amount: target }],
+        income: [
+          {
+            name: 'Synthetic salary',
+            amount: month === '2026-11' ? '250' : '300',
+            complete: false,
+            transaction_ids: [],
+          },
+        ],
+      },
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+  }
   await page.reload();
   await chooseMonth(page, '2026', 'November');
   const panel = page.getByRole('region', { name: 'Spending by category', exact: true });
   await expect(page.getByTestId('spending')).toHaveText('€217.50');
-  await expect(panel.getByRole('listitem')).toHaveCount(6);
+  await expect(panel.getByRole('listitem')).toHaveCount(8);
+  const planCard = page.getByRole('region', { name: 'Monthly plan' });
+  await expect(planCard).toContainText('€50.00 recorded €0.00 target');
+  await expect(planCard).toContainText('€200.00 recorded €250.00 expected');
+  await expect(planCard).toContainText('Spending with no target €167.50');
+  await expect(planCard).toContainText('Planned savings €0.00');
+  const overviewDonut = page.getByRole('region', { name: 'November 2026 spending split' });
+  await expect(
+    overviewDonut.getByRole('link', { name: 'Insights fixture 0: €60.00. View entries.' }),
+  ).toBeVisible();
+  await expect(overviewDonut.locator('.donut-total')).toContainText('€217.50');
+  const bar = panel.getByRole('link', { name: /Insights fixture 0/ });
+  const slice = overviewDonut.getByRole('link', {
+    name: 'Insights fixture 0: €60.00. View entries.',
+  });
+  if (info.project.name === 'desktop') {
+    await bar.focus();
+    await expect(slice).toHaveClass(/highlighted/);
+    await slice.focus();
+    await expect(bar).toHaveClass(/highlighted/);
+    await bar.hover();
+    await expect(slice).toHaveClass(/highlighted/);
+    const smallSlice = overviewDonut.getByRole('link', {
+      name: 'Insights fixture 6: €5.00. View entries.',
+    });
+    await overviewDonut.locator('svg').scrollIntoViewIfNeeded();
+    const point = await smallSlice.locator('circle').evaluate((circle) => {
+      const segment = Number(circle.getAttribute('stroke-dasharray')?.split(' ')[0]);
+      const offset = -Number(circle.getAttribute('stroke-dashoffset'));
+      const angle = ((offset + segment / 2) / 100) * 2 * Math.PI - Math.PI / 2;
+      const bounds = circle.closest('svg')!.getBoundingClientRect();
+      const radius = (15.915494309 / 42) * bounds.width;
+      return {
+        x: bounds.left + bounds.width / 2 + Math.cos(angle) * radius,
+        y: bounds.top + bounds.height / 2 + Math.sin(angle) * radius,
+      };
+    });
+    await page.mouse.move(point.x, point.y);
+    await expect(panel.getByRole('link', { name: /Insights fixture 6/ })).toHaveClass(
+      /highlighted/,
+    );
+    await page.mouse.move(0, 0);
+  }
+  await page
+    .getByRole('region', { name: 'Recorded activity' })
+    .getByRole('link', { name: '9 entries' })
+    .focus();
+  await page.screenshot({ path: info.outputPath('overview-plan.png'), fullPage: true });
+  await planCard.screenshot({ path: info.outputPath('overview-plan-card.png') });
   await expect(panel.getByRole('link', { name: /Insights fixture 0/ })).toContainText('27.6%');
   await expect(panel.getByRole('link', { name: /Insights fixture 0/ })).toContainText('Archived');
   await expect(panel.getByRole('link', { name: /1 uncategorized spending entry/ })).toBeVisible();
-  await panel.getByRole('button', { name: 'Show all 8 categories', exact: true }).click();
-  await expect(panel.getByRole('listitem')).toHaveCount(8);
+  const emptyCount = existingActiveCount + 1;
+  await expect(
+    panel.getByText(
+      `${emptyCount} active ${emptyCount === 1 ? 'category' : 'categories'} without spending`,
+      {
+        exact: true,
+      },
+    ),
+  ).toBeVisible();
+  const columns = await panel
+    .locator('ol')
+    .evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(' ').length);
+  expect(columns).toBe(info.project.name === 'desktop' ? 2 : 1);
+  await panel.screenshot({ path: info.outputPath('overview-all-categories.png') });
+
   await page.getByRole('link', { name: 'Explore insights' }).click();
   await expect(page).toHaveURL(/\/insights\?month=2026-11$/);
   await expect(
@@ -106,22 +201,7 @@ test('monthly category spending links to its records, including archived and unc
     'aria-current',
     'page',
   );
-  await expect(panel.getByRole('listitem')).toHaveCount(8);
-  await expect(panel.getByRole('button', { name: /Show all/ })).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath('category-spending.png'), fullPage: true });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
-  await panel.getByRole('link', { name: /Insights fixture 0/ }).click();
-  await expect(page.getByRole('radio', { name: 'Expenses', exact: true })).toBeChecked();
-  await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-01');
-  await expect(page.getByLabel('Through', { exact: true })).toHaveValue('2026-11-30');
-  await expect(page.getByTestId('spending')).toHaveText('€60.00');
-  await expect(page.getByTestId('income')).toHaveText('€0.00');
-  await page.getByRole('button', { name: /^Categories/ }).click();
-  await expect(page.getByLabel('Insights fixture 0 · Archived', { exact: true })).toBeChecked();
-  await page.getByRole('radio', { name: 'All', exact: true }).check();
-  await expect(page.getByTestId('income')).toHaveText('€200.00');
+  await expect(panel).toHaveCount(0);
   await page.getByRole('link', { name: 'Overview', exact: true }).click();
   await chooseMonth(page, '2026', 'November');
   await panel.getByRole('link', { name: /1 uncategorized spending entry/ }).click();
@@ -132,6 +212,11 @@ test('monthly category spending links to its records, including archived and unc
   await chooseMonth(page, '2025', 'January');
   await expect(panel).toContainText('No spending recorded for January 2025 yet.');
   await expect(panel.getByRole('link')).toHaveCount(0);
+  await page.route(
+    '**/api/budgets/yearly/2026',
+    (route) => route.fulfill({ status: 404, json: { error: 'That record was not found.' } }),
+    { times: 1 },
+  );
   await page.goto('/insights?month=2026-11');
   const trends = page.getByRole('region', { name: 'Monthly trends', exact: true });
   const flow = trends.getByRole('region', { name: 'Income and expenses over time', exact: true });
@@ -140,8 +225,42 @@ test('monthly category spending links to its records, including archived and unc
     exact: true,
   });
   await expect(flow).toBeVisible();
+  if (info.project.name === 'phone') {
+    const plot = flow.getByRole('region', { name: /chart; scroll for more months/ });
+    await expect.poll(() => plot.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  }
+  const performance = page.getByRole('region', { name: 'Budget performance' });
+  await expect(performance.getByRole('alert')).toContainText(
+    'Check that the backend is up to date',
+  );
+  await performance.getByRole('button', { name: 'Retry budget performance' }).click();
+  const budgetRows = performance.getByRole('row');
+  const novemberBudget = budgetRows.filter({ hasText: 'November 2026' });
+  const decemberBudget = budgetRows.filter({ hasText: 'December 2026' });
+  await expect(budgetRows).toHaveCount(13);
+  await expect(novemberBudget.getByRole('cell')).toHaveText([
+    '€50.00',
+    '€0.00',
+    '€50.00 over',
+    '€167.50',
+  ]);
+  await expect(budgetRows.filter({ hasText: 'October 2026' })).toContainText('No plan');
+  await flow.getByRole('button', { name: /^Expenses, December 2026:/ }).click();
+  await expect(decemberBudget).toBeFocused();
+  await expect(performance.locator('.month-trigger')).toContainText('December 2026');
+  await expect(page).toHaveURL(/\/insights/);
+  await expect(decemberBudget.getByRole('cell')).toHaveText([
+    '€0.00',
+    '€100.00',
+    '€100.00 under',
+    '€999.00',
+  ]);
+  await flow.getByRole('button', { name: /^Income, November 2026:/ }).click();
+  await expect(novemberBudget).toBeFocused();
+  await expect(performance.locator('.month-trigger')).toContainText('November 2026');
   await trends.getByLabel('Trend category', { exact: true }).selectOption(ids[0]);
   await expect(categoryTrend).toContainText('Insights fixture 0');
+  await expect(categoryTrend.locator('.target-marker')).toHaveCount(0);
   await page.route(
     '**/api/insights/trends*',
     (route) => route.fulfill({ status: 503, json: { error: 'Synthetic trend read failure' } }),
@@ -151,21 +270,42 @@ test('monthly category spending links to its records, including archived and unc
   await expect(trends).toContainText('Synthetic trend read failure');
   await expect(flow).toHaveCount(0);
   await trends.getByRole('button', { name: 'Retry trends', exact: true }).click();
-  await expect(flow.getByRole('link', { name: /^Income, / })).toHaveCount(12);
+  await expect(flow.getByRole('button', { name: /^Income, / })).toHaveCount(12);
+  await expect(flow.locator('.target-marker')).toHaveCount(0);
+  await expect(categoryTrend.locator('.target-marker')).toHaveCount(2);
+  const zero = categoryTrend.getByRole('link', { name: /November 2026: €50.00.*Target: €0.00/ });
+  const planned = categoryTrend.getByRole('link', {
+    name: /December 2026: €0.00.*Target: €100.00/,
+  });
+  await expect(zero.locator('.target-marker')).toHaveCSS('bottom', '0px');
+  await expect(planned.locator('.target-marker')).toBeVisible();
+  await categoryTrend.screenshot({ path: info.outputPath('category-targets.png') });
   await trends.getByLabel('Trend category', { exact: true }).selectOption(ids[0]);
   await expect(categoryTrend).toContainText('Insights fixture 0');
-  await categoryTrend.getByText('Exact figures: Insights fixture 0', { exact: true }).click();
-  await expect(categoryTrend.getByRole('row').filter({ hasText: 'November 2026' })).toContainText(
-    '€60.00',
-  );
+  await expect(
+    categoryTrend
+      .getByRole('link', { name: /^Expenses, Insights fixture 0, November 2026:/ })
+      .locator('.category-amount'),
+  ).toHaveText('€60.00');
+  const splits = page.getByRole('region', { name: 'Monthly expense splits' });
+  const monthlyDonut = splits.getByRole('region', { name: 'November 2026', exact: true });
+  await expect(monthlyDonut.locator('.donut-total')).toContainText('€217.50');
+  await expect(splits.getByRole('region', { name: 'Average month' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('insights-trends.png'), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await flow.getByRole('link', { name: /^Income, November 2026:/ }).click();
+  await flow.getByText('Exact figures: income and expenses').click();
+  await flow
+    .getByRole('row')
+    .filter({ hasText: 'November 2026' })
+    .getByRole('link', { name: '€200.00', exact: true })
+    .click();
   await expect(page.getByRole('radio', { name: 'Income', exact: true })).toBeChecked();
   await expect(page.getByTestId('income')).toHaveText('€200.00');
   await expect(page.getByTestId('spending')).toHaveText('€0.00');
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-01');
+  await expect(page.getByLabel('Through', { exact: true })).toHaveValue('2026-11-30');
   await page.goto('/insights?month=2026-11');
   await trends.getByLabel('Trend category', { exact: true }).selectOption(ids[0]);
   await categoryTrend
@@ -174,5 +314,9 @@ test('monthly category spending links to its records, including archived and unc
   await expect(page.getByRole('radio', { name: 'Expenses', exact: true })).toBeChecked();
   await expect(page.getByTestId('spending')).toHaveText('€60.00');
   await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-01');
+  await page.goto('/insights?month=2026-11');
+  await performance.getByRole('link', { name: 'Open Budget for November 2026' }).click();
+  await expect(page).toHaveURL(/\/budgets\?month=2026-11$/);
+  await expect(page.locator('.month-trigger')).toContainText('November 2026');
   expect(errors).toEqual([]);
 });

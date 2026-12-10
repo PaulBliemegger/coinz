@@ -10,13 +10,13 @@ account balances. Building and learning are also part of the project's value.
 ## Current implementation
 
 Local user creation, login/logout, isolated private data, manual income/expenses,
-editing/deleting entries, a home dashboard with monthly/yearly spending and a
-monthly category spending breakdown linking to Entries, an Insights page with
-annual income/expense and category graphs, monthly/average expense splits, monthly
-budgets with savings reservations and expected-income matching, a
-paginated Entries workspace with period/search/category/label filters, categories
-and coloured labels with setup, management, counted deletion and import-review
-drafts, local labeling rules with previewed history application, exact money handling,
+editing/deleting entries, an Overview with recorded monthly activity, plan
+comparisons and category spending linked to Entries, Trends with annual
+income/expense and category graphs, annual budget comparisons, and monthly and
+average spending splits, monthly budgets with savings reservations and
+expected-income matching, a paginated Entries workspace with period, search,
+category and label filters, categories and coloured labels with setup, management,
+counted deletion and import-review drafts, local labeling rules with previewed history application, exact money handling,
 and reusable CSV import profiles with guided column mapping, editable review,
 duplicate protection and batch history. Profiles can also be created/edited
 directly in Imports without a file. A source

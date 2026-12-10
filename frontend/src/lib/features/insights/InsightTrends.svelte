@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { api, ApiError, type InsightTrends } from '#lib/api.ts';
   import type { ClassificationCatalog } from '../classification/types.ts';
@@ -8,11 +9,17 @@
     refresh,
     catalog,
     onunauthorized,
+    budgetPerformance,
+    yearOverview,
+    onselectmonth,
   }: {
     month: string;
     refresh: number;
     catalog: ClassificationCatalog;
     onunauthorized: () => void;
+    budgetPerformance: Snippet;
+    yearOverview: Snippet;
+    onselectmonth: (month: string) => void;
   } = $props();
   const formId = $props.id();
   let categoryId = $state('');
@@ -51,42 +58,56 @@
 </script>
 
 <section class="insight-trends" aria-label="Monthly trends">
-  <div class="trend-controls">
-    <label>
-      <span id={`${formId}-category`}>Trend category</span><select
-        aria-labelledby={`${formId}-category`}
-        bind:value={categoryId}
-      >
-        <option value="">Uncategorized</option>
-        {#each catalog.categories as category (category.id)}<option value={category.id}>
-            {category.name}{category.archived ? ' · Archived' : ''}
-          </option>{/each}
-      </select>
-    </label>
-  </div>
-  <p class="muted trend-scope">
-    January–December {month.slice(0, 4)}. In-progress and future months include all recorded
-    entries, including future-dated records. Empty months may mean missing history; these are not
-    forecasts.
-  </p>
-  {#if error}<p class="error" role="alert">
-      {error} <button class="button" onclick={() => retry++}>Retry trends</button>
+  <div class="trend-panel">
+    {@render yearOverview()}
+    <p class="muted trend-scope">
+      January–December {year}. Figures include future-dated entries. Empty months may reflect
+      missing records.
     </p>
-  {:else if loading}<p role="status">Gathering monthly trends…</p>
-  {:else if data}
-    <TrendChart months={data.months} mode="income_expenses" />
-    <TrendChart
-      months={data.months}
-      mode="category"
-      categoryId={data.category?.id ?? null}
-      categoryName={data.category?.name ?? 'Uncategorized'}
-    />
-  {/if}
+    {#if error}<p class="error" role="alert">
+        {error} <button class="button" onclick={() => retry++}>Retry trends</button>
+      </p>
+    {:else if loading}<p role="status">Gathering monthly trends…</p>
+    {:else if data}
+      <TrendChart
+        months={data.months}
+        mode="income_expenses"
+        selectedMonth={month}
+        {onselectmonth}
+      />
+    {/if}
+  </div>
+  {@render budgetPerformance()}
+  <div class="trend-panel">
+    <div class="trend-controls">
+      <label>
+        <span id={`${formId}-category`}>Trend category</span><select
+          aria-labelledby={`${formId}-category`}
+          bind:value={categoryId}
+        >
+          <option value="">Uncategorized</option>
+          {#each catalog.categories as category (category.id)}<option value={category.id}>
+              {category.name}{category.archived ? ' · Archived' : ''}
+            </option>{/each}
+        </select>
+      </label>
+    </div>
+    {#if data && !loading && !error}
+      <TrendChart
+        months={data.months}
+        mode="category"
+        selectedMonth={month}
+        categoryId={data.category?.id ?? null}
+        categoryName={data.category?.name ?? 'Uncategorized'}
+      />
+    {/if}
+  </div>
 </section>
 
 <style>
   .insight-trends {
-    margin-top: 1.5rem;
+    display: grid;
+    gap: 1rem;
     min-width: 0;
   }
   .trend-controls {

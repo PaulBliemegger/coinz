@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, ApiError } from '#lib/api.ts';
   import { money, amountInput, localDate, monthLabel } from '#lib/money.ts';
+  import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import MonthPicker from '../dashboard/MonthPicker.svelte';
   import { budgetEntriesPath } from './entry-link.ts';
@@ -8,6 +9,10 @@
 
   let { onunauthorized }: { onunauthorized: () => void } = $props();
   let month = $state(localDate().slice(0, 7));
+  onMount(() => {
+    const requested = new URLSearchParams(window.location.search).get('month');
+    if (requested && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(requested)) month = requested;
+  });
   let asOf = $state(localDate());
   let plan = $state<BudgetPlan | null>(null);
   let savings = $state('0.00');

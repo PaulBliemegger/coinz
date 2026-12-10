@@ -229,7 +229,11 @@ test('overview month picker browses years, supports keys and respects calendar b
   await expect(chooser.getByRole('button', { name: 'November 2026', exact: true })).toBeFocused();
   await page.getByRole('button', { name: 'Next year', exact: true }).click();
   await expect(trigger).toContainText('November 2026');
-  await expect(page.getByRole('heading', { name: '2026 spending', exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Recorded activity' })
+      .getByRole('link', { name: /^\d+ entr(?:y|ies)$/ }),
+  ).toHaveAttribute('href', '/entries?start=2026-11-01&end=2026-11-30');
   const year = page.getByRole('spinbutton', { name: 'Year', exact: true });
   await year.fill('0');
   await expect(chooser.getByRole('button', { name: 'January', exact: true })).toBeDisabled();

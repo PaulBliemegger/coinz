@@ -13,6 +13,7 @@ use crate::{
     error::{AppError, Result},
 };
 mod report;
+mod year;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -105,6 +106,18 @@ pub async fn get(
     let plan = report::load(&mut tx, &user.id, &month, &query.as_of).await?;
     tx.commit().await?;
     Ok(Json(plan))
+}
+
+pub async fn get_year(
+    State(state): State<AppState>,
+    session: Session,
+    Path(year): Path<String>,
+) -> Result<Json<Vec<year::BudgetMonth>>> {
+    let user = auth::user(&session, &state.pool).await?;
+    let mut tx = state.pool.begin().await?;
+    let months = year::load(&mut tx, &user.id, &year).await?;
+    tx.commit().await?;
+    Ok(Json(months))
 }
 
 fn nonnegative(value: &str) -> Result<i64> {

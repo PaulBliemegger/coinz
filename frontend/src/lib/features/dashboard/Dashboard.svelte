@@ -2,33 +2,59 @@
   import LabelChip from '#lib/features/classification/LabelChip.svelte';
   import { resolve } from '$app/paths';
   import { api, ApiError, type DashboardData } from '#lib/api.ts';
-  import { localDate, money, monthLabel, dateLabel } from '#lib/money.ts';
+  import { localDate, money, dateLabel, monthLabel } from '#lib/money.ts';
+  import ExpenseDonut from '../insights/ExpenseDonut.svelte';
+  import type { ClassificationCatalog } from '../classification/types.ts';
+  import BudgetComparison from '../budgets/BudgetComparison.svelte';
+  import { type CategoryPreviewSource } from './category-spending.ts';
   import MonthPicker from './MonthPicker.svelte';
   import MonthlySummary from './MonthlySummary.svelte';
   import SpendingByCategory from './SpendingByCategory.svelte';
   let {
     refresh,
+    catalog,
     onadd,
     onimport,
     onunauthorized,
-  }: { onunauthorized: () => void; refresh: number; onadd: () => void; onimport: () => void } =
-    $props();
+  }: {
+    onunauthorized: () => void;
+    refresh: number;
+    catalog: ClassificationCatalog;
+    onadd: () => void;
+    onimport: () => void;
+  } = $props();
   let month = $state(localDate().slice(0, 7));
   let data = $state<DashboardData | null>(null);
+  let colorKeys = $derived([
+    'uncategorized',
+    ...catalog.categories.map((category) => category.id).sort(),
+  ]);
+  let slices = $derived(
+    data?.spending_categories.map(({ category, spending_cents }) => ({
+      category,
+      amount_cents: spending_cents,
+    })) ?? [],
+  );
+  let emptyCategoryCount = $derived.by(() => {
+    const withSpending = new Set(data?.spending_categories.map((item) => item.category?.id));
+    return catalog.categories.filter(
+      (category) => !category.archived && !withSpending.has(category.id),
+    ).length;
+  });
+  let hoveredCategory = $state<string | null>(null);
+  let focusedCategory = $state<string | null>(null);
+  let activeCategory = $derived(hoveredCategory ?? focusedCategory);
+  function previewCategory(key: string | null, source: CategoryPreviewSource) {
+    if (source === 'pointer') hoveredCategory = key;
+    else focusedCategory = key;
+  }
   let loading = $state(false);
   let error = $state('');
   let retry = $state(0);
-  let highest = $derived(
-    data?.months.reduce(
-      (max, m) => (BigInt(m.spending_cents) > max ? BigInt(m.spending_cents) : max),
-      0n,
-    ) ?? 0n,
-  );
-  function height(cents: string) {
-    return highest === 0n ? 0 : Number((BigInt(cents) * 100n) / highest);
-  }
   $effect(() => {
     const chosen = month;
+    hoveredCategory = null;
+    focusedCategory = null;
     void refresh;
     void retry;
     let active = true;
@@ -52,62 +78,57 @@
   });
 </script>
 
-<div class="dashboard-actions">
-  <button class="button" onclick={onimport}>Import CSV</button><button
-    class="button primary"
-    onclick={onadd}
-  >
-    + Add transaction
-  </button>
+<div class="month-toolbar">
+  <MonthPicker value={month} onchange={(value) => (month = value)} />
+  <div class="dashboard-actions">
+    <button class="button" onclick={onimport}>Import CSV</button>
+    <button class="button primary" onclick={onadd}>+ Add transaction</button>
+  </div>
 </div>
-<MonthPicker value={month} onchange={(value) => (month = value)} />
 {#if error}<p class="error" role="alert">
     {error} <button class="button" onclick={() => retry++}>Retry</button>
   </p>
 {:else if loading}<p role="status">Gathering the usual suspects…</p>
 {:else if data}
-  <MonthlySummary month={data.month} totals={data.monthly} />
-  {#key data.month}<SpendingByCategory month={data.month} items={data.spending_categories} />{/key}
+  <div class="month-overview">
+    <MonthlySummary month={data.month} totals={data.monthly} />
+    <section class="plan-card" aria-labelledby="plan-heading">
+      <h2 id="plan-heading">Monthly plan</h2>
+      <BudgetComparison month={data.month} {refresh} {onunauthorized} />
+    </section>
+  </div>
+  <div class="category-views" class:with-donut={slices.length > 0}>
+    {#key data.month}<SpendingByCategory
+        month={data.month}
+        items={data.spending_categories}
+        {emptyCategoryCount}
+        {colorKeys}
+        {activeCategory}
+        onpreview={previewCategory}
+      />{/key}
+    {#if slices.length}
+      <ExpenseDonut
+        title={`${monthLabel(data.month)} spending split`}
+        {slices}
+        total={data.monthly.spending_cents}
+        months={[data.month]}
+        {colorKeys}
+        showLegend={false}
+        {activeCategory}
+        onpreview={previewCategory}
+      />
+    {/if}
+  </div>
   <a class="view-all" href={resolve(`/insights?month=${data.month}`)}>
     Explore insights <span aria-hidden="true">→</span>
   </a>
-  <section class="ledger annual" aria-labelledby="annual-heading">
-    <div class="section-heading">
-      <div>
-        <p class="eyebrow">THE LONGER STORY</p>
-        <h2 id="annual-heading">{data.month.slice(0, 4)} spending</h2>
-      </div>
-      <strong>{money(data.yearly.spending_cents)}</strong>
-    </div>
-    <div class="spending-chart" aria-label="Recorded spending by month">
-      {#each data.months as item (item.month)}<a
-          class="chart-month"
-          href={resolve(
-            `/entries?start=${item.month}-01&end=${item.month}-${new Date(Number(item.month.slice(0, 4)), Number(item.month.slice(5)), 0).getDate()}`,
-          )}
-          aria-label={`${monthLabel(item.month)}: ${money(item.spending_cents)}. View entries.`}
-          title={`${monthLabel(item.month)}: ${money(item.spending_cents)}`}
-        >
-          <span class="bar-track">
-            <span class="bar" style:height={`${height(item.spending_cents)}%`}></span>
-          </span><span>{item.month.slice(5)}</span>
-        </a>{/each}
-    </div>
-    <details class="chart-table">
-      <summary>Monthly figures</summary>
-      <table>
-        <thead><tr><th>Month</th><th>Spending</th></tr></thead><tbody>
-          {#each data.months as item (item.month)}<tr>
-              <td>{monthLabel(item.month)}</td><td>{money(item.spending_cents)}</td>
-            </tr>{/each}
-        </tbody>
-      </table>
-    </details>
-  </section>
   <p class="data-note">
-    These figures reflect your records, not a live bank connection. Missing entries can change the
-    picture.<br />Latest entry: {data.latest_date ? dateLabel(data.latest_date) : 'none yet'} · Latest
-    import: {data.latest_import ? dateLabel(data.latest_import.slice(0, 10)) : 'none recorded'}
+    Figures include all entries dated in the displayed month, including future-dated entries.
+    Missing entries can change the picture.<br />Latest entry: {data.latest_date
+      ? dateLabel(data.latest_date)
+      : 'none yet'} · Latest import: {data.latest_import
+      ? dateLabel(data.latest_import.slice(0, 10))
+      : 'none recorded'}
   </p>
 
   <section class="ledger" aria-labelledby="latest-heading">
@@ -139,3 +160,66 @@
     </a>
   </section>
 {/if}
+
+<style>
+  .month-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    margin: 1.25rem 0 1rem;
+  }
+
+  .month-toolbar :global(.month-trigger) {
+    min-height: 3.25rem;
+    padding-inline: 1rem;
+    font-size: clamp(1.15rem, 3vw, 1.65rem);
+    font-weight: 600;
+  }
+
+  .month-toolbar :global(.overview-picker),
+  .month-toolbar .dashboard-actions {
+    margin: 0;
+  }
+
+  .month-overview {
+    display: grid;
+    gap: 1rem;
+    align-items: stretch;
+  }
+
+  .plan-card,
+  .category-views {
+    min-width: 0;
+    padding: clamp(1rem, 3vw, 1.65rem);
+    border: 1px solid var(--line);
+    border-radius: 1.1rem;
+    background: var(--paper);
+  }
+
+  .plan-card h2 {
+    margin-bottom: 0.75rem;
+  }
+
+  .category-views {
+    display: grid;
+    gap: 1rem 2rem;
+    align-items: start;
+    margin-top: 1rem;
+  }
+
+  .category-views :global(.category-spending) {
+    margin: 0;
+  }
+
+  @media (min-width: 820px) {
+    .month-overview {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+    }
+
+    .with-donut {
+      grid-template-columns: minmax(0, 1fr) minmax(13rem, 28%);
+    }
+  }
+</style>

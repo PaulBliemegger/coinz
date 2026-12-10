@@ -152,6 +152,7 @@ export interface CategorySpending {
 export interface TrendMonth extends Totals {
   month: string;
   category_spending_cents: string;
+  category_target_cents: string | null;
   category_entry_count: number;
 }
 export interface InsightTrends {
