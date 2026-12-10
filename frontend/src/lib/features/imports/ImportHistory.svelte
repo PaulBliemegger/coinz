@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { api, ApiError, type ImportHistoryPage, type ImportReview } from '#lib/api.ts';
   import { dateLabel } from '#lib/money.ts';
@@ -7,6 +8,7 @@
   import { escapeToCancel } from '#lib/features/ledger/escape.ts';
   let {
     refresh,
+    initialBatch,
     onchanged,
     onimport,
     onunauthorized,
@@ -14,12 +16,13 @@
     onunauthorized: () => void;
     refresh: number;
     onchanged: (notice: string) => Promise<void>;
+    initialBatch: string;
     onimport: () => void;
   } = $props();
   let history = $state<ImportHistoryPage | null>(null);
   let review = $state<ImportReview | null>(null);
   let page = $state(1);
-  let selected = $state('');
+  let selected = $derived(initialBatch);
   let selectedEdited = $state<string[]>([]);
   let confirm = $state(false);
   let loading = $state(false);
@@ -33,6 +36,7 @@
     ].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
   );
   let eligible = $derived(removalEntries.length);
+  let protectedEdits = $derived((review?.edited ?? 0) - selectedEdited.length);
   let overlappingRemovals = $derived(removalEntries.filter((entry) => entry.overlapping).length);
   function chooseEdited(id: string, checked: boolean) {
     if (busy) return;
@@ -88,9 +92,13 @@
         { token: review.token, selected_edited_ids: selectedEdited },
       );
       confirm = false;
-      await onchanged(`${result.removed} imported entries removed. Protected entries were kept.`);
+      retry++;
+      await onchanged(
+        `${result.removed} imported ${result.removed === 1 ? 'entry' : 'entries'} removed.`,
+      );
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : 'Could not remove these entries.';
+      if (cause instanceof ApiError && cause.status === 401) onunauthorized();
+      else error = cause instanceof Error ? cause.message : 'Could not remove these entries.';
       confirm = false;
     } finally {
       busy = false;
@@ -109,6 +117,7 @@
     onclick={() => {
       selected = '';
       review = null;
+      if (initialBatch) void goto(resolve('/imports'), { replace: true, reset: false });
     }}
   >
     ← All imports
@@ -120,7 +129,7 @@
 {:else if selected && review}
   <section class="ledger import-detail" aria-label="Review import removal" aria-busy={busy}>
     <p class="eyebrow">IMPORT HISTORY / REVIEW</p>
-    <h2>A closer look before it goes.</h2>
+    <h2>Review imported entries</h2>
     <p class="import-filename">{review.batch.filename}</p>
     <p class="muted import-meta">
       {review.batch.source_name} · Imported {new Date(review.batch.created_at).toLocaleString()}
@@ -131,6 +140,11 @@
         ? dateLabel(review.batch.end_date)
         : '—'} · {review.batch.added} entries added
     </p>
+    {#if review.batch.removed}
+      <p>
+        {review.batch.removed} removed from this import · {review.batch.remaining} still recorded
+      </p>
+    {/if}
     <section class="removal-group" aria-labelledby="removal-title">
       <div class="removal-heading">
         <h3 id="removal-title">Will be removed <span class="muted">· {eligible}</span></h3>
@@ -147,7 +161,7 @@
       <details class="removal-group">
         <summary>
           <span>Edited entries · {review.edited}</span><span class="protection-tag">
-            {review.edited - selectedEdited.length} protected
+            {protectedEdits} protected
           </span><span class="disclosure-arrow" aria-hidden="true">›</span>
         </summary>
         <div class="removal-body">
@@ -174,7 +188,7 @@
           import cannot remove them.
         </p>{/if}
       {#if review.batch.matched}<p class="muted">
-          {review.batch.matched} existing entries were matched. They will stay.
+          Matched existing entries will stay · {review.batch.matched}
         </p>{/if}
       {#if review.already_deleted}<p class="muted">
           {review.already_deleted} entries have already been deleted.
@@ -187,7 +201,7 @@
       }}
     >
       <p class="muted" aria-live="polite">
-        {eligible} to remove · {review.edited - selectedEdited.length} edited entries protected
+        {eligible} to remove · {protectedEdits} edited {protectedEdits === 1 ? 'entry' : 'entries'} protected
       </p>
       <div class="removal-actions">
         <button
@@ -197,7 +211,8 @@
           aria-controls="import-removal-confirm"
           onclick={() => (confirm = !confirm)}
         >
-          Remove {eligible} entries
+          Remove {eligible}
+          {eligible === 1 ? 'entry' : 'entries'}
         </button>
         <div id="import-removal-confirm" class="removal-actions" hidden={!confirm}>
           <button class="button destructive" disabled={busy} onclick={remove}>
@@ -230,11 +245,11 @@
             <p>
               {batch.added} added · {batch.matched} matched · {batch.known} already known{batch.removed
                 ? ` · ${batch.removed} removed`
-                : ''}
+                : ''} · {batch.remaining} still recorded
             </p>
           </div>
           <div class="batch-actions">
-            {#if batch.added > 0}
+            {#if batch.remaining > 0}
               <a
                 class="button"
                 href={resolve(`/entries?import_batch=${encodeURIComponent(batch.id)}`)}

@@ -397,10 +397,10 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
     .locator('summary')
     .click();
   await otherEdited.check();
-  await page.getByRole('button', { name: 'Remove 1 entries', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove 1 entry', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm removal', exact: true }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: /^1 imported entries removed\./ }),
+    page.getByRole('status').filter({ hasText: /^1 imported entry removed\./ }),
   ).toBeVisible();
   // Deletion releases all evidence so the file can be imported again.
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
@@ -576,7 +576,7 @@ test('overlapping imports retain one creator and disclose cross-import removals'
   ).toBeVisible();
   await page.getByRole('button', { name: '← All imports', exact: true }).click();
   await page.getByRole('button', { name: `Review ${second}`, exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Remove 1 entries', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Remove 1 entry', exact: true })).toBeEnabled();
   await expect(page.getByRole('list', { name: 'Entries included in removal' })).toContainText(
     'Later addition',
   );
@@ -1023,4 +1023,137 @@ test('import category and label drafts support bulk edits and cancel without led
   ).json();
   expect(detail.edited).toBe(0);
   expect(detail.removable).toBe(2);
+});
+
+test('import confirmation leads to protected removal and a fresh import', async ({
+  page,
+}, info) => {
+  await login(page, `${info.project.name}-user`);
+  await clean(page);
+  await add(page, 'Previously recorded', '3', '2026-11-03');
+  const headers = { 'X-CSRF-Token': await csrf(page) };
+  const source = await page.request.post('/api/sources', {
+    headers,
+    data: { name: 'Wrong-file fixture' },
+  });
+  expect(source.ok()).toBeTruthy();
+  const sourceId = (await source.json()).id;
+  const file = {
+    name: 'wrong-file.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'date,description,amount,external_id\n' +
+        '2026-11-01,Reimportable,-1,wrong-file-one\n' +
+        '2026-11-02,Protected,-2,wrong-file-two\n' +
+        '2026-11-03,Previously recorded,-3,\n',
+    ),
+  };
+  await page.goto('/imports/new');
+  const workspace = page.getByRole('region', { name: 'Import CSV' });
+  await workspace.getByText('Optional source', { exact: true }).click();
+  await workspace.getByLabel('Import source').selectOption(sourceId);
+  await workspace.getByLabel('CSV file').setInputFiles(file);
+  await reviewExample(workspace);
+  const match = workspace.getByRole('combobox', {
+    name: 'Duplicate decision for Previously recorded',
+  });
+  await match.selectOption({
+    value: (await match.locator('option[value^="match:"]').getAttribute('value'))!,
+  });
+  await workspace
+    .getByRole('button', { name: 'Import 2 entries + 1 matches', exact: true })
+    .click();
+  const view = page.getByRole('link', { name: 'View imported entries', exact: true });
+  const firstBatch = new URL((await view.getAttribute('href'))!, page.url()).searchParams.get(
+    'import_batch',
+  );
+  const entries = async (batch?: string) =>
+    (
+      await (
+        await page.request.get(batch ? `/api/entries?import_batch=${batch}` : '/api/entries')
+      ).json()
+    ).entries as { id: string; description: string }[];
+  const batch = async () =>
+    (await (await page.request.get(`/api/imports/history/${firstBatch}`)).json()).batch;
+  const original = await entries();
+  const edited = original.find(({ description }) => description === 'Protected')!;
+  const removed = original.find(({ description }) => description === 'Reimportable')!;
+  const manual = original.find(({ description }) => description === 'Previously recorded')!;
+  async function edit(description: string) {
+    const response = await page.request.patch(`/api/transactions/${edited.id}`, {
+      headers,
+      data: { field: 'description', value: description },
+    });
+    expect(response.ok()).toBeTruthy();
+  }
+  await edit('Protected edit');
+  const reviewImport = page.getByRole('link', { name: 'Review import', exact: true });
+  await expect(reviewImport).toBeVisible();
+  await page.screenshot({ path: info.outputPath('wrong-file-confirmation.png'), fullPage: true });
+  await reviewImport.click();
+  const review = page.getByRole('region', { name: 'Review import removal' });
+  await expect(review).toContainText('Matched existing entries will stay · 1');
+  await expect(review).toContainText('1 to remove · 1 edited entry protected');
+  await review.getByRole('button', { name: 'Remove 1 entry', exact: true }).click();
+  await review.getByRole('button', { name: 'Cancel', exact: true }).click();
+  expect(await batch()).toMatchObject({ added: 2, remaining: 2, matched: 1, removed: 0 });
+  expect((await entries()).map(({ id }) => id).sort()).toEqual(original.map(({ id }) => id).sort());
+
+  await review.getByRole('button', { name: 'Remove 1 entry', exact: true }).click();
+  await edit('Protected edit after review');
+  await review.getByRole('button', { name: 'Confirm removal', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Entries changed since this review');
+  expect(await batch()).toMatchObject({ remaining: 2, removed: 0 });
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await review.getByRole('button', { name: 'Remove 1 entry', exact: true }).click();
+  await page.screenshot({ path: info.outputPath('wrong-file-removal.png'), fullPage: true });
+  await review.getByRole('button', { name: 'Confirm removal', exact: true }).click();
+  await expect(review).toContainText('1 removed from this import · 1 still recorded');
+  expect((await entries()).map(({ id }) => id).sort()).toEqual([edited.id, manual.id].sort());
+
+  async function uploadAgain() {
+    await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+    await expect(workspace.getByLabel('CSV file')).toHaveValue('');
+    await expect(workspace.getByLabel('Import profile')).toHaveValue('');
+    await workspace.getByText('Optional source', { exact: true }).click();
+    const sourcePicker = workspace.getByLabel('Import source');
+    await expect(sourcePicker).toHaveValue('');
+    await sourcePicker.selectOption(sourceId);
+    await workspace.getByLabel('CSV file').setInputFiles(file);
+    await reviewExample(workspace);
+  }
+  await expect(page.getByRole('button', { name: 'Import again', exact: true })).toHaveCount(0);
+  await uploadAgain();
+  await expect(workspace.getByText('2 already imported · excluded', { exact: true })).toBeVisible();
+  await expect(
+    workspace.getByRole('checkbox', { name: 'Include Reimportable', exact: true }),
+  ).toBeChecked();
+  await workspace.getByRole('button', { name: 'Import 1 entries', exact: true }).click();
+  await expect(workspace).not.toBeVisible();
+  const { batches } = await (await page.request.get('/api/imports/history')).json();
+  const second = batches.find(
+    (item: { id: string; filename: string }) =>
+      item.id !== firstBatch && item.filename === file.name,
+  );
+  expect(second).toMatchObject({ added: 1, known: 2, remaining: 1 });
+  const reimported = await entries(second.id);
+  expect(reimported.map(({ description }) => description)).toEqual(['Reimportable']);
+  expect(reimported[0].id).not.toBe(removed.id);
+  const retained = await entries(firstBatch!);
+  expect(retained).toHaveLength(1);
+  expect(retained[0]).toMatchObject({ id: edited.id, description: 'Protected edit after review' });
+  expect((await entries()).map(({ id }) => id).sort()).toEqual(
+    [edited.id, manual.id, reimported[0].id].sort(),
+  );
+
+  await page.goto('/imports');
+  const firstCard = page
+    .locator('.batch-list li')
+    .filter({ hasText: '1 removed · 1 still recorded' });
+  await firstCard.getByRole('button', { name: 'Review wrong-file.csv', exact: true }).click();
+  await expect(review).toContainText('1 removed from this import · 1 still recorded');
+  await uploadAgain();
+  await expect(
+    workspace.getByText('All 3 entries in this file are already imported.', { exact: false }),
+  ).toBeVisible();
 });

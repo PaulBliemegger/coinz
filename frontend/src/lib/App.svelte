@@ -412,6 +412,9 @@
             >
               View imported entries
             </a>
+            <a class="button" href={resolve(`/imports?batch=${encodeURIComponent(importedBatch)}`)}>
+              Review import
+            </a>
           {/if}
           <a class="button" href={resolve('/imports')}>View import history</a>
         </div>
@@ -534,6 +537,9 @@
               >
                 View imported entries
               </a>
+              <a href={resolve(`/imports?batch=${encodeURIComponent(importedBatch)}`)}>
+                Review import
+              </a>
             {/if}
           </p>{/if}
         {#if recordedRuleSeed}<button
@@ -592,6 +598,7 @@
             onunauthorized={sessionExpired}
             {refresh}
             onchanged={changed}
+            initialBatch={page.url.searchParams.get('batch') ?? ''}
             onimport={openImport}
           />{/if}
       </div>

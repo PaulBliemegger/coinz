@@ -147,6 +147,13 @@ Do not bypass checksum validation or delete migration metadata.
 
 ## Verification status
 
+2026-12-10, import confirmation and batch removal. Formatting, lint, Rust and
+frontend tests, frontend type checks, and both production builds passed. The
+sandbox prevented Playwright from starting its server during `make check`. A
+separate run with localhost access passed all 50 desktop and phone journeys
+using temporary synthetic databases. The import confirmation was visually
+reviewed at both widths. Frontend checks used Node 26 and emitted the engine warning.
+
 2026-12-08, CSV review groups and rule drafts. Formatting, lint, Rust and
 frontend tests, frontend type checks, and both production builds passed.
 Playwright ran separately with localhost access and passed all 48 desktop and

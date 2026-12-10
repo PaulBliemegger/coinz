@@ -146,6 +146,8 @@ The month is the latest newly added entry's month or null. The UI accepts older
 receipts without rule drafts and refreshes the current view without changing its
 period or source scope. Once the server confirms the commit, a receipt or refresh
 error still reports the completed import and directs the user to history.
+See [import history](import-history.md#review-and-removal) for reviewing an import
+from its confirmation and removing entries before importing again.
 
 ## Review interface
 

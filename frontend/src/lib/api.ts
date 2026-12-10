@@ -159,6 +159,7 @@ export interface InsightTrends {
   months: TrendMonth[];
 }
 export interface ImportBatch {
+  remaining: number;
   id: string;
   filename: string;
   source_name: string;
