@@ -131,9 +131,12 @@ scaffolding directories, generic utility collections, and required layers.
   in the schema. Pure matching is separate from HTTP/storage. Import preview
   carries that revision; commit rechecks it under the existing write lock before
   assigning suggestions. Explicit classification drafts override suggestions;
-  conflicting categories require an explicit choice. Source restrictions are
-  optional and independent of parsing profiles. Manual entry requests suggestions
-  without changing normal entry-creation semantics. History application and
+  conflicting categories require an explicit choice. The import review groups
+  selected rows locally. Commit checks the resulting pattern against the final
+  additions and ruleset in the write transaction before returning any rule draft.
+  Receipt drafts are transient. Source restrictions are optional and independent
+  of parsing profiles. Manual entry requests suggestions without changing normal
+  entry-creation semantics. History application and
   classification deletion use fingerprints rechecked atomically. Archiving/deleting
   a target pauses dependent rules and invalidates stale rule previews. No external
   services, model runtime, or custom rule scripting language is needed.

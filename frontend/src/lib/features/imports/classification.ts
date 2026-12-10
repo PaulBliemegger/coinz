@@ -5,6 +5,7 @@ export interface ImportClassificationDraft {
   category_id: string | null;
   label_ids: string[];
   category_confirmed?: boolean;
+  rule_pattern?: string;
   labels_confirmed?: boolean;
 }
 
@@ -13,8 +14,11 @@ export function updateClassificationDraft(
   change: ClassificationChange,
 ): ImportClassificationDraft {
   const draft = current ?? { category_id: null, label_ids: [] };
-  if (change.action === 'set_category')
-    return { ...draft, category_id: change.category_id, category_confirmed: true };
+  if (change.action === 'set_category') {
+    const updated = { ...draft, category_id: change.category_id, category_confirmed: true };
+    delete updated.rule_pattern;
+    return updated;
+  }
   return {
     ...draft,
     labels_confirmed: true,
@@ -44,6 +48,7 @@ export function mergeRuleSuggestions(
     category_id: current?.category_confirmed ? current.category_id : plan.category_id,
     label_ids: current?.labels_confirmed ? current.label_ids : [...plan.label_ids],
     category_confirmed: current?.category_confirmed ?? false,
+    ...(current?.rule_pattern ? { rule_pattern: current.rule_pattern } : {}),
     labels_confirmed: current?.labels_confirmed ?? false,
   };
 }

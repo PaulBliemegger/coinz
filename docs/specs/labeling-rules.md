@@ -59,12 +59,33 @@ chosen category/labels.
 The user can broaden it, preview, save, or cancel. Entry-origin drafts use a dialog;
 Organize uses the inline editor. Neither path silently learns or saves a rule.
 
-### Proposed rule drafts from imports
+### Rule drafts from imports
 
-After import, offer draft rules for repeated descriptions with consistent
-classification. Show the matching entries and the fields each draft would set.
-Users can edit, preview, or dismiss a draft before saving it. The import review
-continues to explain suggestions from existing rules as described below.
+After classifying a suggested group during review, the import receipt can offer
+a **Contains** draft for the shared phrase and chosen category. Commit checks the
+literal using the rule matcher against all newly added entries. At least two
+different descriptions must still have the explicit group assignment, and every
+matching addition must have the same category. Changing a row's category clears
+its group assignment. The Contains draft sets the category and preserves labels.
+
+The receipt also offers **Equals** drafts when two or more additions have the
+same whole description, category, and label set. An Uncategorized group can
+suggest labels. Groups without actions, groups with mixed classifications, and
+Equals drafts fully covered by a Contains draft are omitted. Known, matched,
+skipped, unselected, and native Coinz restore rows do not contribute.
+
+Drafts default to the selected import source. A source-free import defaults to
+all sources and manual entries. The receipt shows the scope, actions, and the
+count and up to three examples of supporting entries. Existing active rules
+suppress a draft if they already suggest all of its actions for the group or if
+its category action would conflict on a matching addition.
+
+**Edit draft** opens the rule editor with the proposed fields filled in. The
+user can change the fields, preview matches across recorded entries, and save
+the rule. Canceling the editor returns to the draft. Dismissing a draft removes
+it from that receipt without changing rules or entries. Saving removes the draft
+and adds a rule through the usual save action for future suggestions. Drafts are
+temporary and available from the current receipt.
 
 ## Import review and consistency
 
@@ -73,6 +94,17 @@ ruleset revision. Suggested classifications seed local drafts for new rows and
 explicitly kept purchases. Matching-rule disclosures explain the result. Known or
 matched entries preserve their stored classification. Existing draft-to-match
 confirmation applies to suggestion drafts too.
+
+**Suggested groups** identifies shared leading phrases of at least two words
+among selected uncategorized additions with distinct descriptions. It prefers
+longer phrases and shows all selected additions that would match the literal
+Contains condition, including matches elsewhere in the description. A group
+does not appear if any matching addition already has a category, an explicit
+Uncategorized choice, or a category conflict from existing rules. Review the
+entries, then choose or create a category to apply it to the group using the
+[import classification picker](classification.md#import-review-classification). Selection,
+duplicate decisions, and the entries' labels stay as they were. The group edit
+is part of import review and offers a rule draft only after commit.
 
 Description edits refresh suggestions independently of original import evidence.
 Manually edited category and label sets retain precedence when suggestions refresh.
@@ -138,9 +170,26 @@ protection, including read-only POST previews/suggestions.
 - Import preview additionally returns `rules_revision` and per-row
   `rule_suggestions`. Commit accepts optional `rules_revision`. Classification
   drafts include optional `category_confirmed`/`labels_confirmed` markers; only
-  explicit category confirmation resolves a conflicting proposal.
+  explicit category confirmation resolves a conflicting proposal. A category
+  explicitly chosen for a suggested group includes its optional `rule_pattern`
+  on each affected classification draft.
+- Import commit returns `rule_drafts`, each with `description`, `operator`, nullable
+  `source_id` and `category_id`, `label_ids`, `entry_count`, and `examples`
+  with entry ID, description, date, and exact cents. Native restore and
+  commits without eligible groups return an empty array.
 
 ## Acceptance and verification
+
+- Selected `MARKET NORTH 201`, `Market North 202`, and `POS MARKET NORTH`
+  can be classified together as Groceries. Commit offers a Contains draft even
+  if their labels differ. An existing or later conflicting category blocks the
+  draft, and an unrelated row receives no group classification.
+- Two newly added café entries with the same category and labels produce one
+  editable Equals draft, even if the case or label order differs. A one-off
+  description or conflicting classifications produce none.
+- Dismiss leaves the ruleset unchanged. Saving an active draft makes its
+  actions available to future import previews. Repeating the original import
+  creates no new drafts.
 
 - Two matching rules proposing Eating out with overlapping labels produce one
   category and a deduplicated label union. A third rule proposing Shopping produces
@@ -162,4 +211,5 @@ temporary-SQLite cases in `backend/tests/ledger.rs` cover ownership, suggestions
 conflicts, source scope, stale revisions, import baselines, historical previews,
 deletion counts/atomicity, and target lifecycle. Frontend import tests cover manual
 precedence across suggestion refresh. Browser journeys define responsive rule
-editing, suggestions, conflicts, and deletion confirmations.
+editing, suggestions, conflicts, deletion confirmations, and CSV receipt draft
+dismissal and saving.

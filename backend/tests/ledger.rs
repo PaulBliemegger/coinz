@@ -3980,6 +3980,150 @@ async fn import_rules_pin_previews_resolve_conflicts_and_preserve_manual_overrid
 }
 
 #[tokio::test]
+async fn import_rule_drafts_use_consistent_added_entries_and_respect_owned_rules() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let food = classification_item(&mut alice, "category", "Food").await;
+    let shopping = classification_item(&mut alice, "category", "Shopping").await;
+    let first = classification_item(&mut alice, "label", "First").await;
+    let second = classification_item(&mut alice, "label", "Second").await;
+    let source = alice.source("Synthetic draft source").await;
+    let bob_food = classification_item(&mut bob, "category", "Food").await;
+    for (client, pattern, category) in [
+        (&mut bob, "Café", &bob_food),
+        (&mut alice, "Bakery", &shopping),
+    ] {
+        assert_eq!(
+            client
+                .call(
+                    "POST",
+                    "/api/rules",
+                    Some(json!({
+                        "name":pattern,"pattern":pattern,"operator":"equals","category_id":category,
+                        "enabled":true
+                    }))
+                )
+                .await
+                .0,
+            StatusCode::CREATED
+        );
+    }
+    let input = json!({
+        "source_id":source,
+        "csv":concat!(
+            "date,description,amount,external_id\n",
+            "2026-11-01,Original café,-1.00,a\n",
+            "2026-11-02,CAFÉ,-2.00,b\n",
+            "2026-11-03,One-off,-3.00,c\n",
+            "2026-11-04,One-off,-4.00,d\n",
+            "2026-11-05,Mixed,-5.00,e\n",
+            "2026-11-06,Mixed,-6.00,f\n",
+            "2026-11-07,No classification,-7.00,g\n",
+            "2026-11-08,No classification,-8.00,h\n",
+            "2026-11-09,Bakery,-9.00,i\n",
+            "2026-11-10,Bakery,-10.00,j\n",
+        ),
+        "selected_records":[2,3,4,6,7,8,9,10,11],
+        "descriptions":{"2":"  Café  "},
+        "classifications":{
+            "2":{"category_id":food,"label_ids":[first,second]},
+            "3":{"category_id":food,"label_ids":[second,first]},
+            "4":{"category_id":food},
+            "6":{"category_id":food},
+            "7":{"category_id":food,"label_ids":[first]},
+            "10":{"category_id":food},
+            "11":{"category_id":food}
+        }
+    });
+    let (status, outcome) = alice
+        .call("POST", "/api/imports/commit", Some(input.clone()))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let drafts = outcome["rule_drafts"].as_array().unwrap();
+    assert_eq!(drafts.len(), 1);
+    let draft = &drafts[0];
+    assert_eq!(draft["description"], "Café");
+    assert_eq!(draft["entry_count"], 2);
+    assert_eq!(draft["source_id"], source);
+    assert_eq!(draft["category_id"], food);
+    assert_eq!(draft["label_ids"].as_array().unwrap().len(), 2);
+    assert_eq!(draft["examples"][0]["description"], "Café");
+    assert_eq!(draft["examples"][1]["amount_cents"], "-200");
+    assert_eq!(
+        alice.call("GET", "/api/rules", None).await.1["rules"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    let (_, retry) = alice.call("POST", "/api/imports/commit", Some(input)).await;
+    assert_eq!(retry["added"], 0);
+    assert_eq!(retry["rule_drafts"], json!([]));
+
+    assert_eq!(
+        alice.call("POST", "/api/rules", Some(json!({
+            "name":"Café rule","pattern":draft["description"],"operator":"equals","source_id":source,
+            "category_id":draft["category_id"],"label_ids":draft["label_ids"],"enabled":true
+        }))).await.0,
+        StatusCode::CREATED
+    );
+    let mut next = json!({"source_id":source,"csv":concat!(
+        "date,description,amount,external_id\n",
+        "2026-11-11,Café,-1.00,k\n",
+        "2026-11-12,CAFÉ,-2.00,l\n",
+    )});
+    let (_, preview) = alice
+        .call("POST", "/api/imports/preview", Some(next.clone()))
+        .await;
+    assert_eq!(preview["rows"][0]["rule_suggestions"]["category_id"], food);
+    next["rules_revision"] = preview["rules_revision"].clone();
+    let (status, outcome) = alice.call("POST", "/api/imports/commit", Some(next)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(outcome["added"], 2);
+    assert_eq!(outcome["rule_drafts"], json!([]));
+}
+
+#[tokio::test]
+async fn import_rule_patterns_require_consistent_confirmed_additions() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let food = classification_item(&mut alice, "category", "Food").await;
+    let shopping = classification_item(&mut alice, "category", "Shopping").await;
+    let label = classification_item(&mut alice, "label", "Weekend").await;
+    let (status, outcome) = alice.call("POST", "/api/imports/commit", Some(json!({
+        "csv":concat!(
+            "date,description,amount,external_id\n",
+            "2026-11-01,Market North 201,-1.00,a\n",
+            "2026-11-02,MARKET NORTH 202,-2.00,b\n",
+            "2026-11-03,POS MARKET NORTH,-3.00,c\n",
+            "2026-11-04,Corner Café 031,-4.00,d\n",
+            "2026-11-05,Corner Café 032,-5.00,e\n",
+            "2026-11-06,POS Corner Café,-6.00,f\n",
+            "2026-11-07,POS Market North returns,-7.00,g\n",
+        ),
+        "selected_records":[2,3,4,5,6,7],
+        "classifications":{
+            "2":{"category_id":food,"category_confirmed":true,"rule_pattern":"Market North"},
+            "3":{"category_id":food,"category_confirmed":true,"rule_pattern":"Market North","label_ids":[label]},
+            "4":{"category_id":food},
+            "5":{"category_id":food,"category_confirmed":true,"rule_pattern":"Corner Café"},
+            "6":{"category_id":food,"category_confirmed":true,"rule_pattern":"Corner Café"},
+            "7":{"category_id":shopping}
+        }
+    }))).await;
+    assert_eq!(status, StatusCode::OK);
+    let drafts = outcome["rule_drafts"].as_array().unwrap();
+    assert_eq!(drafts.len(), 1);
+    assert_eq!(drafts[0]["description"], "Market North");
+    assert_eq!(drafts[0]["operator"], "contains");
+    assert_eq!(drafts[0]["entry_count"], 3);
+    assert_eq!(drafts[0]["category_id"], food);
+    assert_eq!(drafts[0]["label_ids"], json!([]));
+}
+
+#[tokio::test]
 async fn rules_history_requires_fresh_review_and_preserves_existing_categories_and_labels() {
     let h = Harness::new().await;
     let mut alice = h.client("alice").await;

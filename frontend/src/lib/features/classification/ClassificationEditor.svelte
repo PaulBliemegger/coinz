@@ -10,6 +10,7 @@
     disabled = false,
     compactUncategorized = false,
     categoryFallback = 'Uncategorized',
+    categoryOnly = false,
     labelSearch = false,
     retainedCategoryId,
     retainedLabelIds = [],
@@ -25,6 +26,7 @@
     disabled?: boolean;
     compactUncategorized?: boolean;
     categoryFallback?: string;
+    categoryOnly?: boolean;
     labelSearch?: boolean;
     retainedCategoryId?: string;
     retainedLabelIds?: string[];
@@ -189,26 +191,28 @@
         </span>
       {/if}
     </button>
-    <div class="entry-labels">
-      {#each labels as item (item.id)}<LabelChip
-          {item}
+    {#if !categoryOnly}
+      <div class="entry-labels">
+        {#each labels as item (item.id)}<LabelChip
+            {item}
+            disabled={busy || disabled}
+            onremove={() => apply({ action: 'remove_labels', label_ids: [item.id] })}
+          />{/each}
+        <button
+          type="button"
+          class={labelSearch ? 'button quiet' : 'label-plus'}
+          bind:this={labelTrigger}
+          id={`${idPrefix}-labels`}
+          aria-label={`Add labels to ${name}`}
+          aria-expanded={mode === 'quick' || mode === 'labels'}
+          aria-controls={`${idPrefix}-picker`}
           disabled={busy || disabled}
-          onremove={() => apply({ action: 'remove_labels', label_ids: [item.id] })}
-        />{/each}
-      <button
-        type="button"
-        class={labelSearch ? 'button quiet' : 'label-plus'}
-        bind:this={labelTrigger}
-        id={`${idPrefix}-labels`}
-        aria-label={`Add labels to ${name}`}
-        aria-expanded={mode === 'quick' || mode === 'labels'}
-        aria-controls={`${idPrefix}-picker`}
-        disabled={busy || disabled}
-        onclick={() => open(labelSearch ? 'labels' : 'quick')}
-      >
-        {labelSearch ? '+ Add labels' : '+'}
-      </button>
-    </div>
+          onclick={() => open(labelSearch ? 'labels' : 'quick')}
+        >
+          {labelSearch ? '+ Add labels' : '+'}
+        </button>
+      </div>
+    {/if}
   </div>
   {#if mode}
     <section
@@ -272,7 +276,7 @@
             placeholder={mode === 'category' ? 'Find a category…' : 'Find a label…'}
           />
           <div class="classification-choices">
-            {#if mode === 'category' && categoryFallback
+            {#if mode === 'category' && !categoryOnly && categoryFallback
                 .toLocaleLowerCase()
                 .includes(search.trim().toLocaleLowerCase())}
               <button

@@ -20,6 +20,8 @@ export interface RuleSnapshot {
 }
 export interface RuleSeed {
   description: string;
+  operator?: RuleOperator;
+  source_id?: string | null;
   category_id: string | null;
   label_ids: string[];
 }
@@ -43,6 +45,14 @@ export interface RuleExample {
   description: string;
   date: string;
   amount_cents: string;
+}
+export interface ImportRuleDraft extends RuleSeed {
+  source_id: string | null;
+  entry_count: number;
+  examples: RuleExample[];
+}
+export function importRuleDraftKey(draft: ImportRuleDraft): string {
+  return `${draft.operator ?? 'equals'}:${draft.description}`;
 }
 export const operatorNames: Record<RuleOperator, string> = {
   contains: 'contains',

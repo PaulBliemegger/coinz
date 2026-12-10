@@ -3,6 +3,7 @@ pub mod history;
 mod parse;
 pub mod portable;
 pub mod profiles;
+mod rule_drafts;
 
 use crate::{
     AppState, auth,
@@ -59,7 +60,7 @@ impl Decision {
     }
 }
 
-#[derive(Serialize, FromRow)]
+#[derive(Clone, Serialize, FromRow)]
 struct Candidate {
     id: String,
     date: String,
@@ -211,7 +212,8 @@ async fn classify(
                 input
                     .descriptions
                     .get(&row.record)
-                    .unwrap_or(&row.description),
+                    .unwrap_or(&row.description)
+                    .trim(),
                 input.source_id.as_deref(),
             )
         } else {
@@ -312,6 +314,7 @@ pub struct Outcome {
     excluded: usize,
     income_cents: String,
     spending_cents: String,
+    rule_drafts: Vec<rule_drafts::RuleDraft>,
 }
 
 pub async fn commit(
@@ -384,6 +387,7 @@ pub async fn commit(
         excluded: 0,
         income_cents: String::new(),
         spending_cents: String::new(),
+        rule_drafts: Vec::new(),
     };
     let filename = history::filename(input.filename.as_deref())?;
     let dates: Vec<_> = preview
@@ -396,6 +400,7 @@ pub async fn commit(
         .bind(&batch).bind(&user.id).bind(&input.source_id).bind(filename).bind(dates.iter().min().copied()).bind(dates.iter().max().copied()).bind(&snapshot).execute(&mut *tx).await?;
     let mut income = Vec::new();
     let mut spending = Vec::new();
+    let mut added_entries = Vec::new();
     for item in preview.rows {
         let row = item.row;
         if selected
@@ -494,29 +499,42 @@ pub async fn commit(
                 };
                 let origin = row.portable.as_ref().map_or("csv", |m| m.origin.as_str());
                 sqlx::query("INSERT INTO transactions(id,user_id,source_id,date,description,amount_cents,origin) VALUES(?,?,?,?,?,?,?)")
-                    .bind(&id).bind(&user.id).bind(&source).bind(&row.date).bind(description).bind(row.cents).bind(origin).execute(&mut *tx).await?;
+                    .bind(&id).bind(&user.id).bind(&source).bind(&row.date).bind(&description).bind(row.cents).bind(origin).execute(&mut *tx).await?;
                 if let Some(metadata) = &row.portable {
                     portable::apply(&mut tx, &user.id, &id, metadata).await?;
-                } else if let Some(draft) = input.classifications.get(&row.record) {
-                    classification::apply(&mut tx, &user.id, &id, draft).await?;
-                } else if input.rules_revision.is_some() {
+                } else {
                     let suggestions = &item.rule_suggestions;
-                    if suggestions.conflict {
-                        return Err(AppError::invalid(
-                            "Rules suggest different categories. Choose a category in review.",
-                        ));
-                    }
-                    crate::classification::set_category(
-                        &mut tx,
-                        &user.id,
-                        &id,
-                        suggestions.category_id.as_deref(),
-                    )
-                    .await?;
-                    for label in &suggestions.label_ids {
-                        crate::classification::change_label(&mut tx, &user.id, &id, label, true)
-                            .await?;
-                    }
+                    let classification = input.classifications.get(&row.record);
+                    let (category_id, label_ids) = if let Some(draft) = classification {
+                        (draft.category_id.as_deref(), draft.label_ids.as_slice())
+                    } else if input.rules_revision.is_some() {
+                        if suggestions.conflict {
+                            return Err(AppError::invalid(
+                                "Rules suggest different categories. Choose a category in review.",
+                            ));
+                        }
+                        (
+                            suggestions.category_id.as_deref(),
+                            suggestions.label_ids.as_slice(),
+                        )
+                    } else {
+                        (None, &[][..])
+                    };
+                    classification::apply(&mut tx, &user.id, &id, category_id, label_ids).await?;
+                    added_entries.push(rule_drafts::AddedEntry {
+                        example: Candidate {
+                            id: id.clone(),
+                            date: row.date.clone(),
+                            description,
+                            amount_cents: row.cents.to_string(),
+                        },
+                        category_id: category_id.map(str::to_owned),
+                        label_ids: label_ids.to_vec(),
+                        rule_pattern: classification
+                            .and_then(|draft| draft.rule_pattern.as_deref())
+                            .map(str::trim),
+                        suggestions: item.rule_suggestions,
+                    });
                 }
                 // Initial assignments are part of the import, not subsequent edits.
                 history::link(&mut tx, &batch, &user.id, &id, "added").await?;
@@ -562,6 +580,7 @@ pub async fn commit(
     .bind(&user.id)
     .execute(&mut *tx)
     .await?;
+    outcome.rule_drafts = rule_drafts::build(&added_entries, input.source_id.as_deref());
     tx.commit().await?;
     Ok(Json(outcome))
 }

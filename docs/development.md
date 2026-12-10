@@ -147,6 +147,12 @@ Do not bypass checksum validation or delete migration metadata.
 
 ## Verification status
 
+2026-12-08, CSV review groups and rule drafts. Formatting, lint, Rust and
+frontend tests, frontend type checks, and both production builds passed.
+Playwright ran separately with localhost access and passed all 48 desktop and
+phone journeys using temporary synthetic databases. The group review and
+category picker were visually reviewed at both widths.
+
 Snapshot, 2026-11-24: after the clean schema reset, the owner confirmed the local
 app works and the tests passed. Earlier owner-run checks also covered CSV and
 settings JSON restoration. The agent-run baseline checks passed formatting/lint,

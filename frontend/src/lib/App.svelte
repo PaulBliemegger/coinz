@@ -1,10 +1,14 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import SettingsPortability from '#lib/features/settings/SettingsPortability.svelte';
   import '#lib/features/classification/classification.css';
   import '#lib/features/rules/rules.css';
   import RuleEditor from '#lib/features/rules/RuleEditor.svelte';
-  import type { RuleSeed } from '#lib/features/rules/types.ts';
+  import {
+    importRuleDraftKey,
+    type ImportRuleDraft,
+    type RuleSeed,
+  } from '#lib/features/rules/types.ts';
   import ClassificationManager from '#lib/features/classification/ClassificationManager.svelte';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
   import { goto, pushState } from '$app/navigation';
@@ -19,6 +23,7 @@
     type User,
     type Transaction,
   } from '#lib/api.ts';
+  import ImportRuleDrafts from '#lib/features/imports/ImportRuleDrafts.svelte';
   import ImportDialog from '#lib/features/imports/ImportDialog.svelte';
   import EntriesWorkspace from '#lib/features/ledger/EntriesWorkspace.svelte';
   import TransactionEditor from '#lib/features/ledger/TransactionEditor.svelte';
@@ -48,6 +53,25 @@
   let notice = $state('');
   let importReceipt = $state('');
   let importedBatch = $state('');
+  let importRuleDrafts = $state<ImportRuleDraft[]>([]);
+  let editingImportDraft = $state<string | null>(null);
+  let importRuleStatus = $state('');
+  let importStatusElement = $state<HTMLElement>();
+  let importReceiptHeading = $state<HTMLHeadingElement>();
+
+  function resetImportReceipt() {
+    importReceipt = '';
+    importRuleDrafts = [];
+    importRuleStatus = '';
+    editingImportDraft = null;
+  }
+
+  async function removeImportDraft(key: string, saved: boolean) {
+    importRuleDrafts = importRuleDrafts.filter((draft) => importRuleDraftKey(draft) !== key);
+    importRuleStatus = saved ? 'Rule saved.' : 'Rule draft dismissed.';
+    await tick();
+    importStatusElement?.focus();
+  }
   let sources = $state<Source[]>([]);
   let catalog = $state<ClassificationCatalog>({ categories: [], labels: [], setup_complete: true });
   let entryOpen = $state(false);
@@ -92,6 +116,7 @@
     }
   });
   function openImport() {
+    resetImportReceipt();
     importTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // Keep the originating view mounted so its month and filters survive the import.
     pushState(resolve('/imports/new'), { importWorkspace: true });
@@ -159,8 +184,8 @@
     recordedRuleSeed = null;
     entryOpen = false;
     notice = '';
-    importReceipt = '';
     importedBatch = '';
+    resetImportReceipt();
     loading = false;
     error = 'Your session has ended. Please log in again.';
   }
@@ -225,6 +250,8 @@
       catalog = { categories: [], labels: [], setup_complete: true };
 
       notice = '';
+      importedBatch = '';
+      resetImportReceipt();
       await bootstrap();
     } catch (cause) {
       error = message(cause);
@@ -374,15 +401,35 @@
     </header>
     <main class="notebook" class:import-page={importOpen} aria-busy={loading}>
       {#if importOpen && importReceipt}
-        <h1>Import complete</h1>
+        <h1 bind:this={importReceiptHeading} tabindex="-1">Import complete</h1>
         <p class="notice" role="status">{importReceipt}</p>
-        {#if importedBatch}<a
-            class="button primary"
-            href={resolve(`/entries?import_batch=${encodeURIComponent(importedBatch)}`)}
-          >
-            View imported entries
-          </a>{/if}
-        <a class="button" href={resolve('/imports')}>View import history</a>
+        <div class="import-receipt-actions">
+          {#if importedBatch}
+            <a
+              class="button primary"
+              data-sveltekit-reload={view === 'entries'}
+              href={resolve(`/entries?import_batch=${encodeURIComponent(importedBatch)}`)}
+            >
+              View imported entries
+            </a>
+          {/if}
+          <a class="button" href={resolve('/imports')}>View import history</a>
+        </div>
+        <p bind:this={importStatusElement} role="status" tabindex="-1" hidden={!importRuleStatus}>
+          {importRuleStatus}
+        </p>
+        {#if importRuleDrafts.length}
+          <ImportRuleDrafts
+            drafts={importRuleDrafts}
+            {catalog}
+            {sources}
+            onedit={(draft) => {
+              editingImportDraft = importRuleDraftKey(draft);
+              ruleSeed = draft;
+            }}
+            ondismiss={(draft) => void removeImportDraft(importRuleDraftKey(draft), false)}
+          />
+        {/if}
       {:else if importOpen}
         <ImportDialog
           {sources}
@@ -396,10 +443,13 @@
           onimported={async (result) => {
             const summary = `${result.added} added, ${result.matched} matched, ${result.known} already processed, ${result.excluded} left for later.`;
             importedBatch = result.added > 0 ? result.batch_id : '';
-            if (view === 'new-import') {
+            notice = `Import complete: ${summary}`;
+            importRuleDrafts = result.rule_drafts ?? [];
+            if (view === 'new-import' || importRuleDrafts.length) {
               importReceipt = summary;
+              await tick();
+              importReceiptHeading?.focus();
             } else {
-              notice = `Import complete: ${summary}`;
               closeImport();
             }
             await loadData();
@@ -570,7 +620,10 @@
     oncancel={(event) => {
       if (ruleBusy) event.preventDefault();
     }}
-    onclose={() => (ruleSeed = null)}
+    onclose={() => {
+      ruleSeed = null;
+      editingImportDraft = null;
+    }}
   >
     <RuleEditor
       {catalog}
@@ -579,7 +632,10 @@
       oncatalogchanged={reloadCatalog}
       onunauthorized={sessionExpired}
       onclose={() => ruleDialog?.close()}
-      onsaved={() => changed('Rule saved. Existing entries stay unchanged.')}
+      onsaved={async () => {
+        if (editingImportDraft !== null) await removeImportDraft(editingImportDraft, true);
+        else await changed('Rule saved. Existing entries stay unchanged.');
+      }}
       onbusy={(value) => (ruleBusy = value)}
     />
   </dialog>
@@ -632,6 +688,11 @@
   }
   .import-page {
     max-width: 76rem;
+  }
+  .import-receipt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
   .user-menu {
     position: relative;

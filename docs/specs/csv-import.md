@@ -139,13 +139,19 @@ An empty selection is a valid no-op for new rows. If selection is omitted, exist
 whole-file validation and automatic inclusion of new rows apply.
 
 Return `{ added, matched, skipped, known, excluded, income_cents, spending_cents,
-latest_month, batch_id }`. `excluded` counts non-known rows left out by explicit selection;
+latest_month, batch_id, rule_drafts }`. See [rule drafts](labeling-rules.md#rule-drafts-from-imports)
+for eligibility and receipt actions. `excluded` counts non-known rows left out by explicit selection;
 selected-addition totals are calculated by the server with checked integer cents.
-The month is the latest newly added entry's month or null. The UI refreshes the
-current view without changing its period or source scope. Refresh failure
-after success must not suggest resubmitting the mutation.
+The month is the latest newly added entry's month or null. The UI accepts older
+receipts without rule drafts and refreshes the current view without changing its
+period or source scope. Once the server confirms the commit, a receipt or refresh
+error still reports the completed import and directs the user to history.
 
 ## Review interface
+
+Use [Suggested groups](labeling-rules.md#import-review-and-consistency) during
+review to classify selected uncategorized entries that share a description
+phrase. The same section explains how existing rules suggest classifications.
 
 After a successful import, **View imported entries** opens Transactions scoped
 to the entries newly added by that batch. Existing matched entries are not part

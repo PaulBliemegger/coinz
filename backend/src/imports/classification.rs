@@ -9,11 +9,12 @@ use sqlx::SqliteConnection;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Draft {
-    category_id: Option<String>,
+    pub(super) category_id: Option<String>,
     #[serde(default)]
-    label_ids: Vec<String>,
+    pub(super) label_ids: Vec<String>,
     #[serde(default)]
     category_confirmed: bool,
+    pub(super) rule_pattern: Option<String>,
     #[serde(default, rename = "labels_confirmed")]
     _labels_confirmed: bool,
 }
@@ -72,6 +73,14 @@ pub(super) async fn validate(
                 "Rules suggest different categories. Choose one, including Uncategorized if appropriate.",
             ));
         }
+        if let Some(pattern) = &draft.rule_pattern {
+            crate::domain::text(pattern, "Rule pattern", 200)?;
+            if !draft.category_confirmed || draft.category_id.is_none() {
+                return Err(AppError::invalid(
+                    "Choose a category for this rule pattern.",
+                ));
+            }
+        }
         classification::validate_ids(&draft.label_ids, true)?;
         if let Some(id) = &draft.category_id {
             classification::owned_item(conn, owner, id, Kind::Category).await?;
@@ -87,10 +96,13 @@ pub(super) async fn apply(
     conn: &mut SqliteConnection,
     owner: &str,
     entry: &str,
-    draft: &Draft,
+    category_id: Option<&str>,
+    label_ids: &[String],
 ) -> Result<()> {
-    classification::set_category(conn, owner, entry, draft.category_id.as_deref()).await?;
-    for id in &draft.label_ids {
+    if category_id.is_some() {
+        classification::set_category(conn, owner, entry, category_id).await?;
+    }
+    for id in label_ids {
         classification::change_label(conn, owner, entry, id, true).await?;
     }
     Ok(())

@@ -12,6 +12,8 @@
   } from '#lib/api.ts';
   import type { RuleSuggestions } from '#lib/features/rules/types.ts';
   import { money } from '#lib/money.ts';
+  import ImportPatterns from './ImportPatterns.svelte';
+  import { importPatterns, type ImportPattern } from './patterns.ts';
   import ImportMapping from './ImportMapping.svelte';
   import ImportReviewRow from './ImportReviewRow.svelte';
   import { descriptionHeaders } from './layout.ts';
@@ -67,6 +69,9 @@
   let discardedClassifications = $state<Record<number, boolean>>({});
   let classificationRecords = $state<number[]>([]);
   let bulkAction = $state('');
+  let patternStatus = $state('');
+  let patternBusy = $state(false);
+  let patternStatusElement = $state<HTMLElement>();
   let bulkCategory = $state('');
   let bulkLabels = $state<string[]>([]);
   let descriptions = $state<Record<number, string>>({});
@@ -81,6 +86,7 @@
   }>();
   let savedProfileName = $state('');
   let commitUncertain = $state(false);
+  let confirmedReceipt = $state<ImportOutcome | null>(null);
   let loadingProfiles = $state(true);
   let readingFile = $state(false);
   let checkingFile = $state(false);
@@ -113,7 +119,11 @@
   let busy = $state(false);
   let error = $state('');
   const working = $derived(
-    busy || mappingSaving || classificationRecords.length > 0 || suggestionRecords.length > 0,
+    busy ||
+      mappingSaving ||
+      patternBusy ||
+      classificationRecords.length > 0 ||
+      suggestionRecords.length > 0,
   );
   let selected = $state<number[]>([]);
   let editingRecords = $state<number[]>([]);
@@ -144,12 +154,29 @@
     bulkAction = '';
     bulkLabels = [];
   }
+  async function applyPattern(pattern: ImportPattern, categoryId: string) {
+    const next = { ...classifications };
+    for (const row of pattern.rows) {
+      next[row.record] = {
+        ...updateClassificationDraft(next[row.record], {
+          action: 'set_category',
+          category_id: categoryId,
+        }),
+        rule_pattern: pattern.phrase,
+      };
+    }
+    classifications = next;
+    patternStatus = `Category applied to ${pattern.rows.length} entries matching “${pattern.phrase}”.`;
+    await tick();
+    patternStatusElement?.focus();
+  }
   function setEditing(record: number, editing: boolean) {
     editingRecords = editing
       ? [...new Set([...editingRecords, record])]
       : editingRecords.filter((id) => id !== record);
   }
   const selection = $derived(importSelection(displayRows, selected, decisions));
+  const patterns = $derived(nativeFile ? [] : importPatterns(selection.additions, classifications));
   const ruleConflicts = $derived(
     selection.additions.filter(
       (row) => row.rule_suggestions?.conflict && !classifications[row.record]?.category_confirmed,
@@ -349,6 +376,7 @@
     );
     discardedClassifications = {};
     bulkAction = '';
+    patternStatus = '';
     discardedDescriptions = {};
     decisions = {};
     reviewed = {
@@ -472,11 +500,12 @@
   }
 
   async function commit() {
-    if (commitUncertain) return;
+    if (commitUncertain || confirmedReceipt) return;
     busy = true;
     error = '';
+    let result: ImportOutcome | undefined;
     try {
-      const result = await api<ImportOutcome>(
+      result = await api<ImportOutcome>(
         nativeFile ? '/imports/restore/commit' : '/imports/commit',
         'POST',
         {
@@ -496,11 +525,13 @@
           decisions: selection.decisions,
         },
       );
-      // Import succeeded. Refresh errors must never invite a duplicate submission.
-
       await onimported(result, sourceId);
     } catch (cause) {
-      if (!(cause instanceof ApiError) || cause.status === 0 || cause.status >= 500) {
+      if (result) {
+        confirmedReceipt = result;
+        await tick();
+        document.getElementById(`${formId}-commit-receipt`)?.focus();
+      } else if (!(cause instanceof ApiError) || cause.status === 0 || cause.status >= 500) {
         commitUncertain = true;
         await tick();
         document.getElementById(`${formId}-commit-uncertain`)?.focus();
@@ -523,6 +554,7 @@
       disabled={working}
       onclick={() => {
         if (
+          confirmedReceipt ||
           !file ||
           allKnown ||
           window.confirm('Leave import and discard the current file and review?')
@@ -534,12 +566,17 @@
       Close
     </button>
   </div>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if confirmedReceipt}
+    <div class="notice" role="status" id={`${formId}-commit-receipt`} tabindex="-1">
+      <p>Import complete. Open import history to see the saved batch.</p>
+      <a class="button" href={resolve('/imports')}>View import history</a>
+    </div>
+  {:else if error}<p class="error" role="alert">{error}</p>{/if}
   {#snippet stageLabel(number: number, label: string)}
     <span class="stage-number" aria-hidden="true">{number}</span>
     <span>{label}</span>
   {/snippet}
-  <ol class="stages" role="list" aria-label="Import stages">
+  <ol class="stages" role="list" aria-label="Import stages" hidden={confirmedReceipt !== null}>
     <li aria-current={!mapping && !reviewing ? 'step' : undefined}>
       {#if mapping || reviewing}
         <button type="button" class="stage" disabled={working} onclick={backToFile}>
@@ -568,7 +605,7 @@
       {/if}
     </li>
   </ol>
-  {#if mapping}
+  {#if !confirmedReceipt && mapping}
     <div class="review-scroll">
       <p class="muted">
         {file?.name} · {nativeFile
@@ -590,7 +627,7 @@
         }}
       />
     </div>
-  {:else if !reviewing}
+  {:else if !confirmedReceipt && !reviewing}
     <p>Choose a reusable layout, or map your CSV columns to Date, Amount, and Description.</p>
     {#if newSource}
       <form onsubmit={createSource}>
@@ -758,7 +795,7 @@
       </form>
     {/if}
   {/if}
-  {#if rows}
+  {#if rows && !confirmedReceipt}
     <div class="review-body" hidden={!reviewing}>
       <div class="review-scroll">
         <h3 bind:this={previewHeading} tabindex="-1">Review {rows.length} entries</h3>
@@ -784,7 +821,7 @@
             onediting={(editing) => setEditing(row.record, editing)}
             selected={selected.includes(row.record)}
             choice={decisions[row.record] ?? ''}
-            {busy}
+            busy={busy || patternBusy}
             onselect={(checked) => select(row.record, checked)}
             onchoice={(choice) => decide(row.record, choice)}
           />
@@ -814,6 +851,19 @@
             <p class="muted">Add a description here to make an entry eligible.</p>
             {#each rowsToFix as row (row.record)}{@render reviewRow(row)}{/each}
           </section>
+        {/if}
+        <p bind:this={patternStatusElement} role="status" tabindex="-1" hidden={!patternStatus}>
+          {patternStatus}
+        </p>
+        {#if patterns.length}
+          <ImportPatterns
+            {patterns}
+            {catalog}
+            {oncatalogchanged}
+            onbusy={(value) => (patternBusy = value)}
+            disabled={working || editingRecords.length > 0}
+            onapply={applyPattern}
+          />
         {/if}
         {#if !allKnown && eligible.length}
           <div class="group-heading select-heading">
@@ -1040,6 +1090,9 @@
   }
   .import-workspace > form {
     max-width: 52rem;
+  }
+  .stages[hidden] {
+    display: none;
   }
   .stages {
     display: grid;

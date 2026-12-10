@@ -1,4 +1,4 @@
-import type { RuleSuggestions } from '#lib/features/rules/types.ts';
+import type { ImportRuleDraft, RuleSuggestions } from '#lib/features/rules/types.ts';
 import type { ClassificationItem } from '#lib/features/classification/types.ts';
 export interface User {
   id: string;
@@ -63,6 +63,7 @@ export interface ImportOutcome {
   excluded: number;
   income_cents: string;
   spending_cents: string;
+  rule_drafts?: ImportRuleDraft[];
 }
 
 export interface Provenance {

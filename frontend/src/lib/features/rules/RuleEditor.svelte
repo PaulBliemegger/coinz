@@ -65,12 +65,16 @@
   const previewKey = $derived(JSON.stringify(definition));
   let shownKey = $state('');
   onMount(() => {
-    name = initial?.name ?? seed?.description.slice(0, 60) ?? '';
+    name =
+      initial?.name ??
+      Array.from(seed?.description ?? '')
+        .slice(0, 60)
+        .join('');
     pattern = initial?.pattern ?? seed?.description ?? '';
-    operator = initial?.operator ?? (seed ? 'equals' : 'contains');
+    operator = initial?.operator ?? seed?.operator ?? (seed ? 'equals' : 'contains');
     categoryId = initial?.category_id ?? seed?.category_id ?? '';
     labelIds = [...(initial?.label_ids ?? seed?.label_ids ?? [])];
-    sourceId = initial?.source_id ?? '';
+    sourceId = initial?.source_id ?? seed?.source_id ?? '';
     enabled = initial?.enabled ?? true;
   });
   async function classify(change: ClassificationChange) {

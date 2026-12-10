@@ -120,4 +120,37 @@ test('CSV import works without creating or choosing a source', async ({ page }, 
     .click();
   await expect(page).toHaveURL(/\/entries\?import_batch=/);
   await expect(page.getByText('1 matching', { exact: true })).toBeVisible();
+
+  const firstBatch = new URL(page.url()).searchParams.get('import_batch');
+  await page.getByRole('checkbox', { name: 'Select displayed entries', exact: true }).check();
+  await page.getByRole('button', { name: 'Delete selected entries', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete 1 entry', exact: true }).click();
+  await expect(page.getByText('0 matching', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await dialog.getByLabel('CSV file').setInputFiles(file);
+  await picker.selectOption(profileId);
+  await dialog.getByRole('button', { name: 'Review entries', exact: true }).click();
+  await expect(commit).toBeEnabled();
+  await page.route(
+    '**/api/imports/commit',
+    async (route) => {
+      const response = await route.fetch();
+      expect(response.ok()).toBeTruthy();
+      const { rule_drafts, ...legacyReceipt } = await response.json();
+      expect(rule_drafts).toEqual([]);
+      await route.fulfill({ response, json: legacyReceipt });
+    },
+    { times: 1 },
+  );
+  await commit.click();
+  await expect(dialog).not.toBeVisible();
+  await page.getByRole('link', { name: 'View imported entries', exact: true }).click();
+  await expect(page.getByText('1 matching', { exact: true })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('import_batch')).not.toBe(firstBatch);
+  const reimported = await (
+    await page.request.get('/api/entries?q=Standalone%20source-less%20fixture')
+  ).json();
+  expect(reimported.entries).toHaveLength(1);
+  expect(reimported.entries[0].id).not.toBe(entries.entries[0].id);
 });

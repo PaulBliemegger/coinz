@@ -32,6 +32,23 @@ currency. Bank sync, transfer/refund semantics, recurring plans and file-managed
 YAML profiles remain deferred. See [product scope](docs/product.md) and the
 [feature specifications](docs/specs/README.md) for boundaries and behavior.
 
+## Review a CSV import
+
+1. Open **Transactions → Import CSV**. Choose a saved profile or map Date, Amount,
+   and Description, then choose **Review entries**.
+2. Check any possible duplicates and the category or label suggestions from
+   existing rules.
+3. If you see **Suggested groups**, open one to inspect the entries that share
+   a phrase. Choose or create a category to assign it to the whole group.
+4. Import the selected entries. On the receipt, open any rule draft you want to
+   reuse, preview its matches, and save it for future suggestions.
+
+To try a group, use two uncategorized rows on different dates with descriptions
+like `MARKET NORTH 201` and `MARKET NORTH 202`. See the
+[synthetic example files](examples/imports/README.md) for CSV layouts and the
+[labeling rules spec](docs/specs/labeling-rules.md#import-review-and-consistency)
+for the exact grouping and rule behavior.
+
 ## Docker setup
 
 Requirements: Docker Engine with the Compose and Buildx plugins. From the

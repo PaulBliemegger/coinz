@@ -125,10 +125,9 @@ remains a separate operational backup concern. See [entry export and reimport](s
 
 ## Next steps and deferred work
 
-For the v1 interface pass, finish ledger actions and review
-[rule suggestions](specs/labeling-rules.md#suggestion-semantics), including
-draft rule proposals after import. Then reduce overlap between Overview and
-Trends, simplify budget edits, and give Appearance and Export/Restore clearer
+The v1 interface pass includes ledger actions and [group classification and rule drafts from
+imports](specs/labeling-rules.md#rule-drafts-from-imports). Next, reduce overlap
+between Overview and Trends, simplify budget edits, and give Appearance and Export/Restore clearer
 homes. Apply the [visual refresh](design.md#evolution) across those flows,
 including selectable palettes.
 
