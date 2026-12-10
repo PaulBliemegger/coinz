@@ -10,12 +10,30 @@ Use a fresh source for this version of the demo. Its `demo-v2-` IDs differ from
 the old 16-entry example, so importing it alongside the old file does not replace
 or deduplicate the earlier dataset. No existing user data is reset automatically.
 
+## Try settings restoration and column mapping
+
+In a synthetic **empty account**, choose Settings → Your data → Settings JSON
+file, select [demo-settings.json](demo-settings.json), and preview and restore it.
+The preview shows 5 categories, 4 labels, 1 source, 2 profiles and 5 rules;
+there are no budgets or receipt links. Settings restoration cannot merge into
+an account that already has entries or setup. These files are synthetic examples,
+not an export of an account or a matching portable entry snapshot.
+
+Import [demo.csv](demo.csv) using the restored `Synthetic demo source` and
+`Demo CSV` profile. The restored rules suggest the classifications described
+below. Alternatively, import [demo-mapping.csv](demo-mapping.csv) with the
+`Demo composed description` profile to exercise multiple description columns:
+its first description becomes `Morgenrot coffee — Flat white — Table 4`, and
+the second skips the blank detail. These two rows are separate synthetic entries,
+not duplicates of the main demo. Review before committing.
+
 ## Try the full flow
 
-1. In Organize, choose useful default categories and labels, or create your own.
+1. If you did not restore the example settings, in Organize choose useful default categories and labels, or create your own.
    Create a `Salzburg weekend` label if you want to explore that occasion later.
-2. In Organize → Rules, create any of these optional rules. Use **description
-   contains** with the literal text below. Leave the source restriction unset.
+2. The example settings include these rules. If setting up manually, create any
+   of them in Organize → Rules using **description contains** with the literal
+   text below. Leave the source restriction unset.
 
    | Description contains | Category | Labels |
    | --- | --- | --- |
@@ -25,7 +43,7 @@ or deduplicate the earlier dataset. No existing user data is reset automatically
    | `subscription` | Leisure | Subscription |
    | `Salzburg` | Vacation | Salzburg weekend |
 
-3. Import `demo.csv`. Create a source and profile, mapping Date → `date`,
+3. Import `demo.csv`. If setting up manually, create a source and profile, mapping Date → `date`,
    Amount → `amount`, Description → `description`, and optional transaction ID →
    `external_id`. Default comma/ISO-date/decimal-point settings fit this file.
 4. Review suggested classifications. Some entries deliberately remain

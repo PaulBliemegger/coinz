@@ -1,0 +1,171 @@
+{
+  "format": "coinz-settings",
+  "version": 1,
+  "setup_complete": true,
+  "classifications": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "category",
+      "name": "Eating out",
+      "color": "clay",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "category",
+      "name": "Groceries",
+      "color": "sage",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "category",
+      "name": "Housing",
+      "color": "sand",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "kind": "category",
+      "name": "Leisure",
+      "color": "lavender",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "kind": "category",
+      "name": "Vacation",
+      "color": "blue",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "kind": "label",
+      "name": "Discretionary",
+      "color": "clay",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "kind": "label",
+      "name": "Essential",
+      "color": "sage",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "kind": "label",
+      "name": "Subscription",
+      "color": "lavender",
+      "archived": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "kind": "label",
+      "name": "Salzburg weekend",
+      "color": "blue",
+      "archived": false
+    }
+  ],
+  "sources": [
+    {
+      "id": "00000000-0000-4000-8000-000000000010",
+      "name": "Synthetic demo source"
+    }
+  ],
+  "profiles": [
+    {
+      "name": "Demo CSV",
+      "layout": {
+        "date": "date",
+        "amount": "amount",
+        "description": "description",
+        "external_id": "external_id",
+        "delimiter": ",",
+        "date_format": "YYYY-MM-DD",
+        "decimal": ".",
+        "grouping": ""
+      }
+    },
+    {
+      "name": "Demo composed description",
+      "layout": {
+        "date": "date",
+        "amount": "amount",
+        "description": "merchant",
+        "external_id": "external_id",
+        "delimiter": ",",
+        "date_format": "YYYY-MM-DD",
+        "decimal": ".",
+        "grouping": "",
+        "description_extra": [
+          "detail",
+          "reference"
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "name": "Morgenrot coffee",
+      "operator": "contains",
+      "pattern": "Morgenrot coffee",
+      "source_id": null,
+      "category_id": "00000000-0000-4000-8000-000000000001",
+      "label_ids": [
+        "00000000-0000-4000-8000-000000000006"
+      ],
+      "enabled": true,
+      "pause_reason": null
+    },
+    {
+      "name": "Stadtmarkt Lebensmittel",
+      "operator": "contains",
+      "pattern": "Stadtmarkt Lebensmittel",
+      "source_id": null,
+      "category_id": "00000000-0000-4000-8000-000000000002",
+      "label_ids": [
+        "00000000-0000-4000-8000-000000000007"
+      ],
+      "enabled": true,
+      "pause_reason": null
+    },
+    {
+      "name": "Rent and service charges",
+      "operator": "contains",
+      "pattern": "Rent and service charges",
+      "source_id": null,
+      "category_id": "00000000-0000-4000-8000-000000000003",
+      "label_ids": [
+        "00000000-0000-4000-8000-000000000007"
+      ],
+      "enabled": true,
+      "pause_reason": null
+    },
+    {
+      "name": "subscription",
+      "operator": "contains",
+      "pattern": "subscription",
+      "source_id": null,
+      "category_id": "00000000-0000-4000-8000-000000000004",
+      "label_ids": [
+        "00000000-0000-4000-8000-000000000008"
+      ],
+      "enabled": true,
+      "pause_reason": null
+    },
+    {
+      "name": "Salzburg",
+      "operator": "contains",
+      "pattern": "Salzburg",
+      "source_id": null,
+      "category_id": "00000000-0000-4000-8000-000000000005",
+      "label_ids": [
+        "00000000-0000-4000-8000-000000000009"
+      ],
+      "enabled": true,
+      "pause_reason": null
+    }
+  ],
+  "budgets": []
+}

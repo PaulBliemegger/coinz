@@ -4802,6 +4802,60 @@ fn settings_fixture() -> Value {
 }
 
 #[tokio::test]
+async fn example_settings_restore_and_map_both_example_csvs() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let settings: Value =
+        serde_json::from_str(include_str!("../../examples/imports/demo-settings.json")).unwrap();
+    let (status, summary) = alice
+        .call(
+            "POST",
+            "/api/settings/restore/preview",
+            Some(settings.clone()),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{summary}");
+    assert_eq!(
+        summary,
+        json!({"categories":5,"labels":4,"sources":1,"profiles":2,"rules":5,"budgets":0,"receipt_links":0})
+    );
+    assert_eq!(
+        alice
+            .call("POST", "/api/settings/restore/commit", Some(settings))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let sources = alice.call("GET", "/api/sources", None).await.1;
+    let profiles = alice.call("GET", "/api/imports/profiles", None).await.1;
+    for (name, csv, count, description) in [
+        (
+            "Demo CSV",
+            include_str!("../../examples/imports/demo.csv"),
+            106,
+            "SEPA CREDIT Studio North payroll / monthly salary",
+        ),
+        (
+            "Demo composed description",
+            include_str!("../../examples/imports/demo-mapping.csv"),
+            2,
+            "Morgenrot coffee — Flat white — Table 4",
+        ),
+    ] {
+        let profile = profiles
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["name"] == name)
+            .unwrap();
+        let (status, preview) = alice.call("POST", "/api/imports/preview", Some(json!({"source_id":sources[0]["id"],"csv":csv,"profile_id":profile["id"],"profile_revision":profile["revision"],"selected_records":[]}))).await;
+        assert_eq!(status, StatusCode::OK, "{preview}");
+        assert_eq!(preview["rows"].as_array().unwrap().len(), count);
+        assert_eq!(preview["rows"][0]["description"], description);
+    }
+}
+
+#[tokio::test]
 async fn settings_restore_round_trip_relationships_receipts_and_user_isolation() {
     let original = Harness::new().await;
     let mut alice = original.client("alice").await;
