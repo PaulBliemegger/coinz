@@ -244,7 +244,7 @@
   }
   .month-option[aria-pressed='true'] {
     background: var(--accent);
-    color: light-dark(#fffaf4, #302016);
+    color: var(--accent-text);
   }
   .month-option[aria-pressed='true']:hover {
     background: var(--accent-hover);

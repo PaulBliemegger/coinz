@@ -240,3 +240,19 @@ and `light-dark()` tokens follow OS changes immediately in System mode, includin
 native inputs and dialogs. Overrides remain independent of OS changes and persist
 across reloads when storage is available. No financial or authentication data is
 stored with the preference. Backend figures and APIs are unaffected.
+
+The color palette is an independent browser preference. On the first authenticated
+visit without a valid palette preference, the picker previews five choices:
+Sage / Chalk, Slate / Mist, Lavender / Graphite, Sand / Olive, and Clay / Mushroom.
+Confirm the preview or continue with Sage / Chalk, the default. Escape also
+continues with the default. Settings changes the palette immediately.
+
+The browser stores the palette ID in `coinz.palette` and applies it before first
+paint on reload. Changing this ID keeps the System, Light, or Dark
+choice. For example, Clay / Mushroom in System mode follows device changes,
+and switching to Lavender / Graphite under a Dark override keeps it dark.
+Invalid IDs fall back to Sage / Chalk and reopen the first-visit picker.
+When storage is unreadable, Sage / Chalk applies and the app opens normally.
+Settings can still apply a choice for the current page session.
+The desktop and phone journeys in `frontend/e2e/palette.spec.ts` exercise these
+paths. The [design guide](../design.md#evolution) links to the color and mark references.

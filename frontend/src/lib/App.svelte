@@ -1,5 +1,14 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import PaletteSelect from '#lib/features/settings/PaletteSelect.svelte';
+  import CoinMark from '#lib/components/CoinMark.svelte';
+  import {
+    applyPalette,
+    defaultPalette,
+    loadPalette,
+    savePalette,
+    type Palette,
+  } from '#lib/palette.ts';
   import SettingsPortability from '#lib/features/settings/SettingsPortability.svelte';
   import '#lib/features/classification/classification.css';
   import '#lib/features/rules/rules.css';
@@ -13,7 +22,7 @@
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
   import { goto, pushState } from '$app/navigation';
   import { page } from '$app/state';
-  import { asset, resolve } from '$app/paths';
+  import { resolve } from '$app/paths';
   import {
     api,
     ApiError,
@@ -128,6 +137,28 @@
   }
   let alwaysSelection = $state(false);
   let settingsDialog: HTMLDialogElement;
+  let paletteDialog: HTMLDialogElement;
+  let palette = $state<Palette>(defaultPalette);
+  let needsPalette = $state(false);
+  $effect(() => {
+    if (ready && user && needsPalette && !paletteDialog.open) paletteDialog.showModal();
+  });
+
+  function previewPalette(value: Palette) {
+    palette = value;
+    applyPalette(value);
+  }
+
+  function choosePalette(value: Palette) {
+    palette = value;
+    savePalette(value);
+    needsPalette = false;
+  }
+
+  function finishPaletteChoice(value: Palette) {
+    choosePalette(value);
+    paletteDialog.close();
+  }
   let userMenu = $state<HTMLDetailsElement>();
   let appearance = $state<Appearance>('system');
   function chooseAppearance(value: string) {
@@ -172,6 +203,9 @@
       /* Follow the system. */
     }
     document.documentElement.dataset.appearance = appearance;
+    const { choice, available } = loadPalette();
+    previewPalette(choice ?? defaultPalette);
+    needsPalette = available && choice === null;
     void bootstrap();
   });
 
@@ -335,7 +369,7 @@
   <div class="app-shell">
     <header class="topbar">
       <a href={resolve('/')} class="wordmark" aria-label="coinz home">
-        <img src={asset('coinz-stack.svg')} width="30" height="25" alt="" />coinz<span>.</span>
+        <CoinMark />coinz<span>.</span>
       </a>
       <nav class="main-nav" aria-label="Main navigation">
         <a
@@ -648,6 +682,28 @@
   </dialog>
 {/if}
 
+<dialog
+  bind:this={paletteDialog}
+  class="palette-panel"
+  aria-labelledby="palette-title"
+  oncancel={(event) => {
+    event.preventDefault();
+    finishPaletteChoice(defaultPalette);
+  }}
+>
+  <h2 id="palette-title">Choose a color palette</h2>
+  <p class="muted">You can change your palette later in Settings.</p>
+  <PaletteSelect value={palette} onchange={previewPalette} />
+  <div class="palette-actions">
+    <button class="button" onclick={() => finishPaletteChoice(defaultPalette)}>
+      Continue with Sage / Chalk
+    </button>
+    <button class="button primary" onclick={() => finishPaletteChoice(palette)}>
+      Use this palette
+    </button>
+  </div>
+</dialog>
+
 <dialog bind:this={settingsDialog} class="settings-panel" aria-labelledby="settings-title">
   <div class="dialog-heading">
     <h2 id="settings-title">Settings</h2>
@@ -661,6 +717,9 @@
     </button>
   </div>
   <h3>Appearance</h3>
+  <div class="palette-setting">
+    <PaletteSelect value={palette} onchange={choosePalette} />
+  </div>
   <label class="setting-toggle">
     <input
       type="checkbox"
@@ -729,6 +788,23 @@
     gap: 0.5rem;
   }
 
+  .palette-panel {
+    width: min(30rem, calc(100% - 2rem));
+    background: var(--paper);
+  }
+  .palette-panel p {
+    margin: 0.5rem 0 1.25rem;
+  }
+  .palette-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+  }
+  .palette-setting {
+    margin-bottom: 1rem;
+  }
   .settings-panel {
     margin: 0 0 0 auto;
     height: 100svh;

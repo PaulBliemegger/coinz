@@ -6,6 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <script>
       try {
+        const palette = localStorage.getItem('coinz.palette');
+        if (palette) document.documentElement.dataset.palette = palette;
         const choice = localStorage.getItem('coinz.appearance');
         document.documentElement.dataset.appearance =
           choice === 'light' || choice === 'dark' ? choice : 'system';

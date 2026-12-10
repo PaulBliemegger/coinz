@@ -58,7 +58,7 @@
   }
   input:checked + .selection-circle {
     background: var(--accent);
-    color: light-dark(#fffaf4, #302016);
+    color: var(--accent-text);
     border-color: var(--accent);
   }
   input:focus-visible + .selection-circle {

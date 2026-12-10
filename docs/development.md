@@ -147,6 +147,14 @@ Do not bypass checksum validation or delete migration metadata.
 
 ## Verification status
 
+2026-12-10, color palettes and first-launch picker. Formatting, lint, Rust and
+frontend tests, frontend type checks, and both production builds passed. The
+sandbox blocked Playwright server startup during `make check`. A separate
+localhost run passed all 56 desktop and phone journeys with temporary synthetic
+databases. The Ledger, picker, and Settings were visually reviewed at both
+widths, and contrast was checked across all five palettes in both modes.
+Frontend checks used Node 26 and emitted the engine warning.
+
 2026-12-10, import confirmation and batch removal. Formatting, lint, Rust and
 frontend tests, frontend type checks, and both production builds passed. The
 sandbox prevented Playwright from starting its server during `make check`. A

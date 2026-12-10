@@ -8,8 +8,8 @@ interaction rules and implementation status; the
 
 - Lead with the person's task and financial meaning. Transaction description,
   date, and amount come before import record numbers, bank IDs, and filenames.
-- Use cream paper in light mode and warm brown surfaces in dark mode, with
-  restrained terracotta actions. System appearance is the default. Keep entry
+- Use muted paper surfaces and restrained action colors in each palette.
+  System appearance is the default. Keep entry
   rows compact while retaining comfortable spacing between sections.
   Serif headings give character; readable sans-serif text and aligned tabular
   amounts support scanning. Reuse existing tokens and controls.
@@ -76,10 +76,14 @@ when a proposal becomes behavior; remove superseded proposals here instead of
 collecting a second roadmap. Favor a quiet ledger over configurable layouts or
 an elaborate design system.
 
-The proposed visual refresh builds on the three-coin mark with clearer comic
-outlines, muted hologram fills, and occasional programming humor. Offer Sage /
-Chalk, Slate / Mist, Lavender / Graphite, Sand / Olive, and Clay / Mushroom in
-Appearance and at first launch. Prioritize Lavender /
-Graphite and Clay / Mushroom for comparison. Preserve the System, Light, and Dark
-preference alongside the palette choice. XP and coin-stack progression are
-deferred.
+The palette picker and approved three-coin mark are implemented. The
+[ledger spec](specs/manual-ledger.md#appearance-and-user-menu) owns the picker,
+Settings, and appearance behavior. The proposed visual refresh builds on the
+mark with clearer comic outlines, muted hologram fills, and occasional
+programming humor. XP and coin-stack progression are deferred.
+
+Open the [interactive palette study](designs/appearance/coinz-palettes.html)
+locally to compare the five palettes. Use Clay / Mushroom and Lavender /
+Graphite first. The study shows the earlier coin illustration; use the
+[finished coin mark](designs/appearance/coinz-finished-logo.html) for the
+approved three-coin shape and texture. Both previews use synthetic examples.

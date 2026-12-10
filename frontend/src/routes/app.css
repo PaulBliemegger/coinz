@@ -2,16 +2,19 @@
   color-scheme: light dark;
   font-family: 'DM Sans', system-ui, sans-serif;
   color: var(--ink);
-  background: light-dark(#f7f0e6, #211c18);
+  background: var(--canvas);
   font-synthesis: none;
-  --paper: light-dark(#fffcf7, #28221e);
-  --ink: light-dark(#42372f, #f2e8dd);
-  --muted: light-dark(#746456, #bfae9e);
-  --line: light-dark(#e5d8c7, #504238);
-  --accent: light-dark(#a14b32, #edb29a);
-  --accent-hover: light-dark(#873c27, #f4c2ad);
-  --soft: light-dark(#f0e2d2, #3a2f27);
-  --selection-fill: light-dark(#f3e2d5, #443128);
+  --accent-hover: color-mix(in srgb, var(--accent) 90%, var(--ink));
+  --accent-text: light-dark(#fff, #22201f);
+  --muted: light-dark(
+    color-mix(in srgb, var(--palette-muted) 75%, var(--ink)),
+    color-mix(in srgb, var(--palette-muted) 90%, var(--ink))
+  );
+  --control-line: color-mix(in srgb, var(--palette-muted) 78%, var(--line));
+  --selection-fill: var(--soft);
+  --danger-ink: light-dark(#9b3327, #f2ada0);
+  --error-ink: light-dark(#8b2c22, #f2ada0);
+  --error-fill: light-dark(#fae9e1, #422b25);
   --review-fill: light-dark(#f6ecd9, #403321);
   --review-ink: light-dark(#80551c, #e4c18b);
   --status-fill: light-dark(#edf1e7, #2b392b);
@@ -42,7 +45,7 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 3px solid light-dark(#b45b3d, #edb29a);
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
 h1,
@@ -114,7 +117,7 @@ h3 {
 .button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: light-dark(#fffaf4, #302016);
+  color: var(--accent-text);
 }
 .button.primary:hover:not(:disabled) {
   background: var(--accent-hover);
@@ -127,12 +130,12 @@ h3 {
   width: 100%;
 }
 .button.destructive {
-  background: light-dark(#9b3327, #f2ada0);
-  color: light-dark(#ffffff, #302016);
-  border-color: light-dark(#9b3327, #f2ada0);
+  background: var(--danger-ink);
+  color: var(--accent-text);
+  border-color: var(--danger-ink);
 }
 .danger-text {
-  color: light-dark(#9b3327, #f2ada0);
+  color: var(--danger-ink);
 }
 label {
   display: grid;
@@ -146,29 +149,29 @@ select {
   width: 100%;
   color: var(--ink);
   background: var(--paper);
-  border: 1px solid light-dark(#cabca9, #766659);
+  border: 1px solid var(--control-line);
   padding: 0.75rem 0.85rem;
   border-radius: 0.6rem;
   min-height: 46px;
   font-size: 1rem;
 }
 input::placeholder {
-  color: light-dark(#8b7c6e, #bfae9e);
+  color: var(--muted);
 }
 select {
   appearance: auto;
 }
 
 .error {
-  color: light-dark(#8b2c22, #f2ada0);
-  background: light-dark(#fae9e1, #422b25);
+  color: var(--error-ink);
+  background: var(--error-fill);
   border-radius: 0.6rem;
   padding: 0.85rem 1rem;
   font-size: 0.875rem;
 }
 .notice {
-  color: light-dark(#365c42, #b1cfb4);
-  background: light-dark(#e9eedf, #2b392b);
+  color: var(--status-ink);
+  background: var(--status-fill);
   border-radius: 0.6rem;
   padding: 0.85rem 1rem;
   font-size: 0.875rem;
@@ -369,7 +372,7 @@ th {
   color: var(--muted);
   font-size: 0.8125rem;
   padding: 0.75rem 0.65rem;
-  background: light-dark(#efe5d7, #3a2f27);
+  background: var(--soft);
 }
 th:first-child {
   border-radius: 0.5rem 0 0 0.5rem;
@@ -398,7 +401,7 @@ td {
   white-space: nowrap;
 }
 .entry-amount.income {
-  color: light-dark(#426245, #b1cfb4);
+  color: var(--status-ink);
 }
 .icon-button {
   min-height: 40px;
@@ -856,7 +859,7 @@ dialog form {
 .period-pills label.chosen {
   background: var(--accent);
   border-color: var(--accent);
-  color: light-dark(#fffaf4, #302016);
+  color: var(--accent-text);
 }
 .period-pills input {
   position: absolute;
