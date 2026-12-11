@@ -125,10 +125,17 @@
     }
   });
   function openImport() {
+    startImport(false);
+  }
+  function startImport(restoreEntries: boolean) {
     resetImportReceipt();
-    importTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    importTrigger = restoreEntries
+      ? (userMenu?.querySelector('summary') ?? null)
+      : document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     // Keep the originating view mounted so its month and filters survive the import.
-    pushState(resolve('/imports/new'), { importWorkspace: true });
+    pushState(resolve('/imports/new'), { importWorkspace: true, restoreEntries });
     window.scrollTo(0, 0);
   }
   function closeImport() {
@@ -471,6 +478,7 @@
         <ImportDialog
           {sources}
           {catalog}
+          restoreEntries={page.state.restoreEntries === true}
           oncatalogchanged={reloadCatalog}
           initialSource=""
           onclose={() => {
@@ -729,22 +737,17 @@
     />Always show selection controls
   </label>
   <p class="muted">Otherwise controls appear on hover or focus. Touch screens always show them.</p>
-  <section aria-labelledby="settings-data-title">
-    <h3 id="settings-data-title">Your data</h3>
-    <p>
-      Download all your entries as CSV, across every date and page. Restore the file through Import
-      CSV.
-    </p>
-    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Axum serves this download outside SvelteKit routes. -->
-    <a class="button" href="/api/exports/entries.csv" download>Export all entries</a>
-    <p class="muted">
-      Includes entry categories, labels and optional sources. Profiles, rules, budgets and original
-      import history are not included.
-    </p>
-    {#key user?.id}
-      <SettingsPortability onrestored={loadData} onunauthorized={sessionExpired} />
-    {/key}
-  </section>
+  {#key user?.id}
+    <SettingsPortability
+      importInProgress={importOpen}
+      onrestored={loadData}
+      onunauthorized={sessionExpired}
+      onrestoreentries={() => {
+        settingsDialog.close();
+        startImport(true);
+      }}
+    />
+  {/key}
 </dialog>
 
 <style>

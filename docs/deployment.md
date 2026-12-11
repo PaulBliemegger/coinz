@@ -213,19 +213,41 @@ There is no automated deployment to the Pi, production image publishing from
 
 ## Updates and recovery
 
-Choose and deploy a new pinned image explicitly. Before v1.0, schema compatibility
-across development changes is not guaranteed. Startup never resets data silently;
-the earlier pre-baseline history requires an explicit reset. For a disposable
-native development database, use the [development reset procedure](development.md#development-schema-baseline-and-reset).
+New deployments on the v0.1.0 schema baseline start with an empty data volume.
+Coinz creates and migrates SQLite automatically; create a login with `create-user`
+as shown in [local container setup](#local-container-build). For a compatible
+upgrade, back up the data, then start the new pinned image against the existing
+volume. Coinz applies pending migrations at startup. The earlier development
+migration history predates this baseline and requires a fresh database. Use the
+[development reset procedure](development.md#development-schema-baseline-and-reset)
+only for disposable local data.
 
-For a portable copy, download settings JSON and the entries CSV from Settings.
-Restore settings into an empty account before importing entries. These files omit
-credentials and original import history; the [portability contract](specs/data-portability.md)
-owns the limits and restore semantics. Full database backup tooling remains deferred.
-
-For a straightforward backup, stop all coinz processes that use the database and
+For a database backup, stop all coinz processes that use the database and
 copy the complete data directory/volume, including any SQLite WAL sidecars. Keep
-the backup private. Restore into an empty data volume with ownership writable by
-UID/GID `10001:10001`, then start the matching app version. Test restore before
-relying on homelab data. Do not copy only a running SQLite main file.
+the backup private and record the matching image tag or digest. For rollback,
+restore into an empty data volume with ownership writable by UID/GID `10001:10001`,
+then start the matching app version. Test that restore before relying on the backup.
+
+### Upgrades that require a clean database
+
+When a release requires a fresh database, its upgrade notes should identify which
+earlier versions are affected and which Settings JSON and Entry CSV exports the
+target can read. A breaking file format change needs a documented conversion path
+verified on a synthetic round trip before the release recommends export and restore.
+Coinz preserves the existing database if migration validation fails.
+
+1. In the old version, open **Settings → Export and Restore** and download both
+   files without editing the data between downloads. Earlier builds show the
+   downloads under **Settings → Your data**. Keep the database backup and image
+   used to create the exports.
+2. Start the new image with a separate empty data volume. Create a login for each
+   account you are moving. Keep the old volume available for rollback.
+3. Before adding entries or creating setup, restore **Settings JSON** in each
+   new account. Then use **Restore Entry CSV** to review and restore its ledger.
+   The [portability contract](specs/data-portability.md) documents the file limits
+   and what the transfer preserves. Credentials and original import history are
+   outside the two-file transfer.
+4. Before switching over, compare entry counts and totals with the old version.
+   Check representative categories, sources and budget receipt links if present.
+   Keep the old database and matching image available for rollback.
 

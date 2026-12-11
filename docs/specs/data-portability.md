@@ -4,15 +4,18 @@ Status: CSV and versioned settings JSON export/restoration implemented in source
 
 ## Workflow and scope
 
-**User menu → Settings → Your data → Export all entries** downloads
+**User menu → Settings → Export and Restore → Download Entry CSV** downloads
 `coinz-entries.csv` containing every
 entry owned by the signed-in user, across all dates, filters and pages, including
 future-dated entries. It is a snapshot of recorded entries, not proof of complete
 bank history. Empty ledgers produce the header only.
 
-Use **Import CSV**, choose the downloaded file, then **Review entries**. The
-complete coinz header is recognized automatically; no bank profile, mapping or
-single import source is needed. Review shows each row's saved category, labels
+Use **Restore Entry CSV** in the same section, choose the downloaded file, then
+**Review entries**. This opens the shared CSV review with an Entry CSV picker.
+It accepts the complete Coinz header and prompts users with a bank file to use
+**Import CSV** in Transactions instead. That general importer still recognizes
+Coinz files. Coinz files skip bank profiles, column mapping and source selection.
+Review shows each row's saved category, labels
 and optional source. Select additions and resolve duplicate candidates using the
 existing import decisions. Confirmation is atomic and creates a new import batch.
 Cancelling preview writes nothing. Sources and classification names are created
@@ -122,7 +125,7 @@ and repeat-preview journeys.
 
 ## Settings JSON
 
-**Settings → Your data → Export settings** downloads `coinz-settings.json` for the
+**Settings → Export and Restore → Download Settings JSON** downloads `coinz-settings.json` for the
 signed-in user. Download both this file and the entry CSV before a deliberate
 reset. It is a separate snapshot; avoid editing the ledger/setup between downloads.
 Neither file contains credentials, sessions or original import history.
@@ -150,10 +153,12 @@ not block restoration. Use a new account/installation rather than deleting live
 setup to satisfy this restriction. Merging/replacing existing settings and repeated
 restoration into a populated account are deferred. Nothing is silently overwritten.
 
+The section explains the empty-account requirement before the file picker,
+including that an empty ledger can still contain setup, and gives the restore order.
 Choose **Settings JSON file → Preview settings** to validate the complete file
 and see counts. Cancel writes nothing. **Restore settings** validates again under
 a SQLite write lock and commits all setup together. Setup added after preview
-blocks the commit. Then restore the corresponding CSV through **Import CSV**.
+blocks the commit. Then restore the corresponding CSV through **Restore Entry CSV**.
 The shell refreshes source/classification choices after successful restoration
 and clears the file picker, allowing the same file to be selected again.
 
@@ -183,5 +188,6 @@ isolation, settings/CSV source identity, archived vocabulary, paused/actionless
 rules, exact large amounts, explicit zero targets, deferred receipt reconnection,
 preview cancellation, stale destination checks, invalid versions/references and
 atomic rejection. `frontend/e2e/settings-portability.spec.ts` defines desktop/phone
-export, unsupported-version rejection, preview/cancel, restore and populated-account
-rejection.
+both downloads, unsupported-version rejection, preview cancellation, setup-only
+account rejection and a settings-then-entries round trip. The round trip checks
+the archived category assignment, source and exact entry amount.

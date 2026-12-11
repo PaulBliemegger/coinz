@@ -112,10 +112,11 @@ is the next deployment step.
 
 ## Keeping your data
 
-**Settings → Your data** offers entry CSV and settings JSON downloads. To restore
-into a fresh installation, create your account, restore settings into the empty
-account, then import the entries CSV. These are portable copies; credentials and
-original import history are excluded. See [data portability](docs/specs/data-portability.md).
+**Settings → Export and Restore** offers Entry CSV and Settings JSON downloads.
+For a fresh installation, create a login, restore Settings JSON into the empty
+account, then restore Entry CSV. The files exclude credentials and original
+import history. See [data portability](docs/specs/data-portability.md) and
+[database backups and upgrades](docs/deployment.md#updates-and-recovery).
 
 Before entering real finances, read [privacy and development isolation](docs/privacy.md).
 Keep the private runtime, financial data, logs and authenticated browser separate

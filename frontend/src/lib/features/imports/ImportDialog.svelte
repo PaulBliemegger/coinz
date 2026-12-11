@@ -34,6 +34,7 @@
     catalog,
     oncatalogchanged,
     initialSource,
+    restoreEntries = false,
     onclose,
     onimported,
   }: {
@@ -41,10 +42,12 @@
     catalog: ClassificationCatalog;
     oncatalogchanged: () => Promise<void>;
     initialSource: string;
+    restoreEntries?: boolean;
     onclose: () => void;
     onimported: (result: ImportOutcome, source: string) => Promise<void>;
   } = $props();
   const formId = $props.id();
+  const fileStage = $derived(restoreEntries ? 'Entry CSV' : 'File & profile');
   let nativeFile = $state(false);
   let fileInput = $state<HTMLInputElement>();
   let previewHeading = $state<HTMLHeadingElement>();
@@ -301,7 +304,8 @@
     choices = [...sources];
     sourceId = initialSource;
     fileInput?.focus();
-    void loadProfiles();
+    if (restoreEntries) loadingProfiles = false;
+    else void loadProfiles();
   });
 
   async function loadProfiles() {
@@ -462,6 +466,8 @@
         profileId = '';
         sourceId = '';
         compatibilityError = '';
+      } else if (restoreEntries) {
+        error = 'Choose an Entry CSV downloaded from Coinz. Use Import CSV for a bank file.';
       }
     } catch (cause) {
       fail(cause);
@@ -472,7 +478,7 @@
   }
   async function preview(event: SubmitEvent) {
     event.preventDefault();
-    if (!file) return;
+    if (!file || (restoreEntries && !nativeFile)) return;
     if (canResume) {
       await resumeReview();
       return;
@@ -546,7 +552,7 @@
   <div class="dialog-heading">
     <div>
       <p class="eyebrow">TRANSACTIONS</p>
-      <h1 id="import-title">Import CSV</h1>
+      <h1 id="import-title">{restoreEntries ? 'Restore Entry CSV' : 'Import CSV'}</h1>
     </div>
     <button
       type="button"
@@ -576,32 +582,40 @@
     <span class="stage-number" aria-hidden="true">{number}</span>
     <span>{label}</span>
   {/snippet}
-  <ol class="stages" role="list" aria-label="Import stages" hidden={confirmedReceipt !== null}>
+  <ol
+    class="stages"
+    class:restore-stages={restoreEntries}
+    role="list"
+    aria-label="Import stages"
+    hidden={confirmedReceipt !== null}
+  >
     <li aria-current={!mapping && !reviewing ? 'step' : undefined}>
       {#if mapping || reviewing}
         <button type="button" class="stage" disabled={working} onclick={backToFile}>
-          {@render stageLabel(1, 'File & profile')}
+          {@render stageLabel(1, fileStage)}
         </button>
       {:else}
-        <span class="stage">{@render stageLabel(1, 'File & profile')}</span>
+        <span class="stage">{@render stageLabel(1, fileStage)}</span>
       {/if}
     </li>
-    <li aria-current={mapping ? 'step' : undefined}>
-      {#if reviewing && !nativeFile}
-        <button type="button" class="stage" disabled={working} onclick={() => (mapping = true)}>
-          {@render stageLabel(2, 'Map columns')}
-        </button>
-      {:else}
-        <span class="stage">{@render stageLabel(2, 'Map columns')}</span>
-      {/if}
-    </li>
+    {#if !restoreEntries}
+      <li aria-current={mapping ? 'step' : undefined}>
+        {#if reviewing && !nativeFile}
+          <button type="button" class="stage" disabled={working} onclick={() => (mapping = true)}>
+            {@render stageLabel(2, 'Map columns')}
+          </button>
+        {:else}
+          <span class="stage">{@render stageLabel(2, 'Map columns')}</span>
+        {/if}
+      </li>
+    {/if}
     <li aria-current={reviewing ? 'step' : undefined}>
       {#if !reviewing && canResume}
         <button type="button" class="stage" disabled={working} onclick={resumeReview}>
-          {@render stageLabel(3, 'Review entries')}
+          {@render stageLabel(restoreEntries ? 2 : 3, 'Review entries')}
         </button>
       {:else}
-        <span class="stage">{@render stageLabel(3, 'Review entries')}</span>
+        <span class="stage">{@render stageLabel(restoreEntries ? 2 : 3, 'Review entries')}</span>
       {/if}
     </li>
   </ol>
@@ -628,7 +642,13 @@
       />
     </div>
   {:else if !confirmedReceipt && !reviewing}
-    <p>Choose a reusable layout, or map your CSV columns to Date, Amount, and Description.</p>
+    {#if restoreEntries}
+      <p>Choose the Entry CSV you downloaded from Coinz to review and restore its saved entries.</p>
+    {:else}
+      <p>
+        For a bank CSV, choose a reusable layout or map the Date, Amount and Description columns.
+      </p>
+    {/if}
     {#if newSource}
       <form onsubmit={createSource}>
         <label>
@@ -653,7 +673,7 @@
     {:else}
       <form onsubmit={preview}>
         <label>
-          CSV file<input
+          {restoreEntries ? 'Entry CSV file' : 'CSV file'}<input
             bind:this={fileInput}
             type="file"
             accept=".csv,text/csv"
@@ -663,7 +683,7 @@
           />
         </label>
         {#if file}<p class="muted">Selected file: {file.name}</p>{/if}
-        {#if !nativeFile}<details>
+        {#if !nativeFile && !restoreEntries}<details>
             <summary>Optional source</summary>
             <label>
               <span id={`${formId}-source`}>Import source</span><select
@@ -692,7 +712,7 @@
             Up to 16 MiB and 50,000 entries. Missing names are created; existing setup is retained.
             Matching keeps the existing entry unchanged.
           </p>
-        {:else}<p class="muted">
+        {:else if !restoreEntries}<p class="muted">
             Up to 256 KiB and 1,000 records. Preview first; nothing is added until you confirm.
             Sources are optional metadata and hold no bank balance.
           </p>
@@ -778,6 +798,7 @@
         <button
           class="button primary"
           disabled={working ||
+            (restoreEntries && !nativeFile) ||
             (!nativeFile &&
               (loadingProfiles ||
                 checkingFile ||
@@ -788,7 +809,7 @@
             ? 'Reading…'
             : canResume
               ? 'Return to review'
-              : nativeFile || profile
+              : restoreEntries || nativeFile || profile
                 ? 'Review entries'
                 : 'Map columns'}
         </button>
@@ -800,7 +821,9 @@
       <div class="review-scroll">
         <h3 bind:this={previewHeading} tabindex="-1">Review {rows.length} entries</h3>
         <p class="muted">
-          {file?.name} · {choices.find((source) => source.id === sourceId)?.name ?? 'No source'}
+          {file?.name} · {nativeFile
+            ? 'Saved per-entry sources'
+            : (choices.find((source) => source.id === sourceId)?.name ?? 'No source')}
         </p>
         {#if !allKnown}<p class="review-summary">
             {eligible.length} eligible to add · {undecidedCount} possible duplicates left for later ·
@@ -1049,7 +1072,7 @@
         {/if}
         <div class="import-actions">
           <button type="button" class="button" disabled={working} onclick={backToFile}>
-            Back to file &amp; profile
+            {restoreEntries ? 'Back to Entry CSV' : 'Back to file & profile'}
           </button>
           {#if !selection.records.length && !commitUncertain}
             <button
@@ -1108,6 +1131,9 @@
   .stages li {
     position: relative;
     min-width: 0;
+  }
+  .restore-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .stages li + li {
     margin-inline-start: 1.15rem;
