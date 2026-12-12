@@ -1,59 +1,30 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { api, ApiError } from '#lib/api.ts';
-  import { money, monthLabel } from '#lib/money.ts';
-  import { monthEnd } from '../dashboard/category-spending.ts';
+  import { money } from '#lib/money.ts';
+  import BudgetVariance from './BudgetVariance.svelte';
   import type { BudgetPlan } from './types.ts';
 
   let {
     month,
-    refresh,
-    onunauthorized,
-    showMonth = false,
+    plan,
+    error,
+    onretry,
   }: {
     month: string;
-    refresh: number;
-    onunauthorized: () => void;
-    showMonth?: boolean;
+    plan: BudgetPlan | null;
+    error: string;
+    onretry: () => void;
   } = $props();
 
-  let plan = $state<BudgetPlan | null>(null);
-  let error = $state('');
-  let retry = $state(0);
   let hasTargets = $derived(plan?.categories.some((category) => category.budget_cents !== null));
-  let targetedSpending = $derived(
-    plan
-      ? money((BigInt(plan.spending_cents) - BigInt(plan.unbudgeted_spending_cents)).toString())
-      : '',
-  );
-
-  $effect(() => {
-    const selected = month;
-    void refresh;
-    void retry;
-    let active = true;
-    plan = null;
-    error = '';
-    api<BudgetPlan>(`/budgets/${selected}?as_of=${monthEnd(selected)}`)
-      .then((result) => {
-        if (active) plan = result;
-      })
-      .catch((cause) => {
-        if (!active) return;
-        if (cause instanceof ApiError && cause.status === 401) onunauthorized();
-        else error = cause instanceof Error ? cause.message : 'Could not load the plan.';
-      });
-    return () => {
-      active = false;
-    };
-  });
+  let incomeDifference = $derived(plan?.income_difference_cents ?? '0');
+  let incomeBelowExpected = $derived(incomeDifference.startsWith('-'));
 </script>
 
 <div>
-  {#if showMonth}<h3 class="comparison-month">{monthLabel(month)}</h3>{/if}
   {#if error}
     <p class="error" role="alert">{error}</p>
-    <button class="button" onclick={() => retry++}>Retry plan</button>
+    <button class="button" onclick={onretry}>Retry plan</button>
   {:else if !plan}
     <p role="status">Loading plan…</p>
   {:else if plan.revision === 0}
@@ -61,26 +32,34 @@
   {:else}
     <dl class="overview-comparisons">
       <div>
-        <dt>Income</dt>
-        <dd>
-          <span class="recorded">
-            <strong>{money(plan.recorded_income_cents)}</strong> recorded
-          </span>
-          <span class="planned">
-            {plan.income.length
-              ? `${money(plan.planned_income_cents)} expected`
-              : 'No expected income set'}
-          </span>
-        </dd>
-      </div>
-      <div>
         <dt>Spending in budgeted categories</dt>
         <dd>
           {#if hasTargets}
-            <span class="recorded"><strong>{targetedSpending}</strong> recorded</span>
-            <span class="planned">{money(plan.budget_total_cents)} target</span>
+            <span class="comparison-result">
+              <BudgetVariance remaining={plan.budget_remaining_cents} {month} />
+            </span>
+            <span class="comparison-context">
+              {money(plan.targeted_spending_cents)} recorded · {money(plan.budget_total_cents)} target
+            </span>
           {:else}
-            <span class="planned">No targets set</span>
+            <span class="comparison-context">No targets set</span>
+          {/if}
+        </dd>
+      </div>
+      <div>
+        <dt>Income</dt>
+        <dd>
+          {#if plan.income.length}
+            <strong class="comparison-result">
+              {incomeDifference === '0'
+                ? 'At expected income'
+                : `${money(incomeBelowExpected ? incomeDifference.slice(1) : incomeDifference)} ${incomeBelowExpected ? 'below' : 'above'} expected`}
+            </strong>
+            <span class="comparison-context">
+              {money(plan.recorded_income_cents)} recorded · {money(plan.planned_income_cents)} expected
+            </span>
+          {:else}
+            <span class="comparison-context">No expected income set</span>
           {/if}
         </dd>
       </div>
@@ -96,7 +75,7 @@
       </div>
     </dl>
   {/if}
-  <a class="button quiet plan-link" href={resolve(`/budgets?month=${month}`)}> Open Budget </a>
+  <a class="button quiet plan-link" href={resolve(`/budgets?month=${month}`)}>Edit plan</a>
 </div>
 
 <style>
@@ -108,11 +87,6 @@
     margin: 0 0 0.65rem;
     font-variant-numeric: tabular-nums;
   }
-  .comparison-month {
-    margin-bottom: 0.3rem;
-    font-size: 1.15rem;
-  }
-
   .overview-comparisons,
   .overview-plan-details {
     margin: 0;
@@ -131,18 +105,18 @@
     margin: 0.15rem 0 0;
   }
 
-  .recorded,
-  .planned {
+  .comparison-result,
+  .comparison-context {
     min-width: 0;
     overflow-wrap: anywhere;
   }
 
-  .recorded strong {
+  .comparison-result {
     font-size: clamp(1.15rem, 3vw, 1.5rem);
     line-height: 1.25;
   }
 
-  .planned {
+  .comparison-context {
     color: var(--muted);
     font-size: 0.875rem;
   }

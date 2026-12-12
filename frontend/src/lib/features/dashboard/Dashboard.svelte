@@ -6,7 +6,8 @@
   import ExpenseDonut from '../insights/ExpenseDonut.svelte';
   import type { ClassificationCatalog } from '../classification/types.ts';
   import BudgetComparison from '../budgets/BudgetComparison.svelte';
-  import { type CategoryPreviewSource } from './category-spending.ts';
+  import type { BudgetPlan } from '../budgets/types.ts';
+  import { monthEnd, type CategoryPreviewSource } from './category-spending.ts';
   import MonthPicker from './MonthPicker.svelte';
   import MonthlySummary from './MonthlySummary.svelte';
   import SpendingByCategory from './SpendingByCategory.svelte';
@@ -25,6 +26,32 @@
   } = $props();
   let month = $state(localDate().slice(0, 7));
   let data = $state<DashboardData | null>(null);
+  let plan = $state<BudgetPlan | null>(null);
+  let planError = $state('');
+  let planRetry = $state(0);
+  let categoryTargets = $derived(
+    plan ? new Map(plan.categories.map((row) => [row.category.id, row])) : null,
+  );
+  $effect(() => {
+    const chosen = month;
+    void refresh;
+    void planRetry;
+    let active = true;
+    plan = null;
+    planError = '';
+    api<BudgetPlan>(`/budgets/${chosen}?as_of=${monthEnd(chosen)}`)
+      .then((value) => {
+        if (active) plan = value;
+      })
+      .catch((cause) => {
+        if (!active) return;
+        if (cause instanceof ApiError && cause.status === 401) onunauthorized();
+        else planError = cause instanceof Error ? cause.message : 'Could not load the plan.';
+      });
+    return () => {
+      active = false;
+    };
+  });
   let colorKeys = $derived([
     'uncategorized',
     ...catalog.categories.map((category) => category.id).sort(),
@@ -94,13 +121,14 @@
     <MonthlySummary month={data.month} totals={data.monthly} />
     <section class="plan-card" aria-labelledby="plan-heading">
       <h2 id="plan-heading">Monthly plan</h2>
-      <BudgetComparison month={data.month} {refresh} {onunauthorized} />
+      <BudgetComparison month={data.month} {plan} error={planError} onretry={() => planRetry++} />
     </section>
   </div>
   <div class="category-views" class:with-donut={slices.length > 0}>
     {#key data.month}<SpendingByCategory
         month={data.month}
         items={data.spending_categories}
+        {categoryTargets}
         {emptyCategoryCount}
         {colorKeys}
         {activeCategory}

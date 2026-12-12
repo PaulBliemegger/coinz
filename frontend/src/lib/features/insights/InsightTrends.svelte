@@ -11,6 +11,7 @@
     onunauthorized,
     budgetPerformance,
     yearOverview,
+    monthlySplits,
     onselectmonth,
   }: {
     month: string;
@@ -19,6 +20,7 @@
     onunauthorized: () => void;
     budgetPerformance: Snippet;
     yearOverview: Snippet;
+    monthlySplits: Snippet;
     onselectmonth: (month: string) => void;
   } = $props();
   const formId = $props.id();
@@ -79,19 +81,28 @@
   </div>
   {@render budgetPerformance()}
   <div class="trend-panel">
-    <div class="trend-controls">
-      <label>
-        <span id={`${formId}-category`}>Trend category</span><select
-          aria-labelledby={`${formId}-category`}
-          bind:value={categoryId}
-        >
-          <option value="">Uncategorized</option>
-          {#each catalog.categories as category (category.id)}<option value={category.id}>
-              {category.name}{category.archived ? ' · Archived' : ''}
-            </option>{/each}
-        </select>
+    <fieldset class="period-pills category-options">
+      <legend>Trend category</legend>
+      <label class:chosen={categoryId === ''}>
+        <input
+          type="radio"
+          name={`trend-category-${formId}`}
+          value=""
+          bind:group={categoryId}
+        />Uncategorized
       </label>
-    </div>
+      {#each catalog.categories as category (category.id)}
+        <label class:chosen={categoryId === category.id}>
+          <input
+            type="radio"
+            name={`trend-category-${formId}`}
+            value={category.id}
+            bind:group={categoryId}
+          />
+          {category.name}{category.archived ? ' · Archived' : ''}
+        </label>
+      {/each}
+    </fieldset>
     {#if data && !loading && !error}
       <TrendChart
         months={data.months}
@@ -100,8 +111,13 @@
         categoryId={data.category?.id ?? null}
         categoryName={data.category?.name ?? 'Uncategorized'}
       />
+      <p class="muted">
+        January–December {year} · {data.category?.name ?? 'Uncategorized'} spending and saved monthly
+        targets
+      </p>
     {/if}
   </div>
+  {@render monthlySplits()}
 </section>
 
 <style>
@@ -110,16 +126,14 @@
     gap: 1rem;
     min-width: 0;
   }
-  .trend-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 0.75rem;
+  .category-options legend {
+    color: var(--muted);
+    font-size: 0.875rem;
+    margin-bottom: 0.6rem;
   }
-  .trend-controls label {
-    flex: 0 1 18rem;
-    min-width: 0;
+  .category-options label {
     max-width: 100%;
+    overflow-wrap: anywhere;
   }
   .trend-scope {
     margin-top: 0.75rem;

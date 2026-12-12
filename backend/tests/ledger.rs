@@ -2415,6 +2415,9 @@ async fn monthly_budgets_reserve_savings_match_income_and_keep_unset_distinct() 
     assert_eq!(plan["including_pending_cents"], "214000");
     assert_eq!(plan["unallocated_cents"], "200000");
     assert_eq!(plan["unbudgeted_spending_cents"], "5000");
+    assert_eq!(plan["targeted_spending_cents"], "11000");
+    assert_eq!(plan["budget_remaining_cents"], "19000");
+    assert_eq!(plan["income_difference_cents"], "-160000");
     assert_eq!(plan["income"][0]["received_cents"], "100000");
     assert_eq!(plan["income"][0]["pending_cents"], "140000");
     let category = plan["categories"]

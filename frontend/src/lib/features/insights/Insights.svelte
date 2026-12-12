@@ -2,7 +2,6 @@
   import { onMount, tick } from 'svelte';
   import { api, ApiError, type DashboardData } from '#lib/api.ts';
   import { localDate, money } from '#lib/money.ts';
-  import MonthPicker from '../dashboard/MonthPicker.svelte';
   import BudgetYear from '../budgets/BudgetYear.svelte';
   import InsightTrends from './InsightTrends.svelte';
   import ExpenseSplits from './ExpenseSplits.svelte';
@@ -14,9 +13,13 @@
     onunauthorized,
   }: { refresh: number; catalog: ClassificationCatalog; onunauthorized: () => void } = $props();
   let month = $state(localDate().slice(0, 7));
+  let splitMonth = $state(localDate().slice(0, 7));
+  let expanded = $state<string | null>(null);
   let budgetHeading: HTMLHeadingElement;
   async function selectBudgetMonth(value: string) {
     month = value;
+    splitMonth = value;
+    expanded = value;
     await tick();
     const target = document.getElementById(`budget-month-${value}`) ?? budgetHeading;
     target.focus({ preventScroll: true });
@@ -29,7 +32,10 @@
   let retry = $state(0);
   onMount(() => {
     const requested = new URLSearchParams(window.location.search).get('month');
-    if (requested && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(requested)) month = requested;
+    if (requested && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(requested)) {
+      month = requested;
+      splitMonth = requested;
+    }
   });
   $effect(() => {
     const chosen = month;
@@ -59,6 +65,7 @@
 <div class="trends-layout">
   <InsightTrends {month} {refresh} {catalog} {onunauthorized} onselectmonth={selectBudgetMonth}>
     {#snippet yearOverview()}
+      <h2 class="year-heading">Year overview</h2>
       <div class="report-heading">
         <label class="insights-year">
           Calendar year<input
@@ -68,9 +75,10 @@
             value={Number(month.slice(0, 4))}
             onchange={(event) => {
               const year = Number(event.currentTarget.value);
-              if (Number.isInteger(year) && year >= 1 && year <= 9999)
+              if (Number.isInteger(year) && year >= 1 && year <= 9999) {
                 month = `${String(year).padStart(4, '0')}${month.slice(4)}`;
-              else event.currentTarget.value = String(Number(month.slice(0, 4)));
+                splitMonth = month;
+              } else event.currentTarget.value = String(Number(month.slice(0, 4)));
             }}
           />
         </label>
@@ -91,24 +99,29 @@
       <section class="trend-panel budget-performance" aria-labelledby="budget-performance">
         <h2 id="budget-performance" bind:this={budgetHeading} tabindex="-1">Budget performance</h2>
         <p class="muted">January–December {year} · Recorded spending and saved category targets</p>
-        <MonthPicker value={month} onchange={(value) => (month = value)} />
         <BudgetYear
           {year}
           {month}
           {refresh}
           {onunauthorized}
-          onselect={(value) => (month = value)}
+          bind:expanded
+          onselect={(value) => {
+            month = value;
+            splitMonth = value;
+          }}
         />
       </section>
     {/snippet}
+    {#snippet monthlySplits()}
+      {#key splitMonth.slice(0, 4)}<ExpenseSplits
+          month={splitMonth}
+          onmonthchange={(value) => (splitMonth = value)}
+          {refresh}
+          {onunauthorized}
+          colorKeys={['uncategorized', ...catalog.categories.map((c) => c.id).sort()]}
+        />{/key}
+    {/snippet}
   </InsightTrends>
-
-  {#key month.slice(0, 4)}<ExpenseSplits
-      {month}
-      {refresh}
-      {onunauthorized}
-      colorKeys={['uncategorized', ...catalog.categories.map((c) => c.id).sort()]}
-    />{/key}
 </div>
 
 <style>
@@ -147,8 +160,8 @@
     overflow-wrap: anywhere;
   }
 
-  .budget-performance :global(.overview-picker) {
-    margin: 0.65rem 0 1rem;
+  .year-heading {
+    margin-bottom: 1rem;
   }
 
   .insights-year {

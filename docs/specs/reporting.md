@@ -30,15 +30,16 @@ Opening focuses the selected month; arrow keys move between month buttons
 Native controls supply tab/activation behavior; no day-calendar dependency is needed.
 
 Figures use ordinary recorded income/expenses, including future-dated records.
-Recorded figures describe ledger activity. The separate plan panel compares
-expected income with recorded income and category targets with recorded spending
-in those categories. The recorded amounts come first. Spending with no target
+Recorded figures describe ledger activity. The plan panel leads with the
+difference between category targets and recorded spending in those categories.
+The recorded and target amounts remain visible for context. An income comparison
+uses total recorded and expected income. Receipt matching and pending income are
+shown per expected-income item in the planner. Spending with no target
 (including Uncategorized) and planned savings appear below the comparisons.
-The card uses the full calendar month, including future-dated records, so the
-comparison uses the same period as the activity summary. A
-missing saved plan displays No plan. An explicit zero target participates in the
-comparison. Budget opens at the displayed month for editing, with Budget's own
-Recorded through default.
+The panel uses the full calendar month, including future-dated records, matching
+the period of the activity summary. A missing saved plan displays No plan. An
+explicit zero target participates in the comparison. Edit plan opens the
+displayed month's editor, with Budget's own Recorded through default.
 The latest entry date and latest recorded import time are separate facts. There
 is no inferred last-import date for legacy imports lacking batch history.
 
@@ -53,12 +54,26 @@ without switching its selected month or silently restricting it to a source.
 and exact-figures table lead, with the calendar year's recorded spending total.
 Budget performance shows all twelve months of the calendar year. Each row
 compares recorded spending in categories that have a target that month with the
-sum of those targets. The difference is labeled over, under, or at target.
-Spending without a category target is shown separately, including Uncategorized.
+sum of those targets and leads with the difference. An excess is labeled Over,
+a positive remainder is Left for current or future months and Under for completed
+months, and equality is At target. Overview uses the same labels. Over is red
+and Under is muted green, with the text carrying the meaning. Spending without a category target is shown separately, including Uncategorized.
 A saved plan without category targets reads No targets set. A month without a
 saved plan reads No plan. An explicit €0 target participates in the comparison. The category
 trend and selected completed-month average provide deeper analysis. The monthly
 spending split includes a linked list of category amounts.
+Selecting a month in Budget performance expands a read-only comparison directly
+below its annual row. Only one month is expanded at a time; selecting it again
+collapses it. The comparison lists categories with targets or recorded spending,
+their saved targets, recorded expenses and differences, plus spending without a
+target including Uncategorized. Its amounts use the full calendar month, including
+future-dated entries, matching the annual report. Missing plans and explicit zero
+targets retain their ordinary meaning. Category spending and total-spending links
+open scoped Entries. Edit [month] plan opens Budget for that month. Receipt
+management and editing take place in Budget. Loading and errors hide stale monthly
+details and expose Retry. Changing calendar year closes an expanded month from the
+previous year.
+
 Explore insights opens Trends with Overview's selected month.
 Direct navigation defaults to the current calendar month. A valid `month=YYYY-MM`
 URL parameter selects that month; malformed/out-of-range parameters fall back to
@@ -69,11 +84,19 @@ category. Label analysis and automatic period-change comparisons remain proposed
 ### Annual charts and monthly expense splits
 
 A Calendar year control selects January–December for both annual graphs, placed
-above the income and expenses chart. The category selector changes only the category
-expense series and includes Uncategorized, archived and unused categories. The
-selector's accessible name is exactly **Trend category**, independent of its
-options or selection. The
-budget performance month picker also synchronizes the calendar year.
+above the income and expenses chart. Category spending over time has a radio
+group named **Trend category**, styled like Entries' period pills. Choices include
+Uncategorized, archived and unused categories, wrap on narrow screens, and support
+native radio keyboard navigation. The choice changes only the category series.
+
+The month picker lives inside Monthly spending splits, below the category chart.
+Changing that picker affects only the spending splits and their average-month
+selection. Crossing years resets those average defaults to the split's new year
+while the annual charts and Budget performance retain their selected calendar
+year. Selecting a year at the top or a month in annual activity/Budget performance
+also sets the split month for convenient drill-down. The category chart retains
+its explicit January–December scope. Spending splits retain amounts and percentages;
+budget differences are available in the expanded Budget performance comparison.
 Range selectors have been removed from the UI; the earlier rolling API remains
 available for compatibility.
 
@@ -97,8 +120,8 @@ side by side where space permits. The average explicitly lists its selected comp
 from the same year. Defaults include completed months with recorded entries;
 this is not proof of complete coverage, and the user can deselect partial history.
 Current/future calendar months cannot be selected. Empty completed months can be
-included explicitly as zero; an empty selection has no average. Changing months
-within the year preserves the selection; changing year resets it. Each chart has
+included explicitly as zero; an empty selection has no average. Changing split months
+within the year preserves the selection; changing the split's year resets it. Each chart has
 exact category amounts/percentages and consistent colours keyed to the catalog.
 
 The backend divides combined category expenses by the selected month count.
@@ -108,8 +131,8 @@ Labels never multiply amounts. Archived and Uncategorized spending remain
 included. Charts use backend cents; only visual ratios become floating-point.
 
 Annual income and expense bars select the corresponding month and take the user
-to its row in Budget performance. Selecting a month in that table also updates
-the selected-month charts. Links in the annual exact figures table open Income or
+to its row in Budget performance and expand that month's comparison. Selecting
+a month in that table also updates the spending split. Links in the annual exact figures table open Income or
 Expenses in Entries. Category chart bars and pie links open Expenses with the
 corresponding category selected.
 Average links include the exact selected month set, including gaps. Entries shows
@@ -125,9 +148,11 @@ averages, not forecasts, completeness guarantees or bank balances.
 
 Implemented.
 Below the monthly totals, Home shows spending for that selected calendar month
-as ranked horizontal bars. Each row exposes the category name, exact EUR amount,
-and percentage of that month's recorded spending as text, without requiring hover.
-Every category with recorded spending appears immediately. Overview shows the
+as ranked horizontal bars. Each row shows the category name and exact recorded
+EUR amount. Once the month's plan data loads, a targeted row shows the difference
+and target, and other rows show No target. For example, €320 recorded against a
+€400 target shows €80 left during the current month. Every category with recorded
+spending appears immediately. Overview shows the
 number of active categories without spending, including income-only categories,
 and uses two columns for the bars where space permits.
 
@@ -139,8 +164,9 @@ snapshot. Shares are rounded to one decimal using integer arithmetic and may sum
 to slightly more or less than 100%. Bars use shares of the whole month. Overview shows a doughnut alongside the bars
 on wider screens and below them on phones. It uses the same snapshot and total,
 shows all categories, and links to the same calendar-month expenses. Bars and slices share category
-colours, with exact amounts and percentages in the bar list. Hover or keyboard
-focus emphasizes the same category in both views. With no spending, show an
+colours. Bar lengths and doughnut slices still represent spending shares.
+Trends' spending splits retain exact percentage labels. Hover or keyboard focus
+emphasizes the same category in both views. With no spending, show an
 explicit empty state.
 
 Each bar opens Entries with the month's inclusive dates, that category (or
@@ -248,7 +274,9 @@ The Insights browser journey additionally defines range/category selection,
 read-error recovery, chart/table drill-down and responsive screenshots. The
 synthetic comparison includes November (€50 recorded against an explicit €0
 target), December (€0 in targeted categories and €999 outside targets), and
-unplanned October.
+unplanned October. The same journey covers one expanded comparison at a time,
+collapse, monthly read-error retry, scoped entry links, edit navigation, and
+phone overflow in the expanded panel.
 
 - `GET /api/budgets/yearly/{YYYY}` returns twelve owned month rows from one
   snapshot. Target, spending against targets, and remaining are nullable cents

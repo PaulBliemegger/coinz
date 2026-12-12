@@ -2,14 +2,22 @@
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { api, ApiError } from '#lib/api.ts';
   import { localDate, monthLabel } from '#lib/money.ts';
+  import MonthPicker from '../dashboard/MonthPicker.svelte';
   import ExpenseDonut from './ExpenseDonut.svelte';
   import type { ExpenseSplit } from './split-types.ts';
   let {
     month,
+    onmonthchange,
     refresh,
     colorKeys,
     onunauthorized,
-  }: { month: string; refresh: number; colorKeys: string[]; onunauthorized: () => void } = $props();
+  }: {
+    month: string;
+    onmonthchange: (value: string) => void;
+    refresh: number;
+    colorKeys: string[];
+    onunauthorized: () => void;
+  } = $props();
   let selected = $state<string[] | null>(null);
   let data = $state<ExpenseSplit | null>(null);
   let loading = $state(true);
@@ -49,7 +57,10 @@
 </script>
 
 <section class="trend-panel" aria-label="Monthly expense splits">
-  <h2>Monthly spending splits</h2>
+  <div class="section-heading split-heading">
+    <h2>Monthly spending splits</h2>
+    <MonthPicker value={month} context="Spending splits" onchange={onmonthchange} />
+  </div>
   {#if error}<p role="alert" class="error">
       {error}<button class="button" onclick={() => retry++}>Retry expense splits</button>
     </p>
@@ -98,6 +109,14 @@
 </section>
 
 <style>
+  .split-heading {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .split-heading :global(.overview-picker) {
+    margin: 0;
+  }
+
   .expense-splits {
     margin-top: 1rem;
   }

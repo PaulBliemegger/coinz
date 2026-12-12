@@ -3,7 +3,11 @@
   import { localDate, monthLabel } from '#lib/money.ts';
   import { adjacentMonth } from '#lib/features/ledger/period.ts';
 
-  let { value, onchange }: { value: string; onchange: (month: string) => void } = $props();
+  let {
+    value,
+    onchange,
+    context = 'Overview',
+  }: { value: string; onchange: (month: string) => void; context?: string } = $props();
   let open = $state(false);
   let year = $state<number | undefined>(undefined);
   let root: HTMLDivElement;
@@ -68,8 +72,9 @@
     if (open && event.relatedTarget instanceof Node && !root.contains(event.relatedTarget)) close();
   }}
 >
-  <div class="month-navigation" role="group" aria-label="Overview month">
+  <div class="month-navigation" role="group" aria-label={`${context} month`}>
     <button
+      type="button"
       class="button arrow"
       aria-label="Previous month"
       disabled={!previous}
@@ -83,15 +88,17 @@
       ←
     </button>
     <button
+      type="button"
       class="button month-trigger"
       bind:this={trigger}
       aria-expanded={open}
-      aria-controls="overview-month-options"
+      aria-controls={`${context.toLowerCase().replaceAll(' ', '-')}-month-options`}
       onclick={toggle}
     >
       {monthLabel(value)} <span class="chevron" aria-hidden="true">⌄</span>
     </button>
     <button
+      type="button"
       class="button arrow"
       aria-label="Next month"
       disabled={!next}
@@ -108,12 +115,13 @@
   {#if open}
     <div
       class="month-popover"
-      id="overview-month-options"
+      id={`${context.toLowerCase().replaceAll(' ', '-')}-month-options`}
       role="group"
-      aria-label="Choose overview month"
+      aria-label={`Choose ${context.toLowerCase()} month`}
     >
       <div class="year-navigation">
         <button
+          type="button"
           class="button arrow"
           aria-label="Previous year"
           disabled={!validYear || year === 1}
@@ -125,6 +133,7 @@
           Year<input type="number" min="1" max="9999" step="1" required bind:value={year} />
         </label>
         <button
+          type="button"
           class="button arrow"
           aria-label="Next year"
           disabled={!validYear || year === 9999}
@@ -138,6 +147,7 @@
         {#each months as month, index (month)}
           {@const option = `${String(year ?? 1).padStart(4, '0')}-${month}`}
           <button
+            type="button"
             class="button month-option"
             disabled={!validYear}
             aria-label={validYear ? monthLabel(option) : monthLabel(`2000-${month}`).split(' ')[0]}
@@ -150,10 +160,10 @@
         {/each}
       </div>
       <div class="picker-footer">
-        <button class="button quiet" onclick={() => choose(localDate().slice(0, 7))}>
+        <button type="button" class="button quiet" onclick={() => choose(localDate().slice(0, 7))}>
           This month
         </button>
-        <button class="button quiet" onclick={() => close(true)}>Close</button>
+        <button type="button" class="button quiet" onclick={() => close(true)}>Close</button>
       </div>
     </div>
   {/if}

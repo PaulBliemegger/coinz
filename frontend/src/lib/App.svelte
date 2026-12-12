@@ -38,6 +38,7 @@
   import TransactionEditor from '#lib/features/ledger/TransactionEditor.svelte';
   import Dashboard from '#lib/features/dashboard/Dashboard.svelte';
   import Insights from '#lib/features/insights/Insights.svelte';
+  import { setBudgetDraftOwner } from '#lib/features/budgets/draft.ts';
   import Budgets from '#lib/features/budgets/Budgets.svelte';
   import ImportHistory from '#lib/features/imports/ImportHistory.svelte';
   import {
@@ -191,6 +192,7 @@
       const session = await api<Session>('/session');
       setCsrf(session.csrf_token);
       user = session.user;
+      setBudgetDraftOwner(user?.id ?? null);
       if (user) await loadData();
     } catch (cause) {
       error = message(cause);
@@ -218,6 +220,7 @@
 
   function sessionExpired() {
     ++loadVersion;
+    setBudgetDraftOwner(null);
     user = null;
     sources = [];
     catalog = { categories: [], labels: [], setup_complete: true };
@@ -270,6 +273,7 @@
       });
       setCsrf(session.csrf_token);
       user = session.user;
+      setBudgetDraftOwner(user?.id ?? null);
       await loadData();
     } catch (cause) {
       error = message(cause);
@@ -283,6 +287,7 @@
     try {
       await api('/logout', 'POST');
       ++loadVersion;
+      setBudgetDraftOwner(null);
       user = null;
       ruleSeed = null;
       recordedRuleSeed = null;
@@ -625,7 +630,7 @@
             {catalog}
             onunauthorized={sessionExpired}
           />
-        {:else if view === 'budgets'}<Budgets onunauthorized={sessionExpired} />
+        {:else if view === 'budgets'}<Budgets owner={user.id} onunauthorized={sessionExpired} />
         {:else if view === 'entries'}<EntriesWorkspace
             onunauthorized={sessionExpired}
             {sources}

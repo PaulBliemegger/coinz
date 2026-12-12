@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
   import { api, ApiError } from '#lib/api.ts';
   import { money, monthLabel } from '#lib/money.ts';
+
+  import BudgetMonthDetail from './BudgetMonthDetail.svelte';
+  import BudgetVariance from './BudgetVariance.svelte';
 
   interface BudgetMonth {
     month: string;
@@ -17,15 +19,20 @@
     month,
     refresh,
     onselect,
+    expanded = $bindable(null),
     onunauthorized,
   }: {
     year: string;
     month: string;
     refresh: number;
     onselect: (value: string) => void;
+    expanded?: string | null;
     onunauthorized: () => void;
   } = $props();
 
+  $effect(() => {
+    if (expanded && !expanded.startsWith(`${year}-`)) expanded = null;
+  });
   let rows = $state<BudgetMonth[] | null>(null);
   let error = $state('');
   let retry = $state(0);
@@ -61,13 +68,6 @@
 {:else if !rows}
   <p role="status">Loading budget performance…</p>
 {:else}
-  <a
-    class="budget-link"
-    href={resolve(`/budgets?month=${month}`)}
-    aria-label={`Open Budget for ${monthLabel(month)}`}
-  >
-    Open Budget for {monthLabel(month)}
-  </a>
   <p class="muted budget-scroll-hint">Scroll to see all budget columns.</p>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll the table horizontally.) -->
   <div
@@ -81,9 +81,9 @@
       <thead>
         <tr>
           <th scope="col">Month</th>
+          <th scope="col">Against target</th>
           <th scope="col">Spending in targeted categories</th>
           <th scope="col">Category targets</th>
-          <th scope="col">Against target</th>
           <th scope="col">Spending with no target</th>
         </tr>
       </thead>
@@ -93,34 +93,39 @@
             <th scope="row">
               <button
                 class="button quiet month-select"
-                aria-pressed={row.month === month}
-                onclick={() => onselect(row.month)}
+                aria-expanded={expanded === row.month}
+                aria-controls={`budget-detail-${row.month}`}
+                onclick={() => {
+                  expanded = expanded === row.month ? null : row.month;
+                  onselect(row.month);
+                }}
               >
                 {monthLabel(row.month)}
+                <span aria-hidden="true">{expanded === row.month ? '−' : '+'}</span>
               </button>
             </th>
+            <td>
+              {#if row.remaining_cents !== null}
+                <BudgetVariance remaining={row.remaining_cents} month={row.month} />
+              {:else}
+                {row.has_plan ? 'No targets set' : 'No plan'}
+              {/if}
+            </td>
             <td>
               {row.targeted_spending_cents === null ? '—' : money(row.targeted_spending_cents)}
             </td>
             <td>
-              {row.target_cents === null
-                ? row.has_plan
-                  ? 'No targets set'
-                  : 'No plan'
-                : money(row.target_cents)}
-            </td>
-            <td>
-              {#if row.remaining_cents === null}
-                —
-              {:else if row.remaining_cents === '0'}
-                At target
-              {:else}
-                {money(row.remaining_cents.replace('-', ''))}
-                {row.remaining_cents.startsWith('-') ? 'over' : 'under'}
-              {/if}
+              {row.target_cents === null ? '—' : money(row.target_cents)}
             </td>
             <td>{money(row.outside_spending_cents)}</td>
           </tr>
+          {#if expanded === row.month}
+            <tr class="detail-row" id={`budget-detail-${row.month}`}>
+              <td colspan="5">
+                <BudgetMonthDetail month={row.month} {refresh} {onunauthorized} />
+              </td>
+            </tr>
+          {/if}
         {/each}
       </tbody>
     </table>
@@ -182,6 +187,7 @@
     text-align: left;
     padding-inline: 0;
     font-weight: 600;
+    gap: 0.5rem;
   }
 
   .budget-scroll-hint {
@@ -200,13 +206,5 @@
       left: 0;
       z-index: 1;
     }
-  }
-
-  .budget-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--accent);
-    font-size: 0.875rem;
   }
 </style>

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { CategorySpending } from '#lib/api.ts';
+  import BudgetVariance from '../budgets/BudgetVariance.svelte';
+  import type { BudgetCategory } from '../budgets/types.ts';
   import { money, monthLabel } from '#lib/money.ts';
   import {
     type CategoryPreviewSource,
@@ -11,6 +13,7 @@
   let {
     month,
     items,
+    categoryTargets,
     emptyCategoryCount,
     colorKeys,
     activeCategory,
@@ -18,6 +21,7 @@
   }: {
     month: string;
     items: CategorySpending[];
+    categoryTargets: Map<string, BudgetCategory> | null;
     emptyCategoryCount?: number;
     colorKeys?: string[];
     activeCategory?: string | null;
@@ -37,6 +41,7 @@
     <ol class="category-bars" class:overview-list={emptyCategoryCount !== undefined}>
       {#each items as item (item.category?.id ?? 'uncategorized')}
         {@const key = item.category?.id ?? 'uncategorized'}
+        {@const budget = categoryTargets?.get(key)}
         <li>
           <a
             href={resolve(spendingEntriesPath(month, item.category?.id ?? null))}
@@ -55,7 +60,14 @@
               </span>
               <span class="category-bar-figures">
                 <strong>{money(item.spending_cents)}</strong>
-                <span class="muted">{item.share_percent}%</span>
+                {#if budget?.budget_cents != null && budget.remaining_cents !== null}
+                  <span class="category-budget">
+                    <BudgetVariance remaining={budget.remaining_cents} {month} />
+                    <span class="muted"> · {money(budget.budget_cents)} target</span>
+                  </span>
+                {:else if categoryTargets}
+                  <span class="category-budget muted">No target</span>
+                {/if}
               </span>
             </span>
             <span class="category-bar-track" aria-hidden="true">
@@ -143,21 +155,19 @@
     font-size: 0.875rem;
   }
   .category-bar-figures {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: end;
-    align-items: baseline;
-    gap: 0.3rem 1rem;
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
   .category-bar-figures strong {
-    white-space: nowrap;
-    font-weight: 500;
+    overflow-wrap: anywhere;
+    font-weight: 600;
   }
-  .category-bar-figures > span {
+  .category-budget {
     font-size: 0.875rem;
-    min-width: 4ch;
+    overflow-wrap: anywhere;
   }
   .category-bar-track {
     display: block;
@@ -203,7 +213,16 @@
       align-items: start;
     }
     .category-bar-heading {
-      gap: 0.5rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.2rem 0.5rem;
+    }
+    .category-bar-figures {
+      display: contents;
+    }
+    .category-budget {
+      grid-column: 1 / -1;
+      text-align: right;
     }
   }
 </style>

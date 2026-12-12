@@ -148,6 +148,46 @@ Do not bypass checksum validation or delete migration metadata.
 
 ## Verification status
 
+2026-12-12, Trends month and category controls. Formatting, lint, Rust and
+frontend tests, frontend type checks, and both production builds passed.
+The sandbox blocked Playwright server startup during `make check`. A separate
+localhost run passed all 56 desktop and phone journeys with temporary synthetic
+data. Trends was visually reviewed at both widths. The browser journey verifies
+native keyboard category selection and choosing a split month in another year
+while retaining the annual charts' year. Frontend checks used Node 26 and emitted
+the engine warning.
+
+2026-12-12, Budget hierarchy and Trends monthly comparisons. Formatting, lint,
+Rust tests, all 11 frontend unit-test files, frontend type checks, and both
+production builds passed. The sandbox blocked Playwright server startup during
+`make check`. Separate localhost runs verified all 56 desktop and phone journeys
+with temporary synthetic data. The full run passed 55 journeys and exposed a
+reload-timing issue in the Budget test helper. After making that helper wait for
+the Edit controls, both desktop and phone Budget journeys passed on rerun.
+Expected-income and allocation editing, visible allocation/spending figures,
+year/month controls, expandable comparisons, missing plans, zero targets,
+retry and edit navigation were checked. Budget and Trends were visually reviewed
+on desktop and phone, including the expanded comparison's phone layout.
+Frontend checks used Node 26 and emitted the engine warning.
+
+2026-12-12, Budget editing in place and resumable monthly drafts. Formatting,
+lint, Rust tests, all 11 frontend unit-test files, frontend type checks, and both
+production builds passed. The sandbox blocked Playwright server startup during
+`make check`; a separate localhost run passed all 56 desktop and phone journeys
+with temporary synthetic data. Budget journeys cover leaving for Overview or
+Entries and returning to save or cancel the same draft, plus month changes,
+copying with the month picker, and invalid receipt correction. Saved, editing,
+and resumed-draft views were visually reviewed at desktop and phone widths,
+including dark mode. Frontend checks used Node 26 and emitted the engine warning.
+
+2026-12-12, Monthly plan editing and budget comparisons. Formatting, lint,
+Rust and frontend tests, frontend type checks, and both production builds
+passed. The sandbox blocked Playwright server startup during `make check`.
+A separate localhost run passed all 56 desktop and phone journeys with a
+temporary synthetic database. The monthly editor, receipt linking, discard
+dialog, category comparisons and Trends table were visually reviewed at both
+widths. Frontend checks used Node 26 and emitted the engine warning.
+
 2026-12-12, Settings export and restore. Formatting, lint, Rust and frontend
 tests, frontend type checks and both production builds passed. The sandbox
 blocked Playwright startup during `make check`; a separate localhost run
