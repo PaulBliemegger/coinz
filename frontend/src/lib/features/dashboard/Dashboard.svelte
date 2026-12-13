@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import { api, ApiError, type DashboardData } from '#lib/api.ts';
   import { localDate, money, dateLabel, monthLabel } from '#lib/money.ts';
+  import ReportFrame from '#lib/components/ReportFrame.svelte';
   import ExpenseDonut from '../insights/ExpenseDonut.svelte';
   import type { ClassificationCatalog } from '../classification/types.ts';
   import BudgetComparison from '../budgets/BudgetComparison.svelte';
@@ -26,18 +27,25 @@
   } = $props();
   let month = $state(localDate().slice(0, 7));
   let data = $state<DashboardData | null>(null);
+  let report = $derived(data?.month === month ? data : null);
   let plan = $state<BudgetPlan | null>(null);
   let planError = $state('');
   let planRetry = $state(0);
+  let monthPlan = $derived(plan?.month === month ? plan : null);
+  let categoryPlan = $state<BudgetPlan | null>(null);
+  $effect(() => {
+    if (report) categoryPlan = monthPlan;
+  });
   let categoryTargets = $derived(
-    plan ? new Map(plan.categories.map((row) => [row.category.id, row])) : null,
+    categoryPlan && categoryPlan.month === data?.month
+      ? new Map(categoryPlan.categories.map((row) => [row.category.id, row]))
+      : null,
   );
   $effect(() => {
     const chosen = month;
     void refresh;
     void planRetry;
     let active = true;
-    plan = null;
     planError = '';
     api<BudgetPlan>(`/budgets/${chosen}?as_of=${monthEnd(chosen)}`)
       .then((value) => {
@@ -46,7 +54,10 @@
       .catch((cause) => {
         if (!active) return;
         if (cause instanceof ApiError && cause.status === 401) onunauthorized();
-        else planError = cause instanceof Error ? cause.message : 'Could not load the plan.';
+        else {
+          plan = null;
+          planError = cause instanceof Error ? cause.message : 'Could not load the plan.';
+        }
       });
     return () => {
       active = false;
@@ -75,7 +86,6 @@
     if (source === 'pointer') hoveredCategory = key;
     else focusedCategory = key;
   }
-  let loading = $state(false);
   let error = $state('');
   let retry = $state(0);
   $effect(() => {
@@ -85,7 +95,6 @@
     void refresh;
     void retry;
     let active = true;
-    loading = true;
     error = '';
     api<DashboardData>(`/dashboard?month=${encodeURIComponent(chosen)}`)
       .then((value) => {
@@ -93,11 +102,10 @@
       })
       .catch((cause) => {
         if (active && cause instanceof ApiError && cause.status === 401) onunauthorized();
-        else if (active)
+        else if (active) {
+          data = null;
           error = cause instanceof Error ? cause.message : 'Could not load the dashboard.';
-      })
-      .finally(() => {
-        if (active) loading = false;
+        }
       });
     return () => {
       active = false;
@@ -115,47 +123,67 @@
 {#if error}<p class="error" role="alert">
     {error} <button class="button" onclick={() => retry++}>Retry</button>
   </p>
-{:else if loading}<p role="status">Gathering the usual suspects…</p>
-{:else if data}
+{:else}
+  {#if !report}<p class="sr-only" role="status">Loading recorded activity…</p>{/if}
   <div class="month-overview">
-    <MonthlySummary month={data.month} totals={data.monthly} />
+    <MonthlySummary {month} totals={report?.monthly ?? null} />
     <section class="plan-card" aria-labelledby="plan-heading">
       <h2 id="plan-heading">Monthly plan</h2>
-      <BudgetComparison month={data.month} {plan} error={planError} onretry={() => planRetry++} />
+      <BudgetComparison {month} plan={monthPlan} error={planError} onretry={() => planRetry++} />
     </section>
   </div>
-  <div class="category-views" class:with-donut={slices.length > 0}>
-    {#key data.month}<SpendingByCategory
-        month={data.month}
-        items={data.spending_categories}
-        {categoryTargets}
-        {emptyCategoryCount}
-        {colorKeys}
-        {activeCategory}
-        onpreview={previewCategory}
-      />{/key}
-    {#if slices.length}
-      <ExpenseDonut
-        title={`${monthLabel(data.month)} spending split`}
-        {slices}
-        total={data.monthly.spending_cents}
-        months={[data.month]}
-        {colorKeys}
-        showLegend={false}
-        {activeCategory}
-        onpreview={previewCategory}
-      />
+{/if}
+{#if !error}
+  <div class="category-panel category-views" class:with-donut={slices.length > 0}>
+    <section aria-labelledby="category-spending-heading">
+      <div class="section-heading">
+        <h2 id="category-spending-heading">Spending by category</h2>
+        <span class="muted">{monthLabel(month)}</span>
+      </div>
+      <ReportFrame
+        pending={!report}
+        label="Loading category spending…"
+        --report-loading-height="5rem"
+      >
+        {#if data}
+          {#key data.month}<SpendingByCategory
+              month={data.month}
+              items={data.spending_categories}
+              {categoryTargets}
+              {emptyCategoryCount}
+              {colorKeys}
+              {activeCategory}
+              onpreview={previewCategory}
+            />{/key}
+        {/if}
+      </ReportFrame>
+    </section>
+    {#if data && slices.length}
+      <div class:pending-donut={!report} inert={!report}>
+        <ExpenseDonut
+          title={`${monthLabel(data.month)} spending split`}
+          {slices}
+          total={data.monthly.spending_cents}
+          months={[data.month]}
+          {colorKeys}
+          showLegend={false}
+          {activeCategory}
+          onpreview={previewCategory}
+        />
+      </div>
     {/if}
   </div>
-  <a class="view-all" href={resolve(`/insights?month=${data.month}`)}>
+{/if}
+{#if report && !error}
+  <a class="view-all" href={resolve(`/insights?month=${report.month}`)}>
     Explore insights <span aria-hidden="true">→</span>
   </a>
   <p class="data-note">
     Figures include all entries dated in the displayed month, including future-dated entries.
-    Missing entries can change the picture.<br />Latest entry: {data.latest_date
-      ? dateLabel(data.latest_date)
-      : 'none yet'} · Latest import: {data.latest_import
-      ? dateLabel(data.latest_import.slice(0, 10))
+    Missing entries can change the picture.<br />Latest entry: {report.latest_date
+      ? dateLabel(report.latest_date)
+      : 'none yet'} · Latest import: {report.latest_import
+      ? dateLabel(report.latest_import.slice(0, 10))
       : 'none recorded'}
   </p>
 
@@ -164,12 +192,12 @@
       <h2 id="latest-heading">Latest entries</h2>
       <span class="muted">Across all dates</span>
     </div>
-    {#if !data.latest.length}<div class="empty-state">
+    {#if !report.latest.length}<div class="empty-state">
         <h3>A fresh page.</h3>
         <p>Add an entry or import a CSV. The plot starts there.</p>
       </div>
     {:else}<ul class="latest-entries">
-        {#each data.latest as entry (entry.id)}<li>
+        {#each report.latest as entry (entry.id)}<li>
             <div>
               <strong>{entry.description}</strong><span class="muted">
                 {dateLabel(entry.date)} · {entry.category?.name ?? 'Uncategorized'}
@@ -218,7 +246,7 @@
   }
 
   .plan-card,
-  .category-views {
+  .category-panel {
     min-width: 0;
     padding: clamp(1rem, 3vw, 1.65rem);
     border: 1px solid var(--line);
@@ -230,15 +258,22 @@
     margin-bottom: 0.75rem;
   }
 
+  .category-panel {
+    margin-top: 1rem;
+  }
+
   .category-views {
     display: grid;
     gap: 1rem 2rem;
     align-items: start;
-    margin-top: 1rem;
   }
 
-  .category-views :global(.category-spending) {
-    margin: 0;
+  .category-views > section {
+    min-width: 0;
+  }
+
+  .pending-donut {
+    visibility: hidden;
   }
 
   @media (min-width: 820px) {

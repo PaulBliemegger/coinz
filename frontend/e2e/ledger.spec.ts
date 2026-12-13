@@ -81,6 +81,99 @@ async function importFile(page: Page, name: string, csv: string, sourceName: str
   return dialog;
 }
 
+test('navigation keeps the signed-in shell mounted while destination data loads', async ({
+  page,
+}, info) => {
+  await login(page, `${info.project.name}-user`);
+  await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.getByTestId('spending')).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  const originalNav = await nav.elementHandle();
+  const bootstrapPaths = new Set(['/api/session', '/api/sources', '/api/classification']);
+  const bootstrapRequests: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (bootstrapPaths.has(path)) bootstrapRequests.push(path);
+  });
+
+  let releaseEntries!: () => void;
+  const entriesReady = new Promise<void>((resolve) => (releaseEntries = resolve));
+  await page.route(
+    '**/api/entries?**',
+    async (route) => {
+      await entriesReady;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await nav.getByRole('link', { name: 'Transactions' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Finding the paper trail' }),
+    ).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Transactions' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(await originalNav.evaluate((element) => element.isConnected)).toBe(true);
+    await page.screenshot({ path: info.outputPath('navigation-loading.png') });
+  } finally {
+    releaseEntries();
+  }
+
+  await expect(page.getByRole('heading', { name: 'The entries' })).toBeVisible();
+  await nav.getByRole('link', { name: 'Budget' }).click();
+  await expect(page.getByRole('heading', { name: 'Make room for what matters.' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Where did it go?' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('spending')).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Where did it go?' })).toBeVisible();
+  expect(await originalNav.evaluate((element) => element.isConnected)).toBe(true);
+  expect(bootstrapRequests).toEqual([]);
+});
+
+test('Overview reserves space for the next month’s activity', async ({ page }, info) => {
+  await login(page, `${info.project.name}-user`);
+  const activity = page.getByRole('region', { name: 'Recorded activity' });
+  const spending = activity.getByTestId('spending');
+  await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'false');
+  await expect(spending).toBeVisible();
+
+  let releaseReport!: () => void;
+  const reportReady = new Promise<void>((resolve) => (releaseReport = resolve));
+  await page.route(
+    '**/api/dashboard?**',
+    async (route) => {
+      await reportReady;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  let pending;
+  try {
+    await page.getByRole('button', { name: 'Next month', exact: true }).click();
+    await expect(activity).toHaveAttribute('aria-busy', 'true');
+    await expect(spending).toHaveCount(0);
+    await expect(page.getByText('Loading plan…', { exact: true })).toBeHidden();
+    pending = await activity.boundingBox();
+    await page.screenshot({ path: info.outputPath('overview-loading.png') });
+  } finally {
+    releaseReport();
+  }
+  await expect(activity).toHaveAttribute('aria-busy', 'false');
+  await expect(spending).toBeVisible();
+  const loaded = await activity.boundingBox();
+  expect(pending).not.toBeNull();
+  expect(loaded?.y).toBeCloseTo(pending!.y, 0);
+  expect(loaded?.height).toBeCloseTo(pending!.height, 0);
+  await expect(spending).toHaveCSS('animation-duration', '0.14s');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(spending).toHaveCSS('animation-name', 'none');
+  await page.screenshot({ path: info.outputPath('overview-loaded.png') });
+});
+
 test('dashboard, entry workspace, exact totals, editing, filters, theme and logout', async ({
   page,
 }, info) => {

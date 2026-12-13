@@ -3,6 +3,7 @@
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { api, ApiError, type InsightTrends } from '#lib/api.ts';
   import type { ClassificationCatalog } from '../classification/types.ts';
+  import ReportFrame from '#lib/components/ReportFrame.svelte';
   import TrendChart from './TrendChart.svelte';
   let {
     month,
@@ -30,6 +31,10 @@
   let error = $state('');
   let retry = $state(0);
   let year = $derived(month.slice(0, 4));
+  let annualPending = $derived(!data?.months[0]?.month.startsWith(`${year}-`));
+  let categoryPending = $derived(
+    loading || annualPending || (data?.category?.id ?? '') !== categoryId,
+  );
   $effect(() => {
     if (categoryId && !catalog.categories.some((c) => c.id === categoryId)) categoryId = '';
   });
@@ -69,14 +74,21 @@
     {#if error}<p class="error" role="alert">
         {error} <button class="button" onclick={() => retry++}>Retry trends</button>
       </p>
-    {:else if loading}<p role="status">Gathering monthly trends…</p>
-    {:else if data}
-      <TrendChart
-        months={data.months}
-        mode="income_expenses"
-        selectedMonth={month}
-        {onselectmonth}
-      />
+    {:else}
+      <ReportFrame
+        pending={annualPending}
+        label="Loading income and expenses…"
+        --report-loading-height={data ? '0px' : '23rem'}
+      >
+        {#if data}
+          <TrendChart
+            months={data.months}
+            mode="income_expenses"
+            selectedMonth={month}
+            {onselectmonth}
+          />
+        {/if}
+      </ReportFrame>
     {/if}
   </div>
   {@render budgetPerformance()}
@@ -103,18 +115,26 @@
         </label>
       {/each}
     </fieldset>
-    {#if data && !loading && !error}
-      <TrendChart
-        months={data.months}
-        mode="category"
-        selectedMonth={month}
-        categoryId={data.category?.id ?? null}
-        categoryName={data.category?.name ?? 'Uncategorized'}
-      />
-      <p class="muted">
-        January–December {year} · {data.category?.name ?? 'Uncategorized'} spending and saved monthly
-        targets
-      </p>
+    {#if !error}
+      <ReportFrame
+        pending={categoryPending}
+        label="Loading category trend…"
+        --report-loading-height={data ? '0px' : '22rem'}
+      >
+        {#if data}
+          <TrendChart
+            months={data.months}
+            mode="category"
+            selectedMonth={month}
+            categoryId={data.category?.id ?? null}
+            categoryName={data.category?.name ?? 'Uncategorized'}
+          />
+          <p class="muted">
+            January–December {data.months[0]?.month.slice(0, 4)} · {data.category?.name ??
+              'Uncategorized'} spending and saved monthly targets
+          </p>
+        {/if}
+      </ReportFrame>
     {/if}
   </div>
   {@render monthlySplits()}

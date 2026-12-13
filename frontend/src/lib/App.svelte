@@ -20,7 +20,7 @@
   } from '#lib/features/rules/types.ts';
   import ClassificationManager from '#lib/features/classification/ClassificationManager.svelte';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
-  import { goto, pushState } from '$app/navigation';
+  import { goto, onNavigate, pushState } from '$app/navigation';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import {
@@ -49,9 +49,9 @@
   } from '#lib/appearance.ts';
   import { escapeToCancel } from '#lib/features/ledger/escape.ts';
   let {
-    view = 'home',
+    view,
   }: {
-    view?: 'home' | 'insights' | 'budgets' | 'entries' | 'imports' | 'organize' | 'new-import';
+    view: 'home' | 'insights' | 'budgets' | 'entries' | 'imports' | 'organize' | 'new-import';
   } = $props();
   let refresh = $state(0);
 
@@ -143,6 +143,19 @@
     if (view === 'new-import') void goto(resolve('/imports'), { replaceState: true });
     else history.back();
   }
+  onNavigate(({ from, to, shallow }) => {
+    if (shallow || !to || from?.route.id === to.route.id) return;
+    importTrigger = null;
+    notice = '';
+    importedBatch = '';
+    resetImportReceipt();
+    recordedRuleSeed = null;
+    entryOpen = false;
+    ruleSeed = null;
+    ruleBusy = false;
+    if (userMenu) userMenu.open = false;
+    settingsDialog?.close();
+  });
   let alwaysSelection = $state(false);
   let settingsDialog: HTMLDialogElement;
   let paletteDialog: HTMLDialogElement;

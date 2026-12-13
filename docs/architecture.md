@@ -147,7 +147,10 @@ scaffolding directories, generic utility collections, and required layers.
   optional sources and no retired account/balance tables; see the
   [ledger spec](specs/manual-ledger.md#schema-baseline).
 - The session shell coordinates shared entry/import actions and refreshes active
-  feature reads after mutations. Feature components ignore superseded responses.
+  feature reads after mutations. The root SvelteKit layout retains the shell and
+  its session, sources, and classification catalog across client-side navigation.
+  Route loads identify the feature view, which fetches its own data. Feature
+  components ignore superseded responses.
   Reporting uses checked integer totals in Rust and one read transaction per
   response, avoiding SQLite integer SUM overflow. It loads matching amounts,
   not all entry metadata; streaming aggregation can follow if volume warrants it.

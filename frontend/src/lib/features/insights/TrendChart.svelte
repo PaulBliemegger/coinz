@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import type { TrendMonth } from '#lib/api.ts';
   import { localDate, money, monthLabel } from '#lib/money.ts';
@@ -62,7 +63,8 @@
   let plot = $state<HTMLDivElement>();
   $effect(() => {
     const currentPlot = plot;
-    const index = months.findIndex((point) => point.month === selectedMonth);
+    const targetMonth = selectedMonth;
+    const index = untrack(() => months.findIndex((point) => point.month === targetMonth));
     const column = currentPlot?.querySelectorAll<HTMLDivElement>('.trend-month')[index];
     if (currentPlot && column && currentPlot.scrollWidth > currentPlot.clientWidth) {
       currentPlot.scrollLeft =

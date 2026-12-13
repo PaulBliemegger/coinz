@@ -27,7 +27,6 @@
   }
   let year = $derived(month.slice(0, 4));
   let data = $state<DashboardData | null>(null);
-  let loading = $state(false);
   let error = $state('');
   let retry = $state(0);
   onMount(() => {
@@ -42,7 +41,6 @@
     void refresh;
     void retry;
     let active = true;
-    loading = true;
     error = '';
     api<DashboardData>(`/dashboard?month=${encodeURIComponent(chosen)}`)
       .then((result) => {
@@ -51,10 +49,10 @@
       .catch((cause) => {
         if (!active) return;
         if (cause instanceof ApiError && cause.status === 401) onunauthorized();
-        else error = cause instanceof Error ? cause.message : 'Could not load insights.';
-      })
-      .finally(() => {
-        if (active) loading = false;
+        else {
+          data = null;
+          error = cause instanceof Error ? cause.message : 'Could not load insights.';
+        }
       });
     return () => {
       active = false;
@@ -82,15 +80,19 @@
             }}
           />
         </label>
-        {#if data && !loading && !error}
-          <div class="annual-total">
-            <span>{data.month.slice(0, 4)} recorded spending</span>
-            <strong>{money(data.yearly.spending_cents)}</strong>
-          </div>
-        {:else if error}
+        {#if error}
           <div class="annual-total">
             <p class="error" role="alert">Could not load the annual spending total.</p>
             <button class="button" onclick={() => retry++}>Retry summary</button>
+          </div>
+        {:else}
+          <div class="annual-total" aria-busy={!data?.month.startsWith(`${year}-`)}>
+            <span>{year} recorded spending</span>
+            {#if data?.month.startsWith(`${year}-`)}
+              <strong>{money(data.yearly.spending_cents)}</strong>
+            {:else}
+              <strong class="total-placeholder" aria-hidden="true"></strong>
+            {/if}
           </div>
         {/if}
       </div>
@@ -113,13 +115,13 @@
       </section>
     {/snippet}
     {#snippet monthlySplits()}
-      {#key splitMonth.slice(0, 4)}<ExpenseSplits
-          month={splitMonth}
-          onmonthchange={(value) => (splitMonth = value)}
-          {refresh}
-          {onunauthorized}
-          colorKeys={['uncategorized', ...catalog.categories.map((c) => c.id).sort()]}
-        />{/key}
+      <ExpenseSplits
+        month={splitMonth}
+        onmonthchange={(value) => (splitMonth = value)}
+        {refresh}
+        {onunauthorized}
+        colorKeys={['uncategorized', ...catalog.categories.map((c) => c.id).sort()]}
+      />
     {/snippet}
   </InsightTrends>
 </div>
@@ -158,6 +160,12 @@
     font-size: 1.55rem;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
+  }
+
+  .total-placeholder {
+    min-block-size: 1.5em;
+    width: 5ch;
+    background: linear-gradient(var(--line), var(--line)) center / 100% 0.65em no-repeat;
   }
 
   .year-heading {

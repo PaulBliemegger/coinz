@@ -22,7 +22,7 @@
 
   function close(restoreFocus = false) {
     open = false;
-    if (restoreFocus) trigger.focus();
+    if (restoreFocus) trigger.focus({ preventScroll: true });
   }
   async function toggle() {
     if (open) return close();

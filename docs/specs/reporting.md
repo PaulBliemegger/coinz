@@ -7,6 +7,9 @@ Status: implemented. Automated evidence is described below; executed checks are 
 
 Overview groups Month and Trends. Transactions groups the ledger, import history
 and profiles, and categories, labels and rules. Budget is a separate destination.
+The signed-in header and primary navigation stay visible when moving between
+these views, including Back and Forward. The destination shows its loading state
+while its own data arrives.
 On narrow screens the primary navigation appears at the bottom and stays usable
 when transaction filters are open. During import review the import action uses
 that space.
@@ -16,6 +19,14 @@ calendar month. It leads with recorded monthly spending, income, net, and entry 
 read-only monthly plan on desktop and above it on phones. The recorded entry count opens Entries
 with the selected month's inclusive dates and all entry types. Annual spending
 and the monthly time series live in Trends.
+While the selected month loads, Recorded activity keeps its heading and rows in
+place, with placeholders for figures and the entry count. The Monthly plan can
+load independently. Figures appear with a short fade when the browser allows
+motion. A refresh of the current month keeps the displayed figures until updated
+figures arrive or an error is shown.
+Spending by category keeps its heading and reserves the previous result's space
+while another month loads. Amounts and entry links appear for the selected month
+when its result arrives.
 
 The month control is centered above the summary. Previous/next arrows move one
 month, including across years. Clicking the month opens a compact month-only
@@ -88,12 +99,17 @@ above the income and expenses chart. Category spending over time has a radio
 group named **Trend category**, styled like Entries' period pills. Choices include
 Uncategorized, archived and unused categories, wrap on narrow screens, and support
 native radio keyboard navigation. The choice changes only the category series.
+Year overview reserves room for the annual total while loading. An in-flight
+category change keeps the annual activity chart visible and reserves the category
+chart area while its new figures load.
 
 The month picker lives inside Monthly spending splits, below the category chart.
 Changing that picker affects only the spending splits and their average-month
 selection. Crossing years resets those average defaults to the split's new year
 while the annual charts and Budget performance retain their selected calendar
-year. Selecting a year at the top or a month in annual activity/Budget performance
+year. The split picker keeps its position and focus across a year change, and
+loading preserves the chart space. Updated report content fades in briefly when
+the browser allows motion. Selecting a year at the top or a month in annual activity/Budget performance
 also sets the split month for convenient drill-down. The category chart retains
 its explicit January–December scope. Spending splits retain amounts and percentages;
 budget differences are available in the expanded Budget performance comparison.

@@ -2,6 +2,7 @@
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { api, ApiError } from '#lib/api.ts';
   import { localDate, monthLabel } from '#lib/money.ts';
+  import ReportFrame from '#lib/components/ReportFrame.svelte';
   import MonthPicker from '../dashboard/MonthPicker.svelte';
   import ExpenseDonut from './ExpenseDonut.svelte';
   import type { ExpenseSplit } from './split-types.ts';
@@ -18,7 +19,12 @@
     colorKeys: string[];
     onunauthorized: () => void;
   } = $props();
-  let selected = $state<string[] | null>(null);
+  let year = $derived(month.slice(0, 4));
+  let selection = $state<{ year: string; months: string[] } | null>(null);
+  let selected = $derived(selection?.year === year ? selection.months : null);
+  $effect(() => {
+    if (selection && selection.year !== year) selection = null;
+  });
   let data = $state<ExpenseSplit | null>(null);
   let loading = $state(true);
   let error = $state('');
@@ -50,9 +56,12 @@
   });
   function toggle(value: string) {
     const current = selected ?? data?.selected_months ?? [];
-    selected = current.includes(value)
-      ? current.filter((m) => m !== value)
-      : [...current, value].sort();
+    selection = {
+      year,
+      months: current.includes(value)
+        ? current.filter((m) => m !== value)
+        : [...current, value].sort(),
+    };
   }
 </script>
 
@@ -64,39 +73,46 @@
   {#if error}<p role="alert" class="error">
       {error}<button class="button" onclick={() => retry++}>Retry expense splits</button>
     </p>
-  {:else if loading}<p role="status">Gathering expense splits…</p>
-  {:else if data}
-    <div class="expense-splits">
-      <ExpenseDonut
-        {colorKeys}
-        title={monthLabel(data.month)}
-        slices={data.current}
-        total={data.current_total_cents}
-        months={[data.month]}
-      />
-      <ExpenseDonut
-        {colorKeys}
-        title="Average month"
-        slices={data.average}
-        total={data.average_total_cents}
-        months={data.selected_months}
-      />
-    </div>
-    <p class="muted">
-      Average of {data.selected_months.length} selected completed months: {data.selected_months
-        .map(monthLabel)
-        .join(', ') || 'none'}. Initially includes completed months with recorded entries; this does
-      not prove complete history. Deselect partial history. Amounts are rounded to cents.
-    </p>
+  {:else}
+    <ReportFrame
+      pending={loading || data?.month !== month}
+      label="Loading spending splits…"
+      --report-loading-height="18rem"
+    >
+      {#if data}
+        <div class="expense-splits">
+          <ExpenseDonut
+            {colorKeys}
+            title={monthLabel(data.month)}
+            slices={data.current}
+            total={data.current_total_cents}
+            months={[data.month]}
+          />
+          <ExpenseDonut
+            {colorKeys}
+            title="Average month"
+            slices={data.average}
+            total={data.average_total_cents}
+            months={data.selected_months}
+          />
+        </div>
+        <p class="muted">
+          Average of {data.selected_months.length} selected completed months: {data.selected_months
+            .map(monthLabel)
+            .join(', ') || 'none'}. Initially includes completed months with recorded entries; this
+          does not prove complete history. Deselect partial history. Amounts are rounded to cents.
+        </p>
+      {/if}
+    </ReportFrame>
   {/if}
-  {#if data}
+  {#if data?.month.startsWith(`${year}-`)}
     <details>
       <summary>Months included in the average</summary>
       <div class="average-months">
         {#each data.months as option (option.month)}<label class="setup-choice">
             <input
               type="checkbox"
-              disabled={!option.eligible || loading}
+              disabled={!option.eligible}
               checked={(selected ?? data.selected_months).includes(option.month)}
               onchange={() => toggle(option.month)}
             />{monthLabel(option.month)} · {option.entry_count} entries{!option.eligible
@@ -119,8 +135,6 @@
 
   .expense-splits {
     margin-top: 1rem;
-  }
-  .expense-splits {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: 1.5rem;

@@ -30,13 +30,7 @@
   let uncategorized = $derived(items.find((item) => item.category === null));
 </script>
 
-<section class="ledger category-spending" aria-labelledby="category-spending-heading">
-  <div class="section-heading">
-    <div>
-      <h2 id="category-spending-heading">Spending by category</h2>
-    </div>
-    <span class="muted">{monthLabel(month)}</span>
-  </div>
+<div class="category-spending">
   {#if items.length}
     <ol class="category-bars" class:overview-list={emptyCategoryCount !== undefined}>
       {#each items as item (item.category?.id ?? 'uncategorized')}
@@ -106,12 +100,11 @@
       {/if}
     </div>
   {/if}
-</section>
+</div>
 
 <style>
   .category-spending {
     container-type: inline-size;
-    margin-top: 1.5rem;
   }
   .category-bars {
     list-style: none;
@@ -209,9 +202,6 @@
     padding-top: 1rem;
   }
   @media (max-width: 620px) {
-    .category-spending .section-heading {
-      align-items: start;
-    }
     .category-bar-heading {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;

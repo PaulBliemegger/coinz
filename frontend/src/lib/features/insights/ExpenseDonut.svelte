@@ -111,7 +111,7 @@
             </a>
           </li>{/each}
       </ul>{/if}
-  {:else}<p class="muted">
+  {:else}<p class="muted" class:empty-donut={showLegend}>
       {months.length
         ? 'No expenses in the selected months.'
         : 'Select completed months for an average.'}
@@ -127,6 +127,14 @@
     width: 240px;
     max-width: 100%;
     margin: 1rem auto;
+  }
+  .empty-donut {
+    display: grid;
+    place-items: center;
+    width: min(240px, 100%);
+    aspect-ratio: 1;
+    margin: 1rem auto;
+    text-align: center;
   }
   svg {
     display: block;

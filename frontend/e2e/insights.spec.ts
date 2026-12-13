@@ -12,6 +12,16 @@ async function chooseMonth(page: Page, year: string, month: string) {
     .click();
 }
 
+async function pauseRead(page: Page, url: string) {
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => (release = resolve));
+  await page.route(url, async (route) => {
+    await ready;
+    await route.fallback();
+  });
+  return release;
+}
+
 test('monthly category spending links to its records, including archived and uncategorized', async ({
   page,
 }, info) => {
@@ -207,6 +217,22 @@ test('monthly category spending links to its records, including archived and unc
   await panel.screenshot({ path: info.outputPath('overview-all-categories-dark.png') });
   await page.emulateMedia({ colorScheme: 'light' });
 
+  const overviewHeight = (await panel.boundingBox())!.height;
+  const releaseOverview = await pauseRead(page, '**/api/dashboard?month=2026-12');
+  try {
+    await page
+      .getByRole('group', { name: 'Overview month' })
+      .getByRole('button', { name: 'Next month' })
+      .click();
+    await expect(panel.getByRole('status')).toHaveText('Loading category spending…');
+    await expect(panel.getByRole('link')).toHaveCount(0);
+    expect((await panel.boundingBox())!.height).toBeCloseTo(overviewHeight, 0);
+  } finally {
+    releaseOverview();
+  }
+  await expect(panel.getByRole('status')).toHaveCount(0);
+  await chooseMonth(page, '2026', 'November');
+
   await page.getByRole('link', { name: 'Explore insights' }).click();
   await expect(page).toHaveURL(/\/insights\?month=2026-11$/);
   await expect(
@@ -232,6 +258,7 @@ test('monthly category spending links to its records, including archived and unc
     (route) => route.fulfill({ status: 404, json: { error: 'That record was not found.' } }),
     { times: 1 },
   );
+  const releaseAnnual = await pauseRead(page, '**/api/dashboard?month=2026-11');
   await page.goto('/insights?month=2026-11');
   const trends = page.getByRole('region', { name: 'Monthly trends', exact: true });
   const flow = trends.getByRole('region', { name: 'Income and expenses over time', exact: true });
@@ -239,6 +266,16 @@ test('monthly category spending links to its records, including archived and unc
     name: 'Category spending over time',
     exact: true,
   });
+  const annualTotal = trends.locator('.annual-total');
+  let annualHeight: number;
+  try {
+    await expect(annualTotal).toHaveAttribute('aria-busy', 'true');
+    annualHeight = (await annualTotal.boundingBox())!.height;
+  } finally {
+    releaseAnnual();
+  }
+  await expect(annualTotal).toHaveAttribute('aria-busy', 'false');
+  expect((await annualTotal.boundingBox())!.height).toBeCloseTo(annualHeight, 0);
   await expect(flow).toBeVisible();
   if (info.project.name === 'phone') {
     const plot = flow.getByRole('region', { name: /chart; scroll for more months/ });
@@ -330,7 +367,22 @@ test('monthly category spending links to its records, including archived and unc
       .getByRole('group', { name: 'Spending splits month', exact: true })
       .locator('.month-trigger'),
   ).toContainText('November 2026');
-  await trends.getByRole('radio', { name: 'Insights fixture 0 · Archived', exact: true }).check();
+  const categoryPanel = trends.locator('.trend-panel').filter({
+    has: page.getByRole('group', { name: 'Trend category', exact: true }),
+  });
+  await expect(categoryTrend).toBeVisible();
+  const categoryHeight = (await categoryPanel.boundingBox())!.height;
+  const releaseCategory = await pauseRead(page, '**/api/insights/trends?**category_id=**');
+  try {
+    await trends.getByRole('radio', { name: 'Insights fixture 0 · Archived', exact: true }).check();
+    await expect(categoryPanel.getByRole('status')).toHaveText('Loading category trend…');
+    await expect(categoryTrend).toHaveCount(0);
+    await expect(flow).toBeVisible();
+    expect((await categoryPanel.boundingBox())!.height).toBeCloseTo(categoryHeight, 0);
+    await categoryPanel.screenshot({ path: info.outputPath('category-trend-loading.png') });
+  } finally {
+    releaseCategory();
+  }
   await expect(categoryTrend).toContainText('Insights fixture 0');
   await expect(categoryTrend.locator('.target-marker')).toHaveCount(0);
   await page.route(
@@ -365,12 +417,24 @@ test('monthly category spending links to its records, including archived and unc
   await expect(splits.getByRole('region', { name: 'Average month' })).toBeVisible();
   const splitPicker = splits.getByRole('group', { name: 'Spending splits month', exact: true });
   await expect(splitPicker).toContainText('November 2026');
-  await splitPicker.locator('.month-trigger').click();
+  const splitTrigger = splitPicker.locator('.month-trigger');
+  await splitTrigger.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await splitTrigger.click();
   await page.getByRole('spinbutton', { name: 'Year', exact: true }).fill('2025');
-  await page
-    .getByRole('group', { name: 'Choose spending splits month', exact: true })
-    .getByRole('button', { name: 'January 2025', exact: true })
-    .click();
+  const releaseSplit = await pauseRead(page, '**/api/insights/split?month=2025-01&**');
+  const splitY = (await splitTrigger.boundingBox())!.y;
+  try {
+    await page
+      .getByRole('group', { name: 'Choose spending splits month', exact: true })
+      .getByRole('button', { name: 'January 2025', exact: true })
+      .click();
+    await expect(splits.getByRole('status')).toHaveText('Loading spending splits…');
+    await expect(splitTrigger).toBeFocused();
+    expect((await splitTrigger.boundingBox())!.y).toBeCloseTo(splitY, 0);
+    await page.screenshot({ path: info.outputPath('spending-splits-loading.png') });
+  } finally {
+    releaseSplit();
+  }
   await expect(splits.getByRole('region', { name: 'January 2025', exact: true })).toContainText(
     'No expenses in the selected months.',
   );

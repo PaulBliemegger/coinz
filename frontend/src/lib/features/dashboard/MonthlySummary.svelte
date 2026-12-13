@@ -3,27 +3,41 @@
   import { monthEnd } from './category-spending.ts';
   import type { Totals } from '#lib/api.ts';
   import { money } from '#lib/money.ts';
-  let { month, totals }: { month: string; totals: Totals } = $props();
+  let { month, totals }: { month: string; totals: Totals | null } = $props();
 </script>
 
-<section class="activity-card" aria-labelledby="activity-heading">
+{#snippet figure(id: string, value: string | undefined, showSign = false)}
+  <dd>
+    {#if value === undefined}
+      <span class="placeholder" aria-hidden="true"></span>
+    {:else}
+      <span class="figure" data-testid={id}>{money(value, showSign)}</span>
+    {/if}
+  </dd>
+{/snippet}
+
+<section class="activity-card" aria-labelledby="activity-heading" aria-busy={!totals}>
   <h2 id="activity-heading">Recorded activity</h2>
-  <a class="entries-link" href={resolve(`/entries?start=${month}-01&end=${monthEnd(month)}`)}>
-    {totals.transaction_count}
-    {totals.transaction_count === 1 ? 'entry' : 'entries'}
-  </a>
+  {#if totals}
+    <a class="entry-count" href={resolve(`/entries?start=${month}-01&end=${monthEnd(month)}`)}>
+      {totals.transaction_count}
+      {totals.transaction_count === 1 ? 'entry' : 'entries'}
+    </a>
+  {:else}
+    <span class="entry-count" aria-hidden="true"><span class="placeholder"></span></span>
+  {/if}
   <dl>
     <div>
       <dt>Income</dt>
-      <dd data-testid="income">{money(totals.income_cents)}</dd>
+      {@render figure('income', totals?.income_cents)}
     </div>
     <div>
       <dt>Spending</dt>
-      <dd data-testid="spending">{money(totals.spending_cents)}</dd>
+      {@render figure('spending', totals?.spending_cents)}
     </div>
     <div>
       <dt>Net</dt>
-      <dd data-testid="net">{money(totals.net_cents, true)}</dd>
+      {@render figure('net', totals?.net_cents, true)}
     </div>
   </dl>
 </section>
@@ -37,7 +51,7 @@
     background: var(--paper);
   }
 
-  .entries-link {
+  .entry-count {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -68,5 +82,26 @@
   }
   dl div:last-child {
     border-bottom: 0;
+  }
+
+  .placeholder {
+    display: inline-block;
+    inline-size: 5ch;
+    block-size: 0.65em;
+    vertical-align: middle;
+    border-radius: 0.2rem;
+    background: var(--line);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .figure {
+      animation: reveal-figure 140ms ease-out;
+    }
+
+    @keyframes reveal-figure {
+      from {
+        opacity: 0.7;
+      }
+    }
   }
 </style>

@@ -148,6 +148,36 @@ Do not bypass checksum validation or delete migration metadata.
 
 ## Verification status
 
+2026-12-13, Overview and Trends loading stability. Formatting, lint, Rust and
+frontend checks and tests, and both production builds passed. The sandbox blocked
+the Playwright server during `make check`. All 60 browser journeys passed in
+separate desktop and phone localhost runs with temporary synthetic data. Delayed
+requests verified the reserved category panel and annual total, continued annual
+chart visibility during a category change, and split picker focus and position
+across a year change. Loading views were visually reviewed at both widths.
+Frontend checks used Node 26 and emitted the engine warning.
+
+2026-12-12, Overview activity loading. Formatting, lint, Rust and frontend
+checks and tests, and both production builds passed. The sandbox blocked the
+Playwright server during `make check`. All 60 browser journeys passed across
+two localhost runs with temporary synthetic data. The first run ended after
+49 passing journeys, and the remaining 11 passed on a fresh synthetic server
+on an alternate port. The delayed Overview test verifies the activity card’s
+position and height and confirms that reduced motion disables the fade. Loading
+and populated states were visually reviewed at desktop and phone widths.
+Frontend checks used Node 26 and emitted the engine warning.
+
+2026-12-12, persistent navigation shell. Formatting, lint, Rust and frontend
+checks and tests, and both production builds passed. The sandbox blocked the
+Playwright server during `make check`. With a temporary synthetic database on
+localhost, 54 of 58 journeys passed in the full browser run. The four affected
+journeys passed on rerun after fixing the paused request in the navigation test
+and opening a fresh page after seeding the entry filter fixture. The navigation
+test covers loading with the same header and navigation, Back and Forward, and
+no repeat session, sources, or classification requests. The loading view was
+visually reviewed at desktop and phone widths. Frontend checks used Node 26
+and emitted the engine warning.
+
 2026-12-12, Trends month and category controls. Formatting, lint, Rust and
 frontend tests, frontend type checks, and both production builds passed.
 The sandbox blocked Playwright server startup during `make check`. A separate
