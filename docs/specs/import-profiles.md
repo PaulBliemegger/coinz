@@ -100,7 +100,8 @@ profiles do not add currency conversion or make mixed-currency exports valid.
 
 ## Profile editor in Imports
 
-The Imports tab has a collapsible **Import profiles** section alongside history.
+Imports shows the **Import profiles** card above import history. Profiles and
+management actions are visible when the page opens.
 List owned profiles with their names, primary mappings and reading presets. **New
 profile** and **Edit** open an inline form for the name, exact CSV header names
 and reading presets. Use **Add description column** to enter additional headers in
@@ -144,7 +145,7 @@ profile definition. Keep uploads and financial contents out of logs.
 ## Approved interaction design
 
 The import workspace uses Guided selection on a dedicated page. The file-free
-profile editor remains available under Import history & profiles.
+profile editor is available in the Import profiles card in Imports.
 
 ### File and profile
 

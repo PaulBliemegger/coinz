@@ -23,7 +23,9 @@ with no labels.
 ## Core management and setup
 
 Home/Entries/Imports offer a nonblocking setup invitation until the user chooses
-defaults or skips. **Organize** provides the same setup plus category and label
+defaults or skips. **Organise** has a persistent Categories, Labels, and Rules switch with a
+marked active view. The optional defaults control sits beside the switch.
+Organise provides the same setup plus category and label
 management. Suggested defaults are individually selectable. Start empty/Skip
 records completion without inserting defaults; custom creation works at any time.
 Setup can add missing names to an existing catalog without duplicating items or
@@ -49,7 +51,7 @@ hotels/temporary lodging, and Vacation as an optional whole-trip bucket. These
 are selectable alternatives: users may categorize a trip broadly as Vacation or
 keep detailed categories and use a trip label across them. Adding Vacation to
 defaults does not silently add it to existing catalogs; Choose defaults or ordinary
-creation is available in Organize.
+creation is available in Organise.
 
 Delete is available for custom categories and labels, including archived items.
 First load a server preview with the exact number of affected entries and dependent

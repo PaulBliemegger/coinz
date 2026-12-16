@@ -1,0 +1,1669 @@
+<!doctype html>
+<html lang="en" data-palette="clay" data-mode="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Coinz · Ledger reference</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="../../../frontend/static/favicon.svg"
+    />
+    <link rel="stylesheet" href="../../../frontend/src/routes/palettes.css" />
+    <style>
+      :root {
+        color-scheme: light;
+        --muted: color-mix(in srgb, var(--palette-muted) 65%, var(--ink));
+        --strong-line: color-mix(in srgb, var(--muted) 77%, var(--paper));
+        --focus: var(--accent);
+        --danger: light-dark(#953946, #f1a8ad);
+        --positive: light-dark(#38644f, #a5d6b8);
+        --radius: 10px;
+        --step: 0.5rem;
+        --sans: system-ui, sans-serif;
+        --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+        font: 16px/1.45 var(--sans);
+        color: var(--ink);
+        background: var(--canvas);
+      }
+      :root[data-mode="dark"] {
+        color-scheme: dark;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      p,
+      ul,
+      figure,
+      fieldset {
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      h1,
+      h2 {
+        font-family: var(--sans);
+        font-weight: 600;
+        line-height: 1.08;
+        letter-spacing: -0.035em;
+      }
+      h1 {
+        font-family: var(--mono);
+        letter-spacing: -0.07em;
+        font-size: clamp(2.5rem, 5vw, 3.5rem);
+      }
+      h2 {
+        font-size: 1.65rem;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 3px;
+      }
+      :disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .small {
+        font-size: 0.875rem;
+      }
+      .number {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .positive {
+        color: var(--positive);
+      }
+      .icon {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .toolbar,
+      .topbar,
+      .page-heading,
+      .header-actions,
+      .filters,
+      .list-heading,
+      .selection,
+      .entry,
+      .editor-heading,
+      .editor-footer,
+      .feedback,
+      .mark-samples {
+        display: flex;
+        align-items: center;
+        gap: calc(var(--step) * 2);
+      }
+      .toolbar {
+        min-height: 58px;
+        padding: 6px max(16px, calc((100% - 1120px) / 2));
+        background: var(--ink);
+        color: var(--paper);
+        flex-wrap: wrap;
+      }
+      .toolbar p {
+        margin-right: auto;
+      }
+      .toolbar p span {
+        font-weight: 400;
+      }
+      .toolbar select,
+      .toolbar button {
+        background: var(--paper);
+        color: var(--ink);
+      }
+      .toolbar :focus-visible {
+        outline-color: var(--paper);
+      }
+      .topbar {
+        min-height: 61px;
+        padding: 0 max(16px, calc((100% - 1120px) / 2));
+        background: var(--paper);
+        border-bottom: 1px solid var(--line);
+      }
+      .wordmark {
+        font-family: var(--mono);
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--ink);
+        font-size: 1.5rem;
+        font-weight: 800;
+        letter-spacing: -0.07em;
+        white-space: nowrap;
+      }
+      .wordmark img {
+        width: 29px;
+        height: 29px;
+      }
+      .wordmark span {
+        color: var(--accent);
+        margin-left: -6px;
+      }
+      .main-nav {
+        display: flex;
+        align-items: center;
+        gap: clamp(10px, 2.5vw, 32px);
+        margin-inline: auto;
+        color: var(--muted);
+        font-size: 0.875rem;
+      }
+      .main-nav span {
+        display: grid;
+        place-items: center;
+        min-height: 44px;
+      }
+      .main-nav [aria-current] {
+        color: var(--ink);
+        font-weight: 700;
+        box-shadow: inset 0 -2px var(--accent);
+      }
+      .workspace {
+        max-width: 1152px;
+        margin-inline: auto;
+        padding: 28px 16px 36px;
+      }
+      .page-heading,
+      .list-heading,
+      .editor-heading {
+        justify-content: space-between;
+      }
+      .page-heading {
+        margin-bottom: 16px;
+      }
+      .header-actions {
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .page-heading {
+        flex-wrap: wrap;
+      }
+      .button,
+      input:not([type="radio"], [type="checkbox"]),
+      select,
+      summary {
+        min-height: 44px;
+        border: 1px solid var(--strong-line);
+        border-radius: var(--radius);
+      }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 12px;
+        background: var(--paper);
+        color: var(--ink);
+        font-size: 0.875rem;
+        font-weight: 650;
+        white-space: nowrap;
+      }
+      .button:hover {
+        background: var(--soft);
+      }
+      .button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--paper);
+      }
+      .button.primary:hover {
+        background: color-mix(in srgb, var(--accent) 83%, var(--ink));
+      }
+      .button.quiet {
+        background: transparent;
+        border-color: transparent;
+      }
+      .button.quiet:hover {
+        background: var(--soft);
+      }
+      .button.square {
+        min-width: 44px;
+        padding: 0;
+      }
+      .button.danger {
+        color: var(--danger);
+      }
+      .filters {
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .filters .search {
+        flex: 1 1 160px;
+      }
+      .filter-group,
+      .filter-pills,
+      .filter-choices,
+      .search-controls {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .filter-group {
+        flex-wrap: wrap;
+      }
+      .filter-group select {
+        font-size: 0.875rem;
+      }
+      .search-controls,
+      .filter-choices {
+        flex-wrap: wrap;
+        width: 100%;
+        gap: 8px;
+      }
+      .search-controls .search {
+        margin-right: auto;
+      }
+      .filter-pills {
+        padding: 1px 3px;
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--paper);
+      }
+      .filter-group-name {
+        padding: 0 7px;
+        font: 0.875rem/1.3 var(--mono);
+        color: var(--muted);
+      }
+      .filter-pills .button {
+        position: relative;
+        border-color: transparent;
+        border-radius: 999px;
+        transition:
+          background-color 140ms ease-out,
+          color 140ms ease-out;
+      }
+      .filter-pills .button:has(input:checked) {
+        background: var(--soft);
+        border-color: var(--strong-line);
+      }
+      .filter-pills .button:has(input:focus-visible) {
+        outline: 2px solid var(--focus);
+        outline-offset: 3px;
+      }
+      .filter-pills label {
+        cursor: pointer;
+      }
+      input:not([type="radio"], [type="checkbox"]),
+      select {
+        padding: 0 10px;
+        background: var(--paper);
+      }
+      input[type="search"] {
+        width: 100%;
+      }
+      input::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      .scope {
+        margin-bottom: 10px;
+      }
+      .totals {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin-bottom: 20px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        overflow: hidden;
+        background: var(--paper);
+      }
+      .total {
+        display: grid;
+        align-content: space-between;
+        gap: 3px;
+        padding: 9px 13px;
+      }
+      .total + .total {
+        border-left: 1px solid var(--line);
+      }
+      .total:last-child {
+        background: var(--soft);
+      }
+      .total strong {
+        font-size: clamp(1rem, 2vw, 1.35rem);
+      }
+      .list-heading {
+        margin-bottom: 7px;
+      }
+      .list-tools,
+      .pagination {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+      }
+      .list-tools select {
+        font-size: 0.875rem;
+      }
+      .pagination {
+        justify-content: center;
+        margin-top: 12px;
+      }
+      @media (max-width: 620px) {
+        .pagination .button {
+          padding-inline: 5px;
+        }
+      }
+      .selection {
+        min-height: 48px;
+        gap: 8px;
+        padding: 0 5px 0 12px;
+        margin-bottom: 5px;
+        background: var(--soft);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        font-size: 0.875rem;
+      }
+      .selection strong {
+        margin-right: auto;
+      }
+      .selection .danger {
+        margin-right: 4px;
+      }
+      .selection label {
+        display: grid;
+        place-items: center;
+        width: 27px;
+        align-self: stretch;
+        cursor: pointer;
+      }
+      .selection {
+        flex-wrap: wrap;
+        column-gap: 4px;
+        row-gap: 0;
+      }
+      .selection-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 3px;
+      }
+      .selection-actions .button {
+        padding-inline: 8px;
+      }
+      .entries {
+        display: grid;
+        gap: 4px;
+        padding: 0;
+        list-style: none;
+      }
+      .entry {
+        gap: 8px;
+        min-height: 60px;
+        padding: 3px 6px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--paper);
+        transition:
+          background-color 180ms ease-out,
+          border-color 180ms ease-out;
+      }
+      .entry:has(input:checked) {
+        background: var(--soft);
+        border-color: var(--accent);
+      }
+      .entry-check {
+        display: grid;
+        flex: 0 0 36px;
+        min-height: 44px;
+        place-items: center;
+        cursor: pointer;
+      }
+      input[type="checkbox"] {
+        accent-color: var(--accent);
+      }
+      .entry-check input {
+        appearance: none;
+        margin: 0;
+        width: 18px;
+        height: 18px;
+        border: 1px solid var(--strong-line);
+        border-radius: 50%;
+        display: grid;
+        place-content: center;
+      }
+      .entry-check input:checked {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      .entry-check input:checked::after {
+        content: "";
+        width: 8px;
+        height: 2px;
+        background: var(--paper);
+      }
+      .entry-description {
+        min-width: 0;
+        margin-right: auto;
+      }
+      .entry-description p {
+        overflow-wrap: anywhere;
+      }
+      .entry-name {
+        font-weight: 700;
+      }
+      .entry .number {
+        font-weight: 650;
+      }
+      .entry .button {
+        color: var(--muted);
+      }
+      .feedback {
+        gap: 8px;
+        padding: 6px 0;
+        color: var(--positive);
+      }
+      .feedback img {
+        width: 25px;
+        height: 25px;
+      }
+      .feedback img.clink {
+        animation: clink 320ms ease-out;
+      }
+      @keyframes clink {
+        40% {
+          transform: translateY(-4px) rotate(-8deg);
+        }
+        75% {
+          transform: translateY(1px) rotate(3deg);
+        }
+      }
+      #editor[open] {
+        animation: editor-in 180ms ease-out;
+        --editor-start-x: 12px;
+        --editor-start-y: 0;
+      }
+      @keyframes editor-in {
+        from {
+          transform: translate(var(--editor-start-x), var(--editor-start-y));
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .feedback img.clink,
+        #editor[open] {
+          animation: none;
+        }
+        .entry,
+        .filter-pills .button {
+          transition: none;
+        }
+      }
+      .empty {
+        padding: 18px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+      }
+      .mark-study {
+        max-width: 1152px;
+        margin: 0 auto 22px;
+        padding: 0 16px;
+      }
+      .mark-samples {
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 8px;
+      }
+      .mark-samples figure {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--paper);
+      }
+      .mark-samples figure span {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        background: #fffaf7;
+        border-radius: 6px;
+      }
+      .mark-samples figure span.dark-tab {
+        background: #27212b;
+      }
+      dialog {
+        color: var(--ink);
+        background: var(--paper);
+        border: 1px solid var(--strong-line);
+        border-radius: 16px;
+        margin: auto;
+        padding: 0;
+        width: min(440px, calc(100% - 24px));
+        max-height: min(690px, calc(100dvh - 24px));
+        box-shadow: 0 12px 35px #23182538;
+      }
+      dialog::backdrop {
+        background: light-dark(#30252224, #130e1b34);
+      }
+      .editor-form {
+        display: grid;
+        gap: 12px;
+        padding: 16px;
+      }
+      .editor-heading {
+        align-items: flex-start;
+        gap: 0;
+      }
+      .editor-heading h2 {
+        margin-top: 2px;
+      }
+      .editor-heading .button {
+        margin: -4px -6px 0 0;
+      }
+      .editor-fields {
+        display: grid;
+        gap: 8px;
+      }
+      .editor-fields label {
+        display: grid;
+        gap: 3px;
+        min-width: 0;
+        font-size: 0.875rem;
+        font-weight: 650;
+      }
+      .editor-fields input:not([type="radio"]),
+      .editor-fields select {
+        width: 100%;
+        min-width: 0;
+        font-size: 1rem;
+        font-weight: 400;
+      }
+      .field-pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .editor-kinds {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 3px;
+        padding: 3px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--canvas);
+      }
+      .editor-kinds label {
+        display: flex;
+        position: relative;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        border-radius: 7px;
+        cursor: pointer;
+      }
+      .editor-kinds label:has(input:checked) {
+        background: var(--soft);
+        box-shadow: inset 0 0 0 1px var(--strong-line);
+      }
+      .editor-kinds label:has(input:focus-visible) {
+        outline: 2px solid var(--focus);
+        outline-offset: 1px;
+      }
+      .source summary {
+        display: flex;
+        align-items: center;
+        border: 0;
+        font-weight: 650;
+        font-size: 0.875rem;
+      }
+      .source summary::before {
+        content: "›";
+        margin-right: 8px;
+      }
+      .source[open] summary::before {
+        transform: rotate(90deg);
+      }
+      .editor-footer {
+        justify-content: flex-end;
+        gap: 8px;
+        padding-top: 9px;
+        border-top: 1px solid var(--line);
+      }
+      .message-dialog {
+        padding: 16px;
+      }
+      .message-dialog p {
+        margin-block: 10px;
+      }
+      @media (min-width: 900px) {
+        body:has(#editor[open]) .workspace,
+        body:has(#editor[open]) .mark-study {
+          padding-right: min(40vw, 422px);
+        }
+        #editor {
+          inset: max(72px, calc((100dvh - 630px) / 2))
+            max(16px, calc((100vw - 1120px) / 2)) auto auto;
+          width: min(36vw, 390px);
+        }
+      }
+      @media (max-width: 620px) {
+        body:has(#editor[open]) .toolbar {
+          display: none;
+        }
+        .toolbar {
+          gap: 6px;
+        }
+        .toolbar p {
+          flex: 1 0 100%;
+        }
+        .toolbar select,
+        .toolbar .button {
+          font-size: 0.875rem;
+        }
+        .topbar {
+          gap: 10px;
+          padding-inline: 12px;
+        }
+        .topbar > .button {
+          display: none;
+        }
+        .main-nav {
+          gap: clamp(7px, 2.5vw, 12px);
+          margin-left: auto;
+          margin-right: 0;
+        }
+        .wordmark {
+          font-size: 1.25rem;
+          gap: 4px;
+        }
+        .wordmark img {
+          width: 24px;
+          height: 24px;
+        }
+        .wordmark span {
+          margin-left: -3px;
+        }
+        .page-heading {
+          gap: 4px;
+          flex-wrap: wrap;
+          margin-bottom: 9px;
+        }
+        .header-actions {
+          gap: 2px;
+        }
+        .header-actions .button {
+          padding-inline: 4px;
+        }
+        #add .icon {
+          display: none;
+        }
+        .workspace {
+          padding: 12px 12px 22px;
+        }
+        .filters {
+          gap: 5px;
+          margin-bottom: 6px;
+        }
+        .filters .search {
+          flex-basis: 78px;
+          min-width: 0;
+        }
+        .filters .button {
+          padding-inline: 6px;
+        }
+        .search-controls .search {
+          flex: 1 1 70px;
+        }
+        .search-controls .filter-group {
+          gap: 4px;
+        }
+        .search-controls select {
+          max-width: 128px;
+        }
+        .filter-choices {
+          gap: 5px;
+        }
+        .filter-pills {
+          display: grid;
+          grid-template-columns: 4rem minmax(0, 1.3fr) repeat(
+              2,
+              minmax(0, 1fr)
+            );
+          width: 100%;
+          gap: 1px;
+        }
+        .filter-group-name {
+          padding-inline: 5px;
+        }
+        .filter-pills .button {
+          padding-inline: 2px;
+          white-space: normal;
+          text-align: center;
+        }
+        #editor[open] {
+          --editor-start-x: 0;
+          --editor-start-y: 12px;
+        }
+        .selection-actions {
+          flex: 1 0 100%;
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+        }
+        .selection-actions .button {
+          padding-inline: 2px;
+          font-size: 0.875rem;
+          white-space: normal;
+          text-align: center;
+        }
+        .total {
+          padding: 6px 5px;
+        }
+        .totals {
+          margin-bottom: 10px;
+        }
+        .scope {
+          margin-bottom: 6px;
+        }
+        .entry {
+          gap: 5px;
+          padding-inline: 3px;
+        }
+        .entry-check {
+          flex-basis: 44px;
+        }
+        .selection {
+          padding-left: 6px;
+          gap: 4px;
+        }
+        .selection label {
+          width: 40px;
+        }
+        #editor {
+          inset: auto 0 0;
+          width: 100%;
+          max-width: none;
+          max-height: calc(100dvh - 12px);
+          border-radius: 17px 17px 0 0;
+        }
+        .editor-form {
+          gap: 8px;
+          padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="0"
+      height="0"
+      aria-hidden="true"
+      style="position: absolute"
+    >
+      <symbol id="plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="edit" viewBox="0 0 24 24">
+        <path
+          d="m15 5 4 4M4 20l5-1 11-11a1.4 1.4 0 0 0 0-2l-2-2a1.4 1.4 0 0 0-2 0L5 15z"
+        />
+      </symbol>
+      <symbol id="bin" viewBox="0 0 24 24">
+        <path d="M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="chevron" viewBox="0 0 24 24">
+        <path d="m7 10 5 5 5-5" />
+      </symbol>
+    </svg>
+
+    <header class="toolbar" aria-label="Reference controls">
+      <p><strong>Ledger reference</strong> <span>· Sample data</span></p>
+      <label class="sr-only" for="palette">Palette</label>
+      <select id="palette">
+        <option value="clay">Clay / Mushroom</option>
+        <option value="lavender">Lavender / Graphite</option>
+      </select>
+      <label class="sr-only" for="mode">Appearance</label>
+      <select id="mode">
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+      <button class="button" type="button" id="preview-editor">
+        Open editor
+      </button>
+    </header>
+
+    <header class="topbar">
+      <div class="wordmark">
+        <img src="../../../frontend/static/coinz-stack.svg" alt="" />coinz<span
+          >.</span
+        >
+      </div>
+      <div
+        class="main-nav"
+        role="group"
+        aria-label="Main destinations in the reference"
+      >
+        <span>Overview</span><span aria-current="page">Transactions</span
+        ><span>Budget</span>
+      </div>
+      <button
+        type="button"
+        class="button quiet"
+        data-preview="Profile and appearance settings"
+      >
+        Demo <svg class="icon" aria-hidden="true"><use href="#chevron" /></svg>
+      </button>
+    </header>
+
+    <main class="workspace">
+      <div class="page-heading">
+        <h1>Ledger</h1>
+        <div class="header-actions">
+          <button
+            type="button"
+            class="button quiet"
+            data-preview="Importing workspace"
+          >
+            Imports
+          </button>
+          <button
+            type="button"
+            class="button quiet"
+            data-preview="Categories, labels and rules"
+          >
+            Organise
+          </button>
+          <button type="button" class="button" data-preview="Import CSV">
+            Import CSV
+          </button>
+          <button type="button" class="button primary" id="add">
+            <svg class="icon" aria-hidden="true"><use href="#plus" /></svg>Add
+            transaction
+          </button>
+        </div>
+      </div>
+      <section aria-label="Ledger filters">
+        <div class="filters">
+          <div class="search-controls">
+            <label class="search">
+              <span class="sr-only">Search descriptions</span>
+              <input id="search" type="search" placeholder="Search" />
+            </label>
+            <div
+              class="filter-group"
+              aria-label="Classification filters"
+              role="group"
+            >
+              <label
+                ><span class="sr-only">Category</span>
+                <select id="filter-category">
+                  <option value="">Categories</option>
+                  <option>Groceries</option>
+                  <option>Eating out</option>
+                  <option>Transport</option>
+                  <option>Income</option>
+                  <option>Utilities</option>
+                </select>
+              </label>
+              <label
+                ><span class="sr-only">Label</span>
+                <select id="filter-label">
+                  <option value="">Labels</option>
+                  <option>Weekly shop</option>
+                  <option>Lunch</option>
+                  <option>Recurring</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="filter-choices">
+            <fieldset class="filter-pills">
+              <legend class="sr-only">Ledger period</legend>
+              <span class="filter-group-name" aria-hidden="true">Period</span>
+              <label class="button"
+                ><input
+                  class="sr-only"
+                  type="radio"
+                  name="period"
+                  value="month"
+                  checked
+                />Current month</label
+              >
+              <label class="button"
+                ><input
+                  class="sr-only"
+                  type="radio"
+                  name="period"
+                  value="year"
+                />Year</label
+              >
+              <label class="button"
+                ><input
+                  class="sr-only"
+                  type="radio"
+                  name="period"
+                  value="custom"
+                />Custom</label
+              >
+            </fieldset>
+            <fieldset class="filter-pills">
+              <legend class="sr-only">Entry type</legend>
+              <span class="filter-group-name" aria-hidden="true">Type</span>
+              <label class="button"
+                ><input
+                  class="sr-only"
+                  type="radio"
+                  name="entry-type"
+                  value=""
+                  checked
+                />All</label
+              >
+              <label class="button"
+                ><input
+                  class="sr-only"
+                  type="radio"
+                  name="entry-type"
+                  value="expense"
+                />Expenses</label
+              >
+              <label class="button"
+                ><input
+                  class="sr-only"
+                  type="radio"
+                  name="entry-type"
+                  value="income"
+                />Income</label
+              >
+            </fieldset>
+          </div>
+          <div class="filter-group" id="date-range" hidden>
+            <label>From <input id="from-date" type="date" /></label>
+            <label>Through <input id="to-date" type="date" /></label>
+          </div>
+        </div>
+        <p class="scope muted small" id="scope"></p>
+        <div class="totals" aria-label="Matching totals">
+          <div class="total">
+            <span class="small muted">Recorded spending</span
+            ><strong class="number" id="spending"></strong>
+          </div>
+          <div class="total">
+            <span class="small muted">Recorded income</span
+            ><strong class="number" id="income"></strong>
+          </div>
+          <div class="total">
+            <span class="small">Income minus spending</span
+            ><strong class="number" id="net"></strong>
+          </div>
+        </div>
+      </section>
+      <section aria-labelledby="entries-title">
+        <div class="list-heading">
+          <h2 id="entries-title">Entries</h2>
+          <div class="list-tools">
+            <span class="small muted" id="matches"></span>
+            <label
+              ><span class="sr-only">Sort entries by date</span>
+              <select id="sort-date">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="selection" aria-label="Bulk actions" id="bulk">
+          <label title="Select displayed entries"
+            ><input
+              id="select-all"
+              type="checkbox"
+              aria-label="Select displayed entries"
+          /></label>
+          <strong id="selected-count" role="status"></strong>
+          <button
+            type="button"
+            class="button quiet"
+            id="clear"
+            aria-label="Clear selection"
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            class="button quiet square danger"
+            id="delete"
+            aria-label="Delete selected entries"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#bin" /></svg>
+          </button>
+          <div class="selection-actions" id="actions">
+            <button
+              type="button"
+              class="button quiet"
+              data-preview="Set category"
+            >
+              Set category
+            </button>
+            <button
+              type="button"
+              class="button quiet"
+              data-preview="Add labels"
+            >
+              Add labels
+            </button>
+            <button
+              type="button"
+              class="button quiet"
+              data-preview="Remove labels"
+            >
+              Remove labels
+            </button>
+            <button
+              type="button"
+              class="button quiet"
+              data-preview="Create rule from this entry"
+              id="create-rule"
+            >
+              Create rule
+            </button>
+          </div>
+        </div>
+        <div class="feedback" role="status" id="feedback" hidden>
+          <img
+            src="../../../frontend/static/coinz-stack.svg"
+            alt=""
+          /><span></span>
+        </div>
+        <ul class="entries" id="entries"></ul>
+        <nav class="pagination" id="pagination" aria-label="Ledger entry pages">
+          <button type="button" class="button quiet" data-page="first">
+            First
+          </button>
+          <button type="button" class="button quiet" data-page="previous">
+            Previous
+          </button>
+          <span
+            id="page-label"
+            class="small muted"
+            role="status"
+            tabindex="-1"
+          ></span>
+          <button type="button" class="button quiet" data-page="next">
+            Next
+          </button>
+          <button type="button" class="button quiet" data-page="last">
+            Last
+          </button>
+        </nav>
+        <div class="empty" id="empty" hidden>
+          <strong>No matching entries</strong>
+          <p class="muted small">
+            That search turned up an empty array. Try another description.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <section class="mark-study" aria-labelledby="mark-title">
+      <h2 id="mark-title">Three-coin mark</h2>
+      <div class="mark-samples">
+        <figure>
+          <span
+            ><img
+              src="../../../frontend/static/favicon.svg"
+              width="16"
+              height="16"
+              alt="Three stacked coins on a light tab"
+          /></span>
+          <span class="dark-tab"
+            ><img
+              src="../../../frontend/static/favicon.svg"
+              width="16"
+              height="16"
+              alt="Three stacked coins on a dark tab"
+          /></span>
+          <figcaption class="small">16 px</figcaption>
+        </figure>
+        <figure>
+          <span
+            ><img
+              src="../../../frontend/static/favicon.svg"
+              width="32"
+              height="32"
+              alt="Three stacked coins on a light tab"
+          /></span>
+          <span class="dark-tab"
+            ><img
+              src="../../../frontend/static/favicon.svg"
+              width="32"
+              height="32"
+              alt="Three stacked coins on a dark tab"
+          /></span>
+          <figcaption class="small">32 px</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <template id="row-template">
+      <li class="entry">
+        <label class="entry-check"><input type="checkbox" /></label>
+        <div class="entry-description">
+          <p class="entry-name"></p>
+          <p class="entry-meta muted small"></p>
+        </div>
+        <span class="number"></span>
+        <button type="button" class="button square quiet">
+          <svg class="icon" aria-hidden="true"><use href="#edit" /></svg>
+        </button>
+      </li>
+    </template>
+
+    <dialog id="editor" aria-labelledby="editor-title">
+      <form class="editor-form">
+        <div class="editor-heading">
+          <div>
+            <h2 id="editor-title"></h2>
+            <p id="editor-entry" class="small muted"></p>
+          </div>
+          <button
+            type="button"
+            class="button quiet square"
+            aria-label="Close transaction editor"
+            data-close-editor
+          >
+            <svg class="icon" aria-hidden="true"><use href="#close" /></svg>
+          </button>
+        </div>
+        <div class="editor-fields">
+          <fieldset class="editor-kinds">
+            <legend class="sr-only">Transaction type</legend>
+            <label
+              ><input
+                class="sr-only"
+                type="radio"
+                name="kind"
+                value="expense"
+                checked
+              />Expense</label
+            >
+            <label
+              ><input
+                class="sr-only"
+                type="radio"
+                name="kind"
+                value="income"
+              />Income</label
+            >
+          </fieldset>
+          <label
+            >Description<input
+              name="description"
+              maxlength="100"
+              required
+              autofocus
+          /></label>
+          <div class="field-pair">
+            <label
+              >Amount (€)<input
+                name="amount"
+                inputmode="decimal"
+                pattern="[0-9]{1,6}([.,][0-9]{1,2})?"
+                title="Use up to two decimal places"
+                required
+            /></label>
+            <label
+              >Date<input
+                name="date"
+                type="date"
+                min="2026-12-01"
+                max="2026-12-31"
+                required
+            /></label>
+          </div>
+          <div class="field-pair">
+            <label
+              >Category<select name="category">
+                <option>Uncategorised</option>
+                <option>Groceries</option>
+                <option>Eating out</option>
+                <option>Transport</option>
+                <option>Income</option>
+                <option>Utilities</option>
+              </select></label
+            >
+            <label
+              >Labels<select name="label">
+                <option value="">No label</option>
+                <option>Weekly shop</option>
+                <option>Lunch</option>
+                <option>Recurring</option>
+              </select></label
+            >
+          </div>
+          <details class="source">
+            <summary>Source (optional)</summary>
+            <label
+              >Source<select name="source">
+                <option value="">No source</option>
+                <option>Example bank</option>
+              </select></label
+            >
+          </details>
+        </div>
+        <div class="editor-footer">
+          <button type="button" class="button quiet" data-close-editor>
+            Cancel
+          </button>
+          <button type="submit" class="button primary" id="save-edit">
+            Save changes
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="message-dialog" id="message" aria-labelledby="message-title">
+      <form method="dialog">
+        <h2 id="message-title"></h2>
+        <p id="message-copy"></p>
+        <button class="button" autofocus>Close</button>
+      </form>
+    </dialog>
+
+    <script>
+      const params = new URLSearchParams(location.search);
+      const root = document.documentElement;
+      const byId = (id) => document.getElementById(id);
+      for (const [key, choices] of [
+        ["palette", ["clay", "lavender"]],
+        ["mode", ["light", "dark"]],
+      ]) {
+        const input = byId(key);
+        if (choices.includes(params.get(key))) input.value = params.get(key);
+        const apply = () => {
+          root.dataset[key] = input.value;
+        };
+        input.addEventListener("change", apply);
+        apply();
+      }
+
+      const entries = [
+        {
+          id: 1,
+          description: "Market Hall",
+          date: "2026-12-12",
+          cents: -4820n,
+          category: "Groceries",
+          label: "Weekly shop",
+          source: "Example bank",
+        },
+        {
+          id: 2,
+          description: "Corner Café",
+          date: "2026-12-11",
+          cents: -1280n,
+          category: "Eating out",
+          label: "Lunch",
+          source: "",
+        },
+        {
+          id: 3,
+          description: "City tram",
+          date: "2026-12-10",
+          cents: -320n,
+          category: "Transport",
+          label: "",
+          source: "",
+        },
+        {
+          id: 4,
+          description: "Monthly salary",
+          date: "2026-12-05",
+          cents: 245000n,
+          category: "Income",
+          label: "Recurring",
+          source: "Example bank",
+        },
+        {
+          id: 5,
+          description: "Home internet",
+          date: "2026-12-03",
+          cents: -3590n,
+          category: "Utilities",
+          label: "Recurring",
+          source: "Example bank",
+        },
+      ];
+      const selected = new Set([1]);
+      const search = byId("search");
+      const list = byId("entries");
+      const selectAll = byId("select-all");
+      const editor = byId("editor");
+      const fields = editor.querySelector("form").elements;
+      const actions = byId("actions");
+      const pageButtons = document.querySelectorAll("[data-page]");
+      const pageSize = 3;
+      let page = 1;
+      let pageCount = 1;
+      let displayedEntries = [];
+      const feedback = byId("feedback");
+      const currency = new Intl.NumberFormat("en-IE", {
+        style: "currency",
+        currency: "EUR",
+      });
+      let editingId = null;
+      let editorTrigger = null;
+
+      function money(cents, signed = false) {
+        const absolute = cents < 0n ? -cents : cents;
+        const euros = currency.format(absolute / 100n).slice(0, -2);
+        const sign = cents < 0n ? "−" : cents > 0n && signed ? "+" : "";
+        return sign + euros + String(absolute % 100n).padStart(2, "0");
+      }
+
+      function matchingEntries() {
+        const term = search.value.trim().toLowerCase();
+        const period = document.querySelector(
+          'input[name="period"]:checked',
+        ).value;
+        const from =
+          period === "custom"
+            ? byId("from-date").value
+            : period === "month"
+              ? "2026-12-01"
+              : "2026-01-01";
+        const through =
+          period === "custom" ? byId("to-date").value : "2026-12-31";
+        const type = document.querySelector(
+          'input[name="entry-type"]:checked',
+        ).value;
+        const category = byId("filter-category").value;
+        const label = byId("filter-label").value;
+        return entries.filter(
+          (entry) =>
+            entry.description.toLowerCase().includes(term) &&
+            (!from || entry.date >= from) &&
+            (!through || entry.date <= through) &&
+            (!type ||
+              (type === "expense" ? entry.cents < 0n : entry.cents > 0n)) &&
+            (!category || entry.category === category) &&
+            (!label || entry.label === label),
+        );
+      }
+
+      function updateSelection() {
+        const count = selected.size;
+        const matches = displayedEntries.length;
+        selectAll.checked = count > 0 && count === matches;
+        selectAll.indeterminate = count > 0 && count < matches;
+        byId("bulk").hidden = matches === 0;
+        byId("clear").hidden =
+          actions.hidden =
+          byId("delete").hidden =
+            count === 0;
+        byId("create-rule").hidden = count !== 1;
+        byId("selected-count").textContent = count
+          ? count + " selected"
+          : "Select displayed entries";
+        for (const check of list.querySelectorAll("input"))
+          check.checked = selected.has(Number(check.value));
+      }
+
+      function render() {
+        const matches = matchingEntries();
+        const period = document.querySelector(
+          'input[name="period"]:checked',
+        ).value;
+        const scope = {
+          month: "December 2026",
+          year: "Calendar year 2026",
+          custom: "Custom date range",
+        };
+        byId("date-range").hidden = period !== "custom";
+        byId("scope").textContent =
+          scope[period] + " · EUR · Totals cover all matches";
+        const spending = matches.reduce(
+          (total, entry) => total + (entry.cents < 0n ? -entry.cents : 0n),
+          0n,
+        );
+        const income = matches.reduce(
+          (total, entry) => total + (entry.cents > 0n ? entry.cents : 0n),
+          0n,
+        );
+        byId("spending").textContent = money(spending);
+        byId("income").textContent = money(income);
+        byId("net").textContent = money(income - spending, true);
+        byId("matches").textContent = matches.length + " matching";
+        byId("empty").hidden = matches.length > 0;
+        const direction = byId("sort-date").value === "newest" ? -1 : 1;
+        matches.sort(
+          (first, second) =>
+            direction *
+            (first.date.localeCompare(second.date) || first.id - second.id),
+        );
+        pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+        page = Math.min(page, pageCount);
+        const offset = (page - 1) * pageSize;
+        displayedEntries = matches.slice(offset, offset + pageSize);
+        byId("pagination").hidden = pageCount === 1;
+        byId("page-label").textContent = "Page " + page + " of " + pageCount;
+        for (const button of pageButtons) {
+          const backward = ["first", "previous"].includes(button.dataset.page);
+          button.disabled = backward ? page === 1 : page === pageCount;
+        }
+        list.replaceChildren();
+        for (const entry of displayedEntries) {
+          const row = byId("row-template").content.cloneNode(true);
+          row.querySelector(".entry-name").textContent = entry.description;
+          row.querySelector(".entry-meta").textContent = [
+            Number(entry.date.slice(-2)) + " Dec",
+            entry.category,
+            entry.label,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          const amount = row.querySelector(".number");
+          amount.textContent = money(entry.cents, true);
+          amount.classList.toggle("positive", entry.cents > 0n);
+          const check = row.querySelector("input");
+          check.value = entry.id;
+          check.setAttribute("aria-label", "Select " + entry.description);
+          check.addEventListener("change", () => {
+            if (check.checked) selected.add(entry.id);
+            else selected.delete(entry.id);
+            updateSelection();
+          });
+          const pencil = row.querySelector("button");
+          pencil.id = "edit-" + entry.id;
+          pencil.setAttribute("aria-label", "Edit " + entry.description);
+          pencil.addEventListener("click", () => openEditor(entry, pencil));
+          list.append(row);
+        }
+        updateSelection();
+      }
+
+      function openEditor(entry, trigger) {
+        editingId = entry?.id ?? null;
+        editorTrigger = trigger;
+        byId("editor-title").textContent = entry
+          ? "Edit transaction"
+          : "Add transaction";
+        byId("editor-entry").textContent = entry?.description ?? "";
+        byId("save-edit").textContent = entry
+          ? "Save changes"
+          : "Record transaction";
+        const cents = entry?.cents ?? 0n;
+        fields.kind.value = cents > 0n ? "income" : "expense";
+        const absolute = cents < 0n ? -cents : cents;
+        fields.amount.value = entry
+          ? absolute / 100n + "." + String(absolute % 100n).padStart(2, "0")
+          : "";
+        fields.description.value = entry?.description ?? "";
+        fields.date.value = entry?.date ?? "2026-12-13";
+        fields.category.value = entry?.category ?? "Uncategorised";
+        fields.label.value = entry?.label ?? "";
+        fields.source.value = entry?.source ?? "";
+        fields.amount.setCustomValidity("");
+        editor.querySelector(".source").open = false;
+        editor.showModal();
+      }
+
+      function showMessage(
+        title,
+        copy = "This control shows its intended placement in the Ledger reference.",
+      ) {
+        byId("message-title").textContent = title;
+        byId("message-copy").textContent = copy;
+        byId("message").showModal();
+      }
+
+      editor.querySelector("form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const [euros, fraction = ""] = fields.amount.value.split(/[.,]/);
+        const absolute = BigInt(euros) * 100n + BigInt(fraction.padEnd(2, "0"));
+        if (absolute === 0n) {
+          fields.amount.setCustomValidity("Enter an amount greater than zero.");
+          fields.amount.reportValidity();
+          return;
+        }
+        const entry = entries.find((item) => item.id === editingId);
+        const draft = {
+          description: fields.description.value.trim(),
+          date: fields.date.value,
+          cents: fields.kind.value === "income" ? absolute : -absolute,
+          category: fields.category.value,
+          label: fields.label.value,
+          source: fields.source.value,
+        };
+        if (entry) Object.assign(entry, draft);
+        else
+          entries.push({
+            id: Math.max(...entries.map((item) => item.id)) + 1,
+            ...draft,
+          });
+        render();
+        editor.close();
+        feedback.querySelector("span").textContent = entry
+          ? "Transaction updated."
+          : "Transaction recorded.";
+        feedback.hidden = false;
+        const mark = feedback.querySelector("img");
+        mark.classList.remove("clink");
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => mark.classList.add("clink")),
+        );
+      });
+
+      fields.amount.addEventListener("input", () =>
+        fields.amount.setCustomValidity(""),
+      );
+      editor.addEventListener("close", () =>
+        (byId(editorTrigger?.id) ?? editorTrigger)?.focus(),
+      );
+      for (const button of editor.querySelectorAll("[data-close-editor]"))
+        button.addEventListener("click", () => editor.close());
+      for (const button of document.querySelectorAll("[data-preview]")) {
+        button.addEventListener("click", () => {
+          const title = button.dataset.preview;
+          const destination = {
+            "Import CSV":
+              "The direct action opens the existing CSV import flow from Ledger.",
+            "Importing workspace":
+              "Imports is the destination for reusable profiles and import history.",
+            "Categories, labels and rules":
+              "Organise is the destination for managing categories, labels and rules.",
+          };
+          showMessage(title, destination[title]);
+        });
+      }
+      byId("delete").addEventListener("click", () =>
+        showMessage(
+          "Delete selected entries?",
+          "In Coinz, deletion asks for confirmation and shows how many entries on this page would be removed.",
+        ),
+      );
+      byId("add").addEventListener("click", (event) =>
+        openEditor(null, event.currentTarget),
+      );
+      byId("preview-editor").addEventListener("click", (event) =>
+        openEditor(
+          entries.find((entry) => entry.id === 1),
+          event.currentTarget,
+        ),
+      );
+      byId("clear").addEventListener("click", () => {
+        selected.clear();
+        updateSelection();
+        selectAll.focus();
+      });
+      selectAll.addEventListener("change", () => {
+        selected.clear();
+        if (selectAll.checked)
+          for (const entry of displayedEntries) selected.add(entry.id);
+        updateSelection();
+      });
+      for (const button of pageButtons) {
+        button.addEventListener("click", () => {
+          const target = {
+            first: 1,
+            previous: page - 1,
+            next: page + 1,
+            last: pageCount,
+          };
+          page = target[button.dataset.page];
+          selected.clear();
+          feedback.hidden = true;
+          render();
+          if (button.disabled) byId("page-label").focus();
+        });
+      }
+      function filterChanged() {
+        page = 1;
+        selected.clear();
+        feedback.hidden = true;
+        render();
+      }
+      search.addEventListener("input", filterChanged);
+      byId("sort-date").addEventListener("change", filterChanged);
+      for (const control of document.querySelectorAll(
+        '.filters input:not([type="search"]), .filters select',
+      )) {
+        control.addEventListener("change", filterChanged);
+      }
+      render();
+      if (params.get("editor") === "open")
+        openEditor(entries[0], byId("edit-1"));
+    </script>
+  </body>
+</html>

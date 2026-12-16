@@ -8,40 +8,6 @@
   align-items: center;
   position: relative;
 }
-.entry-type-filter {
-  display: flex;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 3px;
-  margin: 0 0.25rem 0 0;
-}
-.entry-type-filter label {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0.4rem 0.9rem;
-  border-radius: 999px;
-  cursor: pointer;
-  font-size: 0.875rem;
-}
-.entry-type-filter label.chosen {
-  background: var(--soft);
-  color: var(--ink);
-}
-.entry-type-filter input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  min-height: 0;
-  padding: 0;
-}
-.entry-type-filter label:has(:focus-visible) {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
 .filter-picker {
   position: relative;
 }

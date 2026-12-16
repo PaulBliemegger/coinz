@@ -135,6 +135,9 @@
 <style>
   .budget-year-scroll {
     overflow-x: auto;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
   }
 
   table {
@@ -169,9 +172,12 @@
     border-bottom: 1px solid var(--line);
   }
 
+  th {
+    background: var(--paper);
+  }
+
   tbody th {
     padding-block: 0;
-    background: var(--paper);
   }
 
   td {

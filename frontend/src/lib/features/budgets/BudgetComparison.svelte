@@ -85,6 +85,7 @@
 
   dd {
     margin: 0 0 0.65rem;
+    font-family: var(--mono);
     font-variant-numeric: tabular-nums;
   }
   .overview-comparisons,

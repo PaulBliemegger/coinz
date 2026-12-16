@@ -136,6 +136,13 @@ test('budget plans reserve savings, fulfill income once and copy only planning a
   );
   await page.screenshot({ path: info.outputPath('budget-month.png'), fullPage: true });
   await page.emulateMedia({ colorScheme: 'dark' });
+  const paper = await page.evaluate(
+    () => getComputedStyle(document.querySelector('.topbar')!).backgroundColor,
+  );
+  for (const selector of ['.savings-section', '.saved-summary', '.budget-category-list']) {
+    await expect(page.locator(selector)).toHaveCSS('background-color', paper);
+  }
+  await expect(income.first()).toHaveCSS('background-color', paper);
   await page.screenshot({ path: info.outputPath('budget-month-dark.png'), fullPage: true });
   await page.emulateMedia({ colorScheme: 'light' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(

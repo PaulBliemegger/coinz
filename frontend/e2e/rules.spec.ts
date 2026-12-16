@@ -42,7 +42,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Transactions' })
     .click();
-  await page.getByRole('link', { name: 'Categories, labels & rules', exact: true }).click();
+  await page.getByRole('link', { name: 'Organise', exact: true }).click();
   await page.getByRole('button', { name: 'Rules', exact: true }).click();
   await page.getByRole('button', { name: '+ New rule', exact: true }).click();
   const editor = page.getByRole('region', { name: 'New rule', exact: true });
@@ -73,7 +73,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await editor.getByRole('button', { name: 'Save rule', exact: true }).click();
   await expect(editor).not.toBeVisible();
   await page.getByRole('link', { name: 'Overview', exact: true }).click();
-  await page.getByRole('button', { name: '+ Add transaction', exact: true }).click();
+  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   await dialog.getByLabel('Description', { exact: true }).fill('Coffee from rule');
   await expect(dialog.getByRole('region', { name: 'Rule suggestions' })).toBeVisible();
@@ -95,10 +95,12 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
     .getByRole('listitem')
     .filter({ hasText: 'Coffee fixture' });
   const select = row.getByRole('checkbox', { name: 'Select Coffee fixture', exact: true });
-  const actions = page.locator('summary').filter({ hasText: /^Actions/ });
+  const createRule = page.getByRole('button', {
+    name: 'Create rule from this entry…',
+    exact: true,
+  });
   const apply = page.getByRole('button', { name: 'Apply to 1 entry', exact: true });
   await select.check();
-  await actions.click();
   await page.getByRole('button', { name: 'Set category', exact: true }).click();
   const setCategory = page.getByRole('dialog', { name: 'Set category', exact: true });
   await expect(setCategory).toHaveAccessibleDescription(
@@ -115,7 +117,6 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await expect(select).not.toBeChecked();
 
   await select.check();
-  await actions.click();
   await expect(page.getByRole('button', { name: 'Remove labels', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Add labels', exact: true }).click();
   const addLabels = page.getByRole('dialog', { name: 'Add labels', exact: true });
@@ -128,7 +129,6 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await expect(select).not.toBeChecked();
 
   await select.check();
-  await actions.click();
   await page.getByRole('button', { name: 'Remove labels', exact: true }).click();
   const removeLabels = page.getByRole('dialog', { name: 'Remove labels', exact: true });
   await expect(removeLabels.getByRole('checkbox')).toHaveCount(1);
@@ -140,7 +140,6 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await expect(select).not.toBeChecked();
 
   await select.check();
-  await actions.click();
   await page.getByRole('button', { name: 'Create rule from this entry…', exact: true }).click();
   const fromEntry = page.getByRole('dialog', { name: 'Create labeling rule' });
   await expect(fromEntry.getByLabel('Description text to match', { exact: true })).toHaveValue(
@@ -153,8 +152,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
     fromEntry.getByRole('button', { name: /Change category for this rule/ }),
   ).toHaveAccessibleName(/Rule food fixture/);
   await fromEntry.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(actions).toBeFocused();
-  await actions.click();
+  await expect(createRule).toBeFocused();
   await page.getByRole('button', { name: 'Create rule from this entry…', exact: true }).click();
   await fromEntry.getByLabel('Rule name', { exact: true }).fill('Coffee from ledger fixture');
   await fromEntry.getByRole('button', { name: /Change category for this rule/ }).click();
@@ -177,7 +175,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Transactions' })
     .click();
-  await page.getByRole('link', { name: 'Categories, labels & rules', exact: true }).click();
+  await page.getByRole('link', { name: 'Organise', exact: true }).click();
   await page.getByRole('button', { name: 'Rules', exact: true }).click();
   const pausedRule = page.getByRole('listitem').filter({ hasText: 'Coffee from ledger fixture' });
   await expect(

@@ -269,6 +269,7 @@
 </script>
 
 <dialog
+  class="transaction-editor"
   bind:this={dialog}
   aria-labelledby="transaction-title"
   aria-describedby={entry ? 'editing-transaction' : undefined}
@@ -307,15 +308,6 @@
         </label>
       </div>
       <label>
-        Amount (€)<input
-          bind:value={draft.amount}
-          inputmode="decimal"
-          placeholder="0.00"
-          maxlength="30"
-          required
-        />
-      </label>
-      <label>
         Description<input
           bind:value={draft.description}
           placeholder="What was it for?"
@@ -324,6 +316,15 @@
         />
       </label>
       <div class="form-row">
+        <label>
+          Amount (€)<input
+            bind:value={draft.amount}
+            inputmode="decimal"
+            placeholder="0.00"
+            maxlength="30"
+            required
+          />
+        </label>
         <label>
           Date<input
             type="date"
@@ -467,7 +468,7 @@
   }
   .transaction-fields {
     display: grid;
-    gap: 1.1rem;
+    gap: 0.7rem;
     min-width: 0;
     margin: 0;
     padding: 0;

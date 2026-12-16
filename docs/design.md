@@ -66,9 +66,8 @@ Do not add nonfunctional controls for future settings or export.
 
 ## Evolution
 
-The current redesign slice introduces the three-coin mark in the application
-shell and groups navigation by workflow. See [reporting](specs/reporting.md) for
-the navigation and [CSV import](specs/csv-import.md) for the workspace.
+See [reporting](specs/reporting.md) for navigation and
+[CSV import](specs/csv-import.md) for the import workspace.
 
 Compare concrete designs with synthetic data, pick the interaction that feels
 clearest, and implement one slice at a time. Update the affected feature spec
@@ -78,12 +77,46 @@ an elaborate design system.
 
 The palette picker and approved three-coin mark are implemented. The
 [ledger spec](specs/manual-ledger.md#appearance-and-user-menu) owns the picker,
-Settings, and appearance behavior. The proposed visual refresh builds on the
-mark with clearer comic outlines, muted hologram fills, and occasional
-programming humor. XP and coin-stack progression are deferred.
+Settings, and appearance behavior. The three-coin mark uses comic outlines
+and muted hologram fills. The favicon adds a pale rounded background for
+contrast in browser tabs. XP and coin-stack progression are deferred.
 
 Open the [interactive palette study](designs/appearance/coinz-palettes.html)
 locally to compare the five palettes. Use Clay / Mushroom and Lavender /
 Graphite first. The study shows the earlier coin illustration; use the
 [finished coin mark](designs/appearance/coinz-finished-logo.html) for the
 approved three-coin shape and texture. Both previews use synthetic examples.
+
+## Visual refresh
+
+The [Ledger reference](designs/appearance/coinz-ledger-reference.html) records the
+approved direction with synthetic data. Open it locally, choose Clay / Mushroom
+or Lavender / Graphite and Light or Dark, then open the editor with the study
+control or the pencil on Market Hall. Resize the window to compare the
+desktop panel and phone sheet. The reference starts with one selected example
+transaction and shows the three-coin mark at 16 and 32 pixels.
+
+The app uses one centered global navigation bar. Month and Trends switch within
+the Overview heading. Ledger keeps a direct Import CSV action beside Add
+transaction in a toolbar shared by Ledger, Imports, and Organise. The switch
+and actions sit to the right of the heading on desktop and wrap below it on
+phones. Imports shows profiles and history as separate cards. Ledger leaves
+period, type, category, and label controls on the page and shows bulk actions
+when a row is selected. Period and entry type use matching labeled pill groups
+with aligned options on phones. Ledger offers First and Last alongside Previous
+and Next, with Newest first, Oldest first, and Highest amount first beside the
+entries heading. Sorting resets to page one. The refresh uses a monospace page
+title, wordmark, filter labels, and amounts, with system sans-serif for text and
+control labels. The
+[finished-logo study](designs/appearance/coinz-finished-logo.html)
+remains the reference for the stack's shape.
+
+Budget uses the palette's card surface for expected income, savings, the saved
+summary, and the category list. The annual budget comparison uses that same
+surface with a tinted selected row.
+
+The editor slides in from the side on desktop and rises on phones. Selected
+rows change their background and outline without moving their contents.
+Saving plays a short, silent coin animation. Reduced motion disables these
+effects. An empty Ledger result or empty import history gives room to dry
+humor. Save receipts, financial copy, and confirmations stay literal.

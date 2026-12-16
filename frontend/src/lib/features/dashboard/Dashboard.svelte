@@ -117,7 +117,9 @@
   <MonthPicker value={month} onchange={(value) => (month = value)} />
   <div class="dashboard-actions">
     <button class="button" onclick={onimport}>Import CSV</button>
-    <button class="button primary" onclick={onadd}>+ Add transaction</button>
+    <button class="button primary" onclick={onadd}>
+      <span aria-hidden="true">+</span> Add transaction
+    </button>
   </div>
 </div>
 {#if error}<p class="error" role="alert">

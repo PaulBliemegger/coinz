@@ -122,8 +122,8 @@ or authentication data.
 
 Selection is scoped to displayed entries and cleared when filters change or the list
 reloads. Select up to 100 at a time; the select-all label states first 100 when needed.
-The selection line shows the count, Clear, Actions, and a bin. Actions opens
-a menu for setting a category, adding labels, or removing labels. These actions
+The selection line shows the count, Clear, direct actions for setting a category,
+adding labels, or removing labels, and a bin. The classification actions
 open a dialog showing the selection count and require an explicit choice before
 applying. Remove labels shows only labels present on the selection. Cancel keeps
 the selection, and applying changes clears it. Selecting one entry also offers

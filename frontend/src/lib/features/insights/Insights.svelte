@@ -158,6 +158,7 @@
   .annual-total strong {
     color: var(--ink);
     font-size: 1.55rem;
+    font-family: var(--mono);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }

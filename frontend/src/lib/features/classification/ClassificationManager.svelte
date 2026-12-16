@@ -56,6 +56,12 @@
     color = 'sage';
     error = '';
   }
+  function chooseView(view: ClassificationKind | 'rules') {
+    if (view === (showRules ? 'rules' : kind)) return;
+    showRules = view === 'rules';
+    if (view !== 'rules') kind = view;
+    reset();
+  }
   async function edit(item: ClassificationItem) {
     editId = item.id;
     name = item.name;
@@ -69,6 +75,7 @@
     if (busy) return;
     busy = true;
     error = '';
+    const action = editId ? 'updated' : 'created';
     try {
       if (editId) {
         const item = (kind === 'category' ? catalog.categories : catalog.labels).find(
@@ -78,7 +85,7 @@
         await api(`/classification/${editId}`, 'PUT', { name, color, archived: item.archived });
       } else await api('/classification', 'POST', { kind, name, color });
       reset();
-      await onchanged('Saved. Existing entries keep their assignments.');
+      await onchanged(`${kind === 'category' ? 'Category' : 'Label'} ${action}.`);
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) onunauthorized();
       error = cause instanceof Error ? cause.message : 'Could not save this item.';
@@ -167,9 +174,48 @@
   }
 </script>
 
-<section aria-label="Categories and labels">
+<section aria-label="Classification management">
+  <div class="organize-toolbar">
+    <div class="view-switch" role="group" aria-label="Manage classification">
+      <button
+        type="button"
+        aria-pressed={!showRules && kind === 'category'}
+        disabled={busy}
+        onclick={() => chooseView('category')}
+      >
+        Categories
+      </button>
+      <button
+        type="button"
+        aria-pressed={!showRules && kind === 'label'}
+        disabled={busy}
+        onclick={() => chooseView('label')}
+      >
+        Labels
+      </button>
+      <button
+        type="button"
+        aria-pressed={showRules}
+        disabled={busy}
+        onclick={() => chooseView('rules')}
+      >
+        Rules
+      </button>
+    </div>
+    {#if catalog.setup_complete}
+      <button
+        type="button"
+        class="button quiet"
+        aria-expanded={showDefaults}
+        disabled={busy}
+        onclick={() => (showDefaults = !showDefaults)}
+      >
+        {showDefaults ? 'Close defaults' : 'Choose defaults'}
+      </button>
+    {/if}
+  </div>
   {#if !catalog.setup_complete || showDefaults}
-    <section class="classification-setup" aria-label="Choose your starting setup">
+    <section class="workspace-card classification-setup" aria-label="Choose your starting setup">
       <h2>A little structure, your way.</h2>
       <p>
         Choose the defaults you want. You can rename or archive them later. Existing entries stay
@@ -214,144 +260,108 @@
       </div>
     </section>
   {/if}
-  <div class="classification-actions" aria-label="Manage classification">
-    {#if catalog.setup_complete}<button
-        class="button quiet"
-        disabled={busy}
-        onclick={() => (showDefaults = !showDefaults)}
-      >
-        {showDefaults ? 'Close defaults' : 'Choose defaults'}
-      </button>{/if}
-    <button
-      class="button"
-      aria-pressed={!showRules && kind === 'category'}
-      disabled={busy}
-      onclick={() => {
-        showRules = false;
-        kind = 'category';
-        reset();
-      }}
-    >
-      Categories
-    </button>
-    <button
-      class="button"
-      aria-pressed={!showRules && kind === 'label'}
-      disabled={busy}
-      onclick={() => {
-        showRules = false;
-        kind = 'label';
-        reset();
-      }}
-    >
-      Labels
-    </button>
-    <button
-      class="button"
-      aria-pressed={showRules}
-      disabled={busy}
-      onclick={() => {
-        showRules = true;
-        reset();
-      }}
-    >
-      Rules
-    </button>
-  </div>
-  {#if showRules}<RulesManager
-      {catalog}
-      {sources}
-      {onchanged}
-      {oncatalogchanged}
-      {onunauthorized}
-      onbusy={(value) => (busy = value)}
-    />{:else}
-    <p class="muted">
-      {kind === 'category'
-        ? 'One category per entry. Uncategorized keeps unfinished entries in your totals.'
-        : 'Optional groupings for occasions, subscriptions, and anything else you want to explore.'}
-    </p>
-    <form class="classification-manage-form" onsubmit={save}>
-      <label>
-        {editId ? 'Rename' : 'New'}
-        {kind}<input
-          bind:this={nameInput}
-          bind:value={name}
-          maxlength="60"
-          required
-          disabled={busy}
-        />
-      </label>
-      {#if kind === 'label'}<label>
-          <span id={`${formId}-colour`}>Colour</span><select
-            aria-labelledby={`${formId}-colour`}
-            bind:value={color}
+  {#if showRules}
+    <div class="workspace-card">
+      <RulesManager
+        {catalog}
+        {sources}
+        {onchanged}
+        {oncatalogchanged}
+        {onunauthorized}
+        onbusy={(value) => (busy = value)}
+      />
+    </div>
+  {:else}
+    <section class="workspace-card" aria-labelledby={`${formId}-library`}>
+      <h2 id={`${formId}-library`}>{kind === 'category' ? 'Category library' : 'Label library'}</h2>
+      <p class="muted">
+        {kind === 'category'
+          ? 'One category per entry. Uncategorized keeps unfinished entries in your totals.'
+          : 'Optional groupings for occasions, subscriptions, and anything else you want to explore.'}
+      </p>
+      <form class="classification-manage-form" onsubmit={save}>
+        <label>
+          {editId ? 'Rename' : 'New'}
+          {kind}<input
+            bind:this={nameInput}
+            bind:value={name}
+            maxlength="60"
+            required
             disabled={busy}
-          >
-            {#each labelColors as c (c)}<option value={c}>{c}</option>{/each}
-          </select>
-        </label>{/if}
-      <button class="button primary" disabled={busy}>
-        {editId ? 'Save changes' : `Create ${kind}`}
-      </button>
-      {#if editId}<button type="button" class="button" disabled={busy} onclick={reset}>
-          Cancel
-        </button>{/if}
-    </form>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <label class="setup-choice">
-      <input type="checkbox" bind:checked={includeArchived} />Include archived
-    </label>
-    <ul class="classification-library">
-      {#if kind === 'category'}<li>
-          <span>Uncategorized <span class="muted">· Built-in fallback</span></span>
-        </li>{/if}
-      {#each items as item (item.id)}
-        <li>
-          <div>
-            {#if kind === 'label'}<LabelChip {item} />{:else}<span>
-                {item.name}
-              </span>{/if}{#if item.archived}<span class="muted"> · Archived</span>{/if}
-          </div>
-          <div class="classification-actions">
-            <button class="button quiet" disabled={busy} onclick={() => edit(item)}>
-              Edit <span class="sr-only">{item.name}</span>
-            </button><button class="button quiet" disabled={busy} onclick={() => archive(item)}>
-              {item.archived ? 'Restore' : 'Archive'}<span class="sr-only"> {item.name}</span>
-            </button><button
-              class="button quiet"
+          />
+        </label>
+        {#if kind === 'label'}<label>
+            <span id={`${formId}-colour`}>Colour</span><select
+              aria-labelledby={`${formId}-colour`}
+              bind:value={color}
               disabled={busy}
-              onclick={() => previewDeletion(item)}
             >
-              Delete<span class="sr-only"> {item.name}</span>
-            </button>
-          </div>
-          {#if deletion?.item.id === item.id}<div
-              class="classification-delete-preview"
-              role="alert"
-            >
-              <p>
-                Delete “{item.name}”? This affects {deletion.entry_count} entries. {kind ===
-                'category'
-                  ? 'These entries will become Uncategorized.'
-                  : 'This label will be removed from those entries.'} Amounts and other labels stay unchanged.
-                {deletion.rule_count} affected rules will be paused and their deleted target removed.
-                {#if deletion.budget_month_count}{deletion.budget_month_count} monthly budget targets
-                  will be removed. Archive instead to preserve them.{/if} This cannot be undone.
-              </p>
-              <div class="classification-actions">
-                <button class="button destructive" disabled={busy} onclick={deleteItem}>
-                  Delete {kind}
-                </button><button class="button" disabled={busy} onclick={() => (deletion = null)}>
-                  Cancel
-                </button>
-              </div>
-            </div>{/if}
-        </li>
-      {/each}
-    </ul>
-    {#if !items.length}<p class="muted">
-        No {kind === 'category' ? 'custom categories' : 'labels'} yet. Create one above.
-      </p>{/if}
+              {#each labelColors as c (c)}<option value={c}>{c}</option>{/each}
+            </select>
+          </label>{/if}
+        <button class="button primary" disabled={busy}>
+          {editId ? 'Save changes' : `Create ${kind}`}
+        </button>
+        {#if editId}<button type="button" class="button" disabled={busy} onclick={reset}>
+            Cancel
+          </button>{/if}
+      </form>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
+      <label class="setup-choice">
+        <input type="checkbox" bind:checked={includeArchived} />Include archived
+      </label>
+      <ul class="classification-library">
+        {#if kind === 'category'}<li>
+            <span>Uncategorized <span class="muted">· Built-in fallback</span></span>
+          </li>{/if}
+        {#each items as item (item.id)}
+          <li class:editing={editId === item.id}>
+            <div>
+              {#if kind === 'label'}<LabelChip {item} />{:else}<span>
+                  {item.name}
+                </span>{/if}{#if item.archived}<span class="muted"> · Archived</span>{/if}
+            </div>
+            <div class="classification-actions">
+              <button class="button quiet" disabled={busy} onclick={() => edit(item)}>
+                Edit <span class="sr-only">{item.name}</span>
+              </button><button class="button quiet" disabled={busy} onclick={() => archive(item)}>
+                {item.archived ? 'Restore' : 'Archive'}<span class="sr-only"> {item.name}</span>
+              </button><button
+                class="button quiet"
+                disabled={busy}
+                onclick={() => previewDeletion(item)}
+              >
+                Delete<span class="sr-only"> {item.name}</span>
+              </button>
+            </div>
+            {#if deletion?.item.id === item.id}<div
+                class="classification-delete-preview"
+                role="alert"
+              >
+                <p>
+                  Delete “{item.name}”? This affects {deletion.entry_count} entries. {kind ===
+                  'category'
+                    ? 'These entries will become Uncategorized.'
+                    : 'This label will be removed from those entries.'} Amounts and other labels stay
+                  unchanged.
+                  {deletion.rule_count} affected rules will be paused and their deleted target removed.
+                  {#if deletion.budget_month_count}{deletion.budget_month_count} monthly budget targets
+                    will be removed. Archive instead to preserve them.{/if} This cannot be undone.
+                </p>
+                <div class="classification-actions">
+                  <button class="button destructive" disabled={busy} onclick={deleteItem}>
+                    Delete {kind}
+                  </button><button class="button" disabled={busy} onclick={() => (deletion = null)}>
+                    Cancel
+                  </button>
+                </div>
+              </div>{/if}
+          </li>
+        {/each}
+      </ul>
+      {#if !items.length}<p class="muted">
+          No {kind === 'category' ? 'custom categories' : 'labels'} yet. Create one above.
+        </p>{/if}
+    </section>
   {/if}
 </section>

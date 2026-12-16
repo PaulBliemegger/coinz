@@ -8,7 +8,7 @@ with preview, duplicate protection and atomic import.
 
 ## First workflow
 
-1. Open the dedicated Import CSV page from Overview, Transactions, or Import history & profiles. Choose a file and optionally choose or create a source.
+1. Open the dedicated Import CSV page from Overview, Ledger, or Imports. Choose a file and optionally choose or create a source.
 2. Select a CSV and choose or create a profile. Map the example columns below, or
    use the explicit layout presets in the profile spec.
 3. Preview dated income/expenses, validation errors, and duplicate candidates.

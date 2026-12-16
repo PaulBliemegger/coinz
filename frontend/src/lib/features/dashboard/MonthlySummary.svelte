@@ -78,6 +78,7 @@
     overflow-wrap: anywhere;
     font-size: clamp(1.05rem, 3vw, 1.5rem);
     font-weight: 600;
+    font-family: var(--mono);
     font-variant-numeric: tabular-nums;
   }
   dl div:last-child {

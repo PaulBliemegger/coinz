@@ -36,6 +36,7 @@
   let search = $state('');
   let appliedSearch = $state('');
   let page = $state(1);
+  let sort = $state('newest');
   let categoryIds = $state<string[]>([]);
   let labelIds = $state<string[]>([]);
   let uncategorized = $state(false);
@@ -50,6 +51,12 @@
   let retry = $state(0);
   let editing = $state<Transaction | null>(null);
   let pendingFocus: string | undefined;
+  function goToPage(nextPage: number) {
+    if (nextPage !== page) {
+      pendingFocus = 'ledger-results';
+      page = nextPage;
+    }
+  }
   async function changed(notice: string, focusId?: string) {
     pendingFocus = focusId;
     await onchanged(notice);
@@ -97,6 +104,7 @@
     if (unlabeled) params.set('unlabeled', 'true');
     params.set('label_match', labelMatch);
     params.set('entry_type', entryType);
+    if (sort !== 'newest') params.set('sort', sort);
     if (selectedMonths.length) params.set('months', selectedMonths.join(','));
     return params.toString();
   });
@@ -159,8 +167,9 @@
   </p>
 {/if}
 <section class="workspace-filters" aria-label="Entry filters">
-  <fieldset class="period-pills">
+  <fieldset class="period-pills ledger-pills">
     <legend class="sr-only">Period</legend>
+    <span class="filter-group-name" aria-hidden="true">Period</span>
     {#each [['month', 'Current month'], ['year', 'Year'], ['custom', 'Custom']] as [value, label] (value)}
       <label class:chosen={period === value}>
         <input
@@ -282,8 +291,24 @@
   </div>
   <section class="ledger" aria-label="Entries">
     <div class="section-heading">
-      <h2>The entries</h2>
-      <span class="muted">{data.totals.transaction_count} matching</span>
+      <h2 id="ledger-results" tabindex="-1">The entries</h2>
+      <div class="ledger-list-tools">
+        <span class="muted">{data.totals.transaction_count} matching</span>
+        <label>
+          <span class="sr-only">Sort entries</span>
+          <select
+            bind:value={sort}
+            onchange={() => {
+              page = 1;
+              pendingFocus = 'ledger-results';
+            }}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="highest">Highest amount first</option>
+          </select>
+        </label>
+      </div>
     </div>
     {#if data.entries.length}
       {#key query}<EntriesList
@@ -299,15 +324,31 @@
         />{/key}
     {:else}<div class="empty-state">
         <h3>Nothing recorded for this period.</h3>
-        <p>Your money is maintaining a low profile. Try a wider date range.</p>
+        <p>We found absolutely nothing. Thoroughly. Try another search or a wider date range.</p>
       </div>{/if}
-    <nav class="pagination" aria-label="Entries pages">
-      <button class="button" disabled={page <= 1} onclick={() => page--}>Previous</button><span>
-        Page {data.page} of {data.pages}
-      </span><button class="button" disabled={page >= data.pages} onclick={() => page++}>
-        Next
-      </button>
-    </nav>
+    {#if data.pages > 1}
+      <nav class="pagination" aria-label="Entries pages">
+        <button class="button quiet" disabled={page <= 1} onclick={() => goToPage(1)}>First</button>
+        <button class="button quiet" disabled={page <= 1} onclick={() => goToPage(page - 1)}>
+          Previous
+        </button>
+        <span>Page {data.page} of {data.pages}</span>
+        <button
+          class="button quiet"
+          disabled={page >= data.pages}
+          onclick={() => goToPage(page + 1)}
+        >
+          Next
+        </button>
+        <button
+          class="button quiet"
+          disabled={page >= data.pages}
+          onclick={() => goToPage(data?.pages ?? page)}
+        >
+          Last
+        </button>
+      </nav>
+    {/if}
   </section>
 {/if}
 

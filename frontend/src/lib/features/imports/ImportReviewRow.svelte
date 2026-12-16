@@ -415,6 +415,7 @@
     font-weight: 500;
   }
   .amount {
+    font-family: var(--mono);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
     max-width: 100%;

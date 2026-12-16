@@ -5,14 +5,14 @@ Status: implemented. Automated evidence is described below; executed checks are 
 
 ## Home dashboard
 
-Overview groups Month and Trends. Transactions groups the ledger, import history
-and profiles, and categories, labels and rules. Budget is a separate destination.
-The signed-in header and primary navigation stay visible when moving between
-these views, including Back and Forward. The destination shows its loading state
-while its own data arrives.
-On narrow screens the primary navigation appears at the bottom and stays usable
-when transaction filters are open. During import review the import action uses
-that space.
+The signed-in header centers Overview, Transactions, and Budget at desktop and
+phone widths. The Overview heading holds the Month and Trends switch.
+Transactions opens Ledger. Ledger, Imports, and Organise share a switch whose
+position stays consistent across the three views. On desktop, the switch,
+Import CSV, and Add transaction sit to the right of the page heading. On phones,
+they wrap below the heading. The shell
+remains visible during navigation, including Back and Forward, while the
+destination shows its loading state.
 
 `/` opens a dashboard after login. A month picker defaults to the browser's current
 calendar month. It leads with recorded monthly spending, income, net, and entry count, beside a
@@ -204,7 +204,10 @@ with blank dates. No Source filter is displayed.
 Submit Search to apply a case-insensitive description substring (up to 200
 characters). Search is literal: `%` and `_` do not act as wildcard operators.
 SQLite's built-in lowercasing handles ASCII case; full Unicode case folding is
-not promised. Results sort by date, creation time, then ID, all descending.
+not promised. Newest first sorts by date, creation time, then ID, all descending.
+Oldest first reverses each key. Highest amount first sorts by absolute amount
+with newest-first tie breaks, so a −€120 expense sorts ahead of +€80 income.
+Changing sort returns to page one.
 
 Entry type defaults to All; Expenses selects negative entries and Income selects
 positive entries. Its segmented control sits beside the compact Categories and
@@ -216,7 +219,8 @@ The API value for Expenses remains `spending`. The
 [classification spec](classification.md#filtering-and-totals) owns picker behavior
 and active-filter chips.
 
-Pages contain 25 entries. Totals/count describe **all matching entries**, not
+Pages contain 25 entries. First and Last jump to the endpoints and Previous and
+Next move one page. Totals/count describe **all matching entries**, not
 just the current page. Changing filters/search resets pagination and selection;
 page changes and successful reloads clear selection. Bulk selection/deletion
 applies only to displayed entries. Direct field editing and the adjacent bin
@@ -236,7 +240,8 @@ and its totals. Clear import filter returns to the other selected filters.
 
 - `GET /api/entries?start=YYYY-MM-DD&end=YYYY-MM-DD&q=…&page=1&page_size=25`
   returns `{ entries, totals, page, page_size, pages }`. Dates/search are optional;
-  omitted dates mean all history. Page sizes are 1–100. `totals` contains cents
+  omitted dates mean all history. Page sizes are 1–100. Optional `sort` accepts
+  `newest` (default), `oldest`, or `highest`. `totals` contains cents
   strings `income_cents`, `spending_cents`, `net_cents`, and `transaction_count`.
   Optional `entry_type` accepts `all` (default), `spending`, or `income`.
 - `GET /api/dashboard?month=YYYY-MM` returns `month`, `monthly`, `yearly`, twelve

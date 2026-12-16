@@ -729,6 +729,7 @@
     margin: 1rem 0;
   }
   .saved-summary {
+    background: var(--paper);
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
     gap: 1rem;
@@ -749,6 +750,7 @@
     font-size: 1.3rem;
   }
   .savings-section {
+    background: var(--paper);
     padding: 1rem;
     border: 1px solid var(--line);
     border-radius: 0.65rem;
@@ -795,6 +797,7 @@
     margin: 2rem 0;
   }
   .expected-income-item {
+    background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 0.6rem;
     padding: 1rem;
@@ -804,6 +807,16 @@
     max-height: 16rem;
     overflow-y: auto;
   }
+  .budget-category-list {
+    margin-top: 0.75rem;
+    padding-inline: 1rem;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+  }
+  .budget-category-list:empty {
+    display: none;
+  }
   .budget-category-row {
     display: grid;
     grid-template-columns: minmax(0, 1.2fr) minmax(7rem, 1fr) repeat(2, minmax(0, 1fr));
@@ -811,6 +824,9 @@
     gap: 1rem;
     padding: 0.85rem 0;
     border-bottom: 1px solid var(--line);
+  }
+  .budget-category-row:last-child {
+    border-bottom: 0;
   }
   .budget-category-row small {
     display: block;

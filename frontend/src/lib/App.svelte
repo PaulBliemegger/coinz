@@ -54,6 +54,8 @@
     view: 'home' | 'insights' | 'budgets' | 'entries' | 'imports' | 'organize' | 'new-import';
   } = $props();
   let refresh = $state(0);
+  const transactionView = $derived(view === 'entries' || view === 'imports' || view === 'organize');
+  let importRemovalBusy = $state(false);
 
   let user = $state<User | null>(null);
   let ready = $state(false);
@@ -61,6 +63,7 @@
   let loading = $state(false);
   let error = $state('');
   let notice = $state('');
+  let saveAnimation = $state(0);
   let importReceipt = $state('');
   let importedBatch = $state('');
   let importRuleDrafts = $state<ImportRuleDraft[]>([]);
@@ -329,6 +332,8 @@
   }
 
   async function changed(message: string) {
+    if (message === 'Transaction recorded.' || message === 'Transaction updated.')
+      saveAnimation += 1;
     notice = message;
     await loadData();
   }
@@ -430,7 +435,18 @@
           }
         }}
       >
-        <summary>{user.username} <span aria-hidden="true">▾</span></summary>
+        <summary aria-label={user.username}>
+          <span class="user-name">{user.username}</span><svg
+            class="profile-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="8" r="3" /><path d="M5 20v-2a7 7 0 0 1 14 0v2" />
+          </svg><span aria-hidden="true">▾</span>
+        </summary>
         <div class="user-dropdown">
           <label>
             <span id="appearance-label">Appearance</span><select
@@ -520,35 +536,8 @@
         />
       {/if}
       <div hidden={importOpen}>
-        {#if view === 'insights' || view === 'home'}
-          <nav class="section-nav" aria-label="Overview views">
-            <a href={resolve('/')} aria-current={view === 'home' ? 'page' : undefined}>Month</a><a
-              href={resolve('/insights')}
-              aria-current={view === 'insights' ? 'page' : undefined}
-            >
-              Trends
-            </a>
-          </nav>
-        {:else if ['entries', 'imports', 'organize'].includes(view)}
-          <nav class="section-nav" aria-label="Transaction views">
-            <a href={resolve('/entries')} aria-current={view === 'entries' ? 'page' : undefined}>
-              Ledger
-            </a><a
-              href={resolve('/imports')}
-              aria-current={view === 'imports' ? 'page' : undefined}
-            >
-              Import history &amp; profiles
-            </a><a
-              href={resolve('/organize')}
-              aria-current={view === 'organize' ? 'page' : undefined}
-            >
-              Categories, labels &amp; rules
-            </a>
-          </nav>
-        {/if}
         <div class="page-heading">
           <div>
-            <p class="eyebrow">YOUR MONEY NOTEBOOK</p>
             <h1>
               {view === 'home'
                 ? 'The bigger picture.'
@@ -557,39 +546,77 @@
                   : view === 'budgets'
                     ? 'Make room for what matters.'
                     : view === 'entries'
-                      ? 'Where did it go?'
+                      ? 'Ledger'
                       : view === 'organize'
-                        ? 'A place for everything.'
+                        ? 'Organise'
                         : 'Imports'}
             </h1>
-            <p class="muted">
-              {view === 'home'
-                ? 'A few numbers. Considerably less guessing.'
-                : view === 'insights'
-                  ? 'A closer look at where your money goes.'
-                  : view === 'budgets'
-                    ? 'A monthly plan, with savings kept aside.'
-                    : view === 'entries'
-                      ? 'Every entry, accounted for. Eventually.'
-                      : view === 'organize'
-                        ? 'Categories for the totals. Labels for the connections.'
-                        : 'A paper trail for your paper trail.'}
-            </p>
+            {#if !transactionView}<p class="muted">
+                {view === 'home'
+                  ? 'A few numbers. Considerably less guessing.'
+                  : view === 'insights'
+                    ? 'A closer look at where your money goes.'
+                    : 'A monthly plan, with savings kept aside.'}
+              </p>{/if}
           </div>
-          {#if view === 'entries'}<div class="dashboard-actions">
-              <button class="button" onclick={openImport}>Import CSV</button><button
-                class="button primary"
-                onclick={openEntry}
+          {#if transactionView}
+            <div class="transaction-toolbar">
+              <nav class="view-switch" aria-label="Transaction views">
+                <a
+                  href={resolve('/entries')}
+                  aria-current={view === 'entries' ? 'page' : undefined}
+                >
+                  Ledger
+                </a>
+                <a
+                  href={resolve('/imports')}
+                  aria-current={view === 'imports' ? 'page' : undefined}
+                >
+                  Imports
+                </a>
+                <a
+                  href={resolve('/organize')}
+                  aria-current={view === 'organize' ? 'page' : undefined}
+                >
+                  Organise
+                </a>
+              </nav>
+              <div class="transaction-actions">
+                <button class="button" disabled={importRemovalBusy} onclick={openImport}>
+                  Import CSV
+                </button>
+                <button class="button primary" disabled={importRemovalBusy} onclick={openEntry}>
+                  <span aria-hidden="true">+</span> Add transaction
+                </button>
+              </div>
+            </div>
+          {:else if view === 'home' || view === 'insights'}
+            <nav class="view-switch" aria-label="Overview views">
+              <a href={resolve('/')} aria-current={view === 'home' ? 'page' : undefined}>Month</a>
+              <a
+                href={resolve('/insights')}
+                aria-current={view === 'insights' ? 'page' : undefined}
               >
-                + Add transaction
-              </button>
-            </div>{/if}
+                Trends
+              </a>
+            </nav>
+          {/if}
+          {#if view === 'imports' || view === 'organize'}
+            <p class="muted transaction-description">
+              {view === 'imports'
+                ? 'Reusable CSV profiles and past imports.'
+                : 'Categories for the totals. Labels for the connections.'}
+            </p>
+          {/if}
         </div>
         {#if error}<div class="error banner" role="alert">
             {error}<button class="button quiet" onclick={loadData} disabled={loading}>Retry</button>
           </div>{/if}
         {#if notice}<p class="notice" role="status">
             {notice}
+            {#if notice === 'Transaction recorded.' || notice === 'Transaction updated.'}
+              {#key saveAnimation}<span class="save-coin"><CoinMark /></span>{/key}
+            {/if}
             {#if importedBatch && notice.startsWith('Import complete:')}
               <a
                 data-sveltekit-reload={view === 'entries'}
@@ -660,7 +687,7 @@
             {refresh}
             onchanged={changed}
             initialBatch={page.url.searchParams.get('batch') ?? ''}
-            onimport={openImport}
+            bind:busy={importRemovalBusy}
           />{/if}
       </div>
       <footer>coinz · Small steps. Fewer financial mysteries.</footer>
@@ -773,6 +800,24 @@
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
+  }
+  .profile-icon {
+    display: none;
+    width: 20px;
+    height: 20px;
+  }
+  @media (max-width: 620px) {
+    .user-menu summary {
+      justify-content: center;
+      min-width: 44px;
+    }
+    .user-name,
+    .user-menu summary > span[aria-hidden] {
+      display: none;
+    }
+    .profile-icon {
+      display: block;
+    }
   }
   .import-page {
     max-width: 76rem;

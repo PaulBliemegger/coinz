@@ -92,102 +92,90 @@
   }
 </script>
 
-<details class="ledger profiles">
-  <summary>Import profiles <span class="muted">· {profiles.length}</span></summary>
-  <div class="profiles-body">
-    <p class="muted">
-      Reusable CSV layouts, separate from your import sources. Create or edit one without importing
-      a file.
-    </p>
-    {#if notice}<p class="notice" role="status">{notice}</p>{/if}
-    {#if editor}
-      {#key editor}<ImportProfileForm
-          profile={editor.profile}
-          onsaved={(profile) => void saved(profile)}
-          oncancel={() => void close()}
-          {onunauthorized}
-        />{/key}
-    {:else}
-      <div class="profile-actions">
-        <button
-          id="new-import-profile"
-          type="button"
-          class="button"
-          disabled={deleting}
-          onclick={() => edit(null)}
-        >
-          New profile
-        </button><button
-          type="button"
-          class="button quiet"
-          disabled={loading || deleting}
-          onclick={() => retry++}
-        >
-          Reload profiles
-        </button>
-      </div>
-      {#if error}<p class="error" role="alert">{error}</p>{/if}
-      {#if deletionError}<p class="error" role="alert">{deletionError}</p>{/if}
-      {#if loading}<p role="status">Loading profiles…</p>
-      {:else if !error && !profiles.length}<p class="muted">
-          No saved profiles yet. You can also create one by clicking CSV headers during an import.
-        </p>
-      {:else if !error}<ul class="profile-list">
-          {#each profiles as profile (profile.id)}<li>
-              <div>
-                <h3>{profile.name}</h3>
-                <p class="muted">
-                  Date: {profile.layout.date} · Amount: {profile.layout.amount} · Description: {descriptionHeaders(
-                    profile.layout,
-                  ).join(' — ')}
-                </p>
-                <p class="muted">
-                  {profile.layout.date_format} · {profile.layout.delimiter === ','
-                    ? 'Comma'
-                    : 'Semicolon'} separated · EUR
-                </p>
-              </div>
-              <div class="row-actions">
-                <button
-                  id={`edit-profile-${profile.id}`}
-                  type="button"
-                  class="button quiet"
-                  aria-label={`Edit profile ${profile.name}`}
-                  disabled={deleting}
-                  onclick={() => edit(profile)}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  class="button destructive"
-                  disabled={deleting}
-                  aria-label={`Delete profile ${profile.name}`}
-                  onclick={() => void remove(profile)}
-                >
-                  Delete
-                </button>
-              </div>
-            </li>{/each}
-        </ul>{/if}
-    {/if}
-  </div>
-</details>
+<section
+  class="workspace-card profiles"
+  aria-labelledby="import-profiles-heading"
+  aria-busy={loading}
+>
+  <h2 id="import-profiles-heading">Import profiles</h2>
+  <p class="muted">Reusable CSV layouts you can set up without importing a file.</p>
+  {#if notice}<p class="notice" role="status">{notice}</p>{/if}
+  {#if editor}
+    {#key editor}<ImportProfileForm
+        profile={editor.profile}
+        onsaved={(profile) => void saved(profile)}
+        oncancel={() => void close()}
+        {onunauthorized}
+      />{/key}
+  {:else}
+    <div class="profile-actions">
+      <button
+        id="new-import-profile"
+        type="button"
+        class="button"
+        disabled={deleting}
+        onclick={() => edit(null)}
+      >
+        New profile
+      </button><button
+        type="button"
+        class="button quiet"
+        disabled={loading || deleting}
+        onclick={() => retry++}
+      >
+        Reload profiles
+      </button>
+    </div>
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if deletionError}<p class="error" role="alert">{deletionError}</p>{/if}
+    {#if loading}<p role="status">Loading profiles…</p>
+    {:else if !error && !profiles.length}<p class="muted">
+        No saved profiles yet. You can also create one by clicking CSV headers during an import.
+      </p>
+    {:else if !error}<ul class="profile-list">
+        {#each profiles as profile (profile.id)}<li>
+            <div>
+              <h3>{profile.name}</h3>
+              <p class="muted">
+                Date: {profile.layout.date} · Amount: {profile.layout.amount} · Description: {descriptionHeaders(
+                  profile.layout,
+                ).join(' — ')}
+              </p>
+              <p class="muted">
+                {profile.layout.date_format} · {profile.layout.delimiter === ','
+                  ? 'Comma'
+                  : 'Semicolon'} separated · EUR
+              </p>
+            </div>
+            <div class="row-actions">
+              <button
+                id={`edit-profile-${profile.id}`}
+                type="button"
+                class="button quiet"
+                aria-label={`Edit profile ${profile.name}`}
+                disabled={deleting}
+                onclick={() => edit(profile)}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                class="button destructive"
+                disabled={deleting}
+                aria-label={`Delete profile ${profile.name}`}
+                onclick={() => void remove(profile)}
+              >
+                Delete
+              </button>
+            </div>
+          </li>{/each}
+      </ul>{/if}
+  {/if}
+</section>
 
 <style>
   .profiles {
-    padding: 0;
-    margin-bottom: 1.5rem;
-  }
-  summary {
-    min-height: 56px;
-    padding: 1rem 1.25rem;
-    cursor: pointer;
-    font-size: 1.1rem;
-    font-weight: 500;
-  }
-  .profiles-body {
-    padding: 0 1.25rem 1.25rem;
+    margin-bottom: 1rem;
   }
   .profile-actions {
     display: flex;

@@ -1423,6 +1423,27 @@ async fn workspace_pagination_totals_dates_search_and_dashboard_are_owned() {
             .iter()
             .any(|a| a["id"] == r["id"])
     }));
+    let all = alice
+        .call("GET", "/api/entries?page_size=100", None)
+        .await
+        .1;
+    let mut ranked = all["entries"].as_array().unwrap().clone();
+    ranked.sort_by_key(|row| {
+        std::cmp::Reverse(
+            row["amount_cents"]
+                .as_str()
+                .unwrap()
+                .parse::<i64>()
+                .unwrap()
+                .unsigned_abs(),
+        )
+    });
+    let (status, highest) = alice
+        .call("GET", "/api/entries?page_size=5&sort=highest&page=2", None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{highest}");
+    assert_eq!(highest["entries"].as_array().unwrap(), &ranked[5..10]);
+    assert_eq!(highest["totals"], first["totals"]);
     let november = alice
         .call("GET", "/api/entries?start=2026-11-01&end=2026-11-30", None)
         .await

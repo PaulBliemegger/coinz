@@ -114,7 +114,7 @@ test('CSV import works without creating or choosing a source', async ({ page }, 
   await expect(dialog).not.toBeVisible();
   expect(await (await page.request.get('/api/imports/history')).json()).toEqual(historyBefore);
 
-  await page.getByRole('link', { name: 'Import history & profiles', exact: true }).click();
+  await page.getByRole('link', { name: 'Imports', exact: true }).click();
   await page
     .getByRole('link', { name: 'View entries from source-less-synthetic.csv', exact: true })
     .click();

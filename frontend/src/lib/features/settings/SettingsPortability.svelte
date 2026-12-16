@@ -161,6 +161,10 @@
   .restore-entries {
     display: grid;
     gap: 0.375rem;
+    padding: 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+    background: var(--canvas);
   }
   .download .button,
   .restore-entries .button {

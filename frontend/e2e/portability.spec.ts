@@ -51,7 +51,7 @@ test('all-entry CSV download restores classification and optional sources throug
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Transactions' })
     .click();
-  await page.getByRole('link', { name: 'Import history & profiles', exact: true }).click();
+  await page.getByRole('link', { name: 'Imports', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Download Entry CSV', exact: true })).toHaveCount(0);
   await page.locator('.user-menu > summary').click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();

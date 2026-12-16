@@ -5,7 +5,6 @@
     ClassificationCatalog,
     ClassificationChange,
   } from '#lib/features/classification/types.ts';
-  import { escapeToCancel } from './escape.ts';
   import EntryRow from './EntryRow.svelte';
   let {
     entries,
@@ -49,9 +48,7 @@
   let bulkAction = $state<BulkAction>('set_category');
   let bulkCategory = $state<string | null>(null);
   let bulkLabels = $state<string[]>([]);
-  let actionsOpen = $state(false);
-  let actionsMenu = $state<HTMLDetailsElement>();
-  let actionsTrigger = $state<HTMLElement>();
+  let classificationTrigger: HTMLButtonElement | undefined;
   let classificationDialog: HTMLDialogElement;
   let classificationTitle: HTMLHeadingElement;
   let classificationErrorMessage = $state<HTMLParagraphElement>();
@@ -82,16 +79,10 @@
     deleteDialog?.close();
     classificationDialog?.close();
     selected = [];
-    actionsOpen = false;
   });
 
-  function closeActions(restoreFocus = false) {
-    actionsOpen = false;
-    if (restoreFocus) actionsTrigger?.focus();
-  }
-
-  async function openClassification(action: BulkAction) {
-    closeActions(true);
+  async function openClassification(action: BulkAction, trigger: HTMLButtonElement) {
+    classificationTrigger = trigger;
     bulkAction = action;
     bulkCategory = null;
     bulkLabels = [];
@@ -103,12 +94,11 @@
 
   function cancelClassification() {
     classificationDialog.close();
-    actionsTrigger?.focus();
+    classificationTrigger?.focus();
   }
 
   function startRule() {
     if (!ruleEntry) return;
-    closeActions(true);
     oncreaterule(ruleEntry);
   }
 
@@ -140,13 +130,11 @@
   }
 
   function select(id: string, checked: boolean) {
-    closeActions();
     selected = checked
       ? [...new Set([...selected, id])].slice(0, 100)
       : selected.filter((item) => item !== id);
   }
   function openDelete() {
-    closeActions();
     deleteError = '';
     deleteDialog.showModal();
     keepEntries.focus();
@@ -182,13 +170,6 @@
   }
 </script>
 
-<svelte:window
-  onpointerdown={(event) => {
-    if (actionsOpen && event.target instanceof Node && !actionsMenu?.contains(event.target))
-      closeActions();
-  }}
-/>
-
 <div class="entries-list" class:show-selection={always || selected.length > 0}>
   <div class="selection-line">
     <label class="select-all">
@@ -202,13 +183,14 @@
         indeterminate={selected.length > 0 &&
           !entries.slice(0, 100).every((entry) => selected.includes(entry.id))}
         onchange={(event) => {
-          closeActions();
           selected = event.currentTarget.checked
             ? entries.slice(0, 100).map((entry) => entry.id)
             : [];
         }}
       />
-      {entries.length > 100 ? `Select first 100 for ${scope}` : 'Select displayed entries'}
+      <span class="select-all-label">
+        {entries.length > 100 ? `Select first 100 for ${scope}` : 'Select displayed entries'}
+      </span>
     </label>
     {#if selected.length}
       <section class="bulk" aria-label="Selected entries">
@@ -220,49 +202,11 @@
             disabled={busy}
             onclick={() => {
               selected = [];
-              closeActions();
             }}
           >
             Clear
           </button>
         </div>
-        <details
-          class="selection-actions"
-          bind:this={actionsMenu}
-          bind:open={actionsOpen}
-          use:escapeToCancel={() => closeActions(true)}
-          onfocusout={(event) => {
-            if (
-              actionsOpen &&
-              event.relatedTarget instanceof Node &&
-              !actionsMenu?.contains(event.relatedTarget)
-            )
-              closeActions();
-          }}
-        >
-          <summary class="button actions-trigger" bind:this={actionsTrigger}>
-            Actions <span aria-hidden="true">⌄</span>
-          </summary>
-          <div class="actions-options">
-            {#each classificationActions as action (action.id)}
-              <button
-                type="button"
-                class="button quiet"
-                disabled={busy ||
-                  (action.id === 'add_labels' && !catalog.labels.some((item) => !item.archived)) ||
-                  (action.id === 'remove_labels' && !removableLabels.size)}
-                onclick={() => openClassification(action.id)}
-              >
-                {action.label}
-              </button>
-            {/each}
-            {#if ruleEntry}
-              <button type="button" class="button quiet" disabled={busy} onclick={startRule}>
-                Create rule from this entry…
-              </button>
-            {/if}
-          </div>
-        </details>
         <button
           bind:this={bin}
           type="button"
@@ -285,6 +229,31 @@
             <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" />
           </svg>
         </button>
+        <div class="selection-actions">
+          {#each classificationActions as action (action.id)}
+            <button
+              type="button"
+              class="button quiet"
+              disabled={busy ||
+                (action.id === 'add_labels' && !catalog.labels.some((item) => !item.archived)) ||
+                (action.id === 'remove_labels' && !removableLabels.size)}
+              onclick={(event) => openClassification(action.id, event.currentTarget)}
+            >
+              {action.label}
+            </button>
+          {/each}
+          {#if ruleEntry}
+            <button
+              type="button"
+              class="button quiet"
+              disabled={busy}
+              onclick={startRule}
+              aria-label="Create rule from this entry…"
+            >
+              Create rule
+            </button>
+          {/if}
+        </div>
       </section>
     {/if}
   </div>
@@ -443,34 +412,51 @@
   .clear-selection {
     padding-inline: 0.45rem;
   }
-  .selection-actions {
-    position: relative;
-  }
-  .actions-trigger {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    cursor: pointer;
-    list-style: none;
-  }
-  .actions-trigger::-webkit-details-marker {
-    display: none;
-  }
-  .actions-options {
-    position: absolute;
-    z-index: 3;
-    inset-block-start: calc(100% + 0.25rem);
-    inset-inline-end: 0;
-    display: grid;
-    min-width: max-content;
-    padding: 0.3rem;
+  .selection-line:has(.bulk) {
+    background: var(--selection-fill);
     border: 1px solid var(--line);
     border-radius: 0.65rem;
-    background: var(--paper);
-    box-shadow: 0 0.5rem 1rem #2e211a33;
+    padding: 0 0.5rem;
+    margin-bottom: 0.4rem;
   }
-  .actions-options .button {
-    text-align: start;
+  .selection-line:has(.bulk) .select-all-label {
+    display: none;
+  }
+  .selection-line:has(.bulk) .select-all {
+    align-self: flex-start;
+    justify-content: center;
+    width: 36px;
+  }
+  .selection-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .selection-actions .button {
+    padding-inline: 0.5rem;
+  }
+  @media (max-width: 620px) {
+    .selection-line:has(.bulk) {
+      align-items: flex-start;
+      flex-wrap: nowrap;
+    }
+    .bulk {
+      flex: 1;
+      min-width: 0;
+      justify-content: space-between;
+      gap: 0.1rem;
+    }
+    .selection-actions {
+      flex-basis: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+      gap: 0;
+    }
+    .selection-actions .button {
+      padding-inline: 0.15rem;
+      white-space: normal;
+      text-align: center;
+    }
   }
   .bulk-category {
     display: grid;

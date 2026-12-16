@@ -298,6 +298,18 @@ test('monthly category spending links to its records, including archived and unc
   const novemberBudget = performance.locator('#budget-month-2026-11');
   const decemberBudget = performance.locator('#budget-month-2026-12');
   await expect(budgetRows).toHaveCount(13);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const annualBudget = performance.getByRole('region', { name: 'Annual budget comparison table' });
+  const paper = await page
+    .locator('.topbar')
+    .evaluate((node) => getComputedStyle(node).backgroundColor);
+  await expect(annualBudget).toHaveCSS('background-color', paper);
+  await expect(annualBudget.getByRole('columnheader', { name: 'Month', exact: true })).toHaveCSS(
+    'background-color',
+    paper,
+  );
+  await annualBudget.screenshot({ path: info.outputPath('annual-budget-dark.png') });
+  await page.emulateMedia({ colorScheme: 'light' });
   await expect(novemberBudget.getByRole('cell')).toHaveText([
     '€50.00 over',
     '€50.00',

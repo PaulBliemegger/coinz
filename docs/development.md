@@ -148,6 +148,28 @@ Do not bypass checksum validation or delete migration metadata.
 
 ## Verification status
 
+2026-12-16, Transactions heading and Budget surfaces. Formatting, lint, Rust
+and frontend checks and tests, and both production builds passed. The sandbox
+blocked the Playwright server during `make check`. The separate synthetic
+localhost suite passed 58 journeys. The desktop and phone Budget journeys
+passed on retry with a longer timeout. The browser checks and visual review
+covered heading placement and dark-mode Budget surfaces at both widths.
+
+2026-12-13, Transactions refinements. Formatting, lint, Rust and frontend
+checks and tests, and both production builds passed. The full synthetic
+Playwright run passed 59 journeys and found a Ledger pill hit-area issue.
+After the fix, the affected desktop and phone journeys were rerun. Visual
+review covered the stable Transactions toolbar, the Imports and Organise
+cards, 320-pixel layout, and the 16- and 32-pixel favicon.
+
+2026-12-13, visual refresh for issue 29. Formatting, lint, Rust and frontend
+checks and tests, and both production builds passed. The sandbox blocked the
+Playwright server during `make check`. A separate synthetic localhost run
+passed all 60 desktop and phone journeys. Focused retests covered the compact
+bulk bar, selection animation, and phone header. Synthetic visual review
+covered desktop and phone in light and dark, plus overflow and reduced-motion
+checks at 320 pixels. Frontend checks used Node 26 and emitted the engine warning.
+
 2026-12-13, Overview and Trends loading stability. Formatting, lint, Rust and
 frontend checks and tests, and both production builds passed. The sandbox blocked
 the Playwright server during `make check`. All 60 browser journeys passed in

@@ -34,6 +34,8 @@ pub struct Filter {
     #[serde(default)]
     entry_type: EntryType,
     months: Option<String>,
+    #[serde(default)]
+    sort: EntrySort,
 }
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -42,6 +44,14 @@ enum EntryType {
     All,
     Spending,
     Income,
+}
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum EntrySort {
+    #[default]
+    Newest,
+    Oldest,
+    Highest,
 }
 #[derive(Deserialize, Default, PartialEq)]
 #[serde(rename_all = "snake_case")]
@@ -292,7 +302,14 @@ async fn page_rows(
         owner,
         "SELECT t.id,t.source_id,s.name AS source_name,t.date,t.description,CAST(t.amount_cents AS TEXT) AS amount_cents,t.origin,EXISTS(SELECT 1 FROM import_records r WHERE r.user_id=t.user_id AND r.transaction_id=t.id AND r.disposition='accepted') AS csv_linked",
     );
-    sql.push(" ORDER BY t.date DESC,t.created_at DESC,t.id DESC LIMIT ")
+    let order = match filter.sort {
+        EntrySort::Newest => " ORDER BY t.date DESC,t.created_at DESC,t.id DESC LIMIT ",
+        EntrySort::Oldest => " ORDER BY t.date ASC,t.created_at ASC,t.id ASC LIMIT ",
+        EntrySort::Highest => {
+            " ORDER BY abs(t.amount_cents) DESC,t.date DESC,t.created_at DESC,t.id DESC LIMIT "
+        }
+    };
+    sql.push(order)
         .push_bind(size as i64)
         .push(" OFFSET ")
         .push_bind(i64::from(page - 1) * i64::from(size));

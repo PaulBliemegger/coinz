@@ -57,7 +57,7 @@ test('invalid saved palette falls back and continuing saves the default', async 
   await picker.getByRole('button', { name: 'Continue with Sage / Chalk' }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'sage');
-  await expect(page.getByRole('link', { name: 'Ledger', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ledger', exact: true })).toBeVisible();
   await expect(picker).toBeHidden();
 });
 
@@ -70,7 +70,7 @@ test('unavailable storage leaves defaults usable', async ({ page }, info) => {
     });
   });
   await login(page, `${info.project.name}-user`);
-  await expect(page.getByRole('link', { name: 'Ledger', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ledger', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Choose a color palette' })).toBeHidden();
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'sage');
 });
