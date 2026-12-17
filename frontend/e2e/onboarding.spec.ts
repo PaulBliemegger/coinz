@@ -1,0 +1,175 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const overview = (page: Page) => page.getByRole('heading', { name: 'The bigger picture.' });
+
+async function login(page: Page, username: string) {
+  await page.goto('/');
+  await page.getByLabel('Username', { exact: true }).fill(username);
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+}
+
+async function continueToSettings(page: Page) {
+  await page.getByRole('button', { name: 'Continue with Sage / Chalk' }).click();
+  await expect(page.getByRole('heading', { name: 'Restore settings', exact: true })).toBeFocused();
+}
+
+async function logout(page: Page, username: string) {
+  await page.getByLabel(username, { exact: true }).click();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
+}
+
+test('setup defers to Overview, resumes at the next step, and applies selected starter items', async ({
+  page,
+}, info) => {
+  const username = `${info.project.name}-setup-starters`;
+  await login(page, username);
+  const firstStep = page.getByRole('heading', { name: 'Choose your appearance', exact: true });
+  await expect(firstStep).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('combobox', { name: 'Color palette', exact: true })).toBeFocused();
+  await continueToSettings(page);
+  await page.getByRole('button', { name: 'Finish later', exact: true }).click();
+  await expect(overview(page)).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Add transaction', exact: true }).first(),
+  ).toBeEnabled();
+  await logout(page, username);
+  await login(page, username);
+  await expect(overview(page)).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Resume setup', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Restore settings', exact: true })).toBeFocused();
+  const starterStep = page.getByRole('heading', {
+    name: 'Choose categories and labels',
+    exact: true,
+  });
+  await page.getByRole('button', { name: 'Start fresh', exact: true }).click();
+  await expect(starterStep).toBeFocused();
+  await page.reload();
+  await expect(starterStep).toBeFocused();
+  const categories = page.getByRole('group', { name: 'Categories · choose any', exact: true });
+  const groceries = categories.getByRole('checkbox', { name: 'Groceries', exact: true });
+  await expect(groceries).toBeChecked();
+  for (const checkbox of await categories.getByRole('checkbox').all()) await checkbox.uncheck();
+  await groceries.check();
+  await page.getByRole('checkbox', { name: 'Essential', exact: true }).check();
+  const before = await (await page.request.get('/api/classification')).json();
+  expect(before).toEqual({ categories: [], labels: [], setup_complete: false });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('setup-starters.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Use selected items and finish', exact: true }).click();
+  await expect(overview(page)).toBeVisible();
+  const catalog = await (await page.request.get('/api/classification')).json();
+  expect(catalog.categories.map((category: { name: string }) => category.name)).toEqual([
+    'Groceries',
+  ]);
+  expect(catalog.labels.map((label: { name: string }) => label.name)).toEqual(['Essential']);
+  await logout(page, username);
+  await login(page, username);
+  await expect(overview(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resume setup', exact: true })).toHaveCount(0);
+});
+
+const snapshot = {
+  format: 'coinz-settings',
+  version: 1,
+  setup_complete: false,
+  classifications: [],
+  sources: [],
+  profiles: [],
+  rules: [],
+  budgets: [],
+};
+
+for (const destination of ['entry', 'overview'] as const) {
+  test(`onboarding restores settings before opening ${destination}`, async ({ page }, info) => {
+    await login(page, `${info.project.name}-setup-restore-${destination}`);
+    await continueToSettings(page);
+    const step = page.getByRole('region', { name: 'Restore settings', exact: true });
+    const file = step.getByLabel('Settings JSON file', { exact: true });
+    const previewButton = step.getByRole('button', { name: 'Preview settings', exact: true });
+    const preview = step.getByRole('region', { name: 'Settings restore preview', exact: true });
+    if (destination === 'entry') {
+      await file.setInputFiles({
+        name: 'invalid.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from('{'),
+      });
+      await previewButton.click();
+      await expect(page.getByRole('alert')).toContainText('Choose a valid Settings JSON file');
+    }
+    const data =
+      destination === 'entry'
+        ? {
+            ...snapshot,
+            sources: [{ id: '3d7e0230-fbad-4039-b5e6-183e553b4970', name: 'Setup fixture source' }],
+          }
+        : snapshot;
+    await file.setInputFiles({
+      name: 'coinz-settings.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    });
+    await previewButton.click();
+    await expect(preview).toBeVisible();
+    if (destination === 'entry') {
+      await preview.getByRole('button', { name: 'Cancel restore', exact: true }).click();
+      await expect(preview).toBeHidden();
+      expect(await (await page.request.get('/api/sources')).json()).toEqual([]);
+      await previewButton.click();
+    }
+    await preview.getByRole('button', { name: 'Restore settings', exact: true }).click();
+    const restored = page.getByRole('heading', { name: 'Settings restored', exact: true });
+    await expect(restored).toBeFocused();
+    await page.reload();
+    await expect(restored).toBeFocused();
+    await expect(file).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Start fresh', exact: true })).toHaveCount(0);
+    if (destination === 'entry') {
+      await page.screenshot({
+        path: info.outputPath('setup-settings-restored.png'),
+        fullPage: true,
+      });
+      await page.getByRole('button', { name: 'Restore entries', exact: true }).click();
+      await expect(
+        page.getByRole('region', { name: 'Restore Entry CSV', exact: true }),
+      ).toBeVisible();
+      const sources = await (await page.request.get('/api/sources')).json();
+      expect(sources.map((source: { name: string }) => source.name)).toEqual([
+        'Setup fixture source',
+      ]);
+    } else {
+      await page.getByRole('button', { name: 'Go to Overview', exact: true }).click();
+      await expect(overview(page)).toBeVisible();
+    }
+    expect((await (await page.request.get('/api/onboarding')).json()).step).toBe('complete');
+  });
+}
+
+test('an existing populated account can finish immediately and retain its entries and setup', async ({
+  page,
+}, info) => {
+  const username = `${info.project.name}-setup-existing`;
+  await login(page, username);
+  await expect(
+    page.getByRole('heading', { name: 'Choose your appearance', exact: true }),
+  ).toBeFocused();
+  await page.getByRole('button', { name: 'Finish setup', exact: true }).click();
+  await expect(overview(page)).toBeVisible();
+  const catalog = await (await page.request.get('/api/classification')).json();
+  expect(catalog.categories.map((category: { name: string }) => category.name)).toEqual([
+    'Existing groceries',
+  ]);
+  const entries = await (
+    await page.request.get('/api/entries?q=Existing%20synthetic%20purchase')
+  ).json();
+  expect(entries.entries).toHaveLength(1);
+  await logout(page, username);
+  await login(page, username);
+  await expect(overview(page)).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Choose your appearance', exact: true }),
+  ).toHaveCount(0);
+});

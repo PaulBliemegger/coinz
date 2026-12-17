@@ -40,6 +40,7 @@ backend/
     reports/split.rs       Selected-month expense distributions and balanced averages
     budgets/              Monthly plans, validated income receipts and exact reports
     classification.rs     Owned categories/labels, setup and atomic assignments
+    onboarding.rs         Account setup progress and step transitions
     classification_deletion.rs  Counted deletion with stale-review protection
     rules/                Deterministic matching, owned rules and history application
     imports/              CSV parsing, preview, matching, commit and batch history
@@ -215,6 +216,11 @@ snapshot. Native restoration resolves/creates names and sources under the import
 write lock, preserves origin and saved assignments, and protects current edits by
 comparing reference matches to live fields. Normal bank import limits and routes
 remain unchanged; bounded native restore endpoints accept larger snapshots.
+
+Account setup progress is stored per user independently of Settings JSON. The
+settings restore and starter setup operations record the corresponding progress
+transition under the same SQLite write lock as their data changes. Existing
+accounts acquire progress lazily without modifying their entries or setup.
 
 Settings portability uses typed version-1 JSON and an empty-account restore guard,
 rechecked under `BEGIN IMMEDIATE`, avoiding speculative merge/overwrite semantics.

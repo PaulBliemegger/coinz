@@ -992,6 +992,51 @@ test('Imports manages profile column names without uploading or changing history
   await expect(dialog.getByRole('option', { name: `${name} updated`, exact: true })).toHaveCount(0);
 });
 
+test('CSV same-file duplicate review points to the other row and can keep both', async ({
+  page,
+}, info) => {
+  await login(page, `${info.project.name}-user`);
+  await clean(page);
+  const dialog = await importFile(
+    page,
+    'same-file-coffee.csv',
+    'date,description,amount,external_id\n' +
+      '2026-11-03,Synthetic flat white,-3.80,\n' +
+      '2026-11-03,Synthetic flat white,-3.80,\n' +
+      '2026-11-04,Synthetic flat white,-3.80,\n',
+    `Same-file review ${info.project.name}`,
+  );
+  const duplicates = dialog.getByRole('region', { name: 'Possible duplicates' });
+  const row = duplicates.locator('.review-row');
+  await expect(row).toHaveCount(1);
+  const decision = row.getByRole('combobox', {
+    name: 'Duplicate decision for Synthetic flat white',
+  });
+  await expect(decision).toHaveAccessibleDescription(
+    'CSV row 2 has the same date, description, and amount. This row’s mapped transaction ID is blank.',
+  );
+  await expect(decision).toHaveValue('');
+  await expect(row.locator('strong', { hasText: 'Keep as a separate purchase' })).toBeVisible();
+  const nextDate = dialog.locator('.review-row').filter({ hasText: '2026-11-04' });
+  await expect(
+    nextDate.getByRole('checkbox', { name: 'Include Synthetic flat white' }),
+  ).toBeChecked();
+  await row.getByRole('button', { name: 'Synthetic flat white', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(decision).toBeFocused();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBeTruthy();
+  await page.screenshot({ path: info.outputPath('same-file-duplicate.png'), fullPage: true });
+
+  await decision.selectOption('keep');
+  await dialog.getByRole('button', { name: 'Import 3 entries', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  const entries = (await (await page.request.get('/api/entries?q=Synthetic%20flat%20white')).json())
+    .entries;
+  expect(entries).toHaveLength(3);
+});
+
 test('draft-to-match confirmation blocks final import until resolved', async ({ page }, info) => {
   await login(page, `${info.project.name}-user`);
   await clean(page);
@@ -1006,6 +1051,9 @@ test('draft-to-match confirmation blocks final import until resolved', async ({ 
   const row = duplicates.locator('.review-row');
   const decision = row.getByRole('combobox', { name: 'Duplicate decision for Match fixture' });
   await expect(row.getByText('Existing entry', { exact: true })).toBeVisible();
+  await expect(decision).toHaveAccessibleDescription(
+    'This row resembles an entry already in Coinz.',
+  );
   await expect(decision).toHaveValue('');
   await expect(
     dialog.getByRole('button', { name: 'Finish without importing', exact: true }),

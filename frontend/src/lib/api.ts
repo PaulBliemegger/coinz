@@ -33,6 +33,17 @@ export interface Summary {
   transaction_count: number;
 }
 
+export type ImportDuplicateReason =
+  | { kind: 'same_file_fields' | 'same_file_id'; other_record: number }
+  | {
+      kind:
+        | 'recorded_entry'
+        | 'recorded_id_conflict'
+        | 'same_file_entry_reference'
+        | 'recorded_entry_reference_conflict'
+        | 'recorded_file_row_conflict';
+    };
+
 export interface ImportRow {
   portable?: {
     category: string;
@@ -52,6 +63,7 @@ export interface ImportRow {
   description_error?: string | null;
   status: 'new' | 'known' | 'review' | 'conflict' | 'invalid';
   candidates: { id: string; date: string; description: string; amount_cents: string }[];
+  duplicate_reasons: ImportDuplicateReason[];
 }
 export interface ImportOutcome {
   batch_id: string;

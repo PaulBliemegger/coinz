@@ -1,10 +1,19 @@
 <script lang="ts">
+  import { onDestroy, tick } from 'svelte';
   import { api, ApiError, type Source } from '#lib/api.ts';
   import { money } from '#lib/money.ts';
   import LabelChip from '#lib/features/classification/LabelChip.svelte';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
   import RuleEditor from './RuleEditor.svelte';
-  import { operatorNames, type LabelRule, type RuleSnapshot, type RuleExample } from './types.ts';
+  import HistoryRuleSuggestions from './HistoryRuleSuggestions.svelte';
+  import {
+    operatorNames,
+    type HistoryRuleSuggestion,
+    type LabelRule,
+    type RuleSnapshot,
+    type RuleExample,
+    type RuleLink,
+  } from './types.ts';
   let {
     catalog,
     sources,
@@ -26,10 +35,20 @@
   let busy = $state(false);
   let editing = $state<LabelRule | null>(null);
   let creating = $state(false);
+  let draft = $state<HistoryRuleSuggestion | null>(null);
+  const editorOpen = $derived(creating || editing !== null || draft !== null);
+  let suggestions = $state<HistoryRuleSuggestion[] | null>(null);
+  let scanning = $state(false);
+  let scanRequest = 0;
+  let scanError = $state('');
+  let scanButton: HTMLButtonElement;
+  let editorAnchor = $state<HTMLDivElement>();
+  let historyHeading = $state<HTMLHeadingElement>();
+  let returnTo: HTMLButtonElement | null = null;
   let retry = $state(0);
   let deletion = $state<string | null>(null);
   let review = $state<{
-    rule: LabelRule;
+    rule: RuleLink;
     data: {
       affected_entries: number;
       token: string;
@@ -59,14 +78,58 @@
       active = false;
     };
   });
+  onDestroy(() => {
+    scanRequest++;
+  });
   function setBusy(value: boolean) {
     busy = value;
     onbusy(value);
   }
   async function changed(notice = 'Rule saved. Existing entries stay unchanged.') {
     review = null;
+    scanRequest++;
+    scanning = false;
+    suggestions = null;
+    scanError = '';
     retry++;
     await onchanged(notice);
+  }
+  async function findSuggestions() {
+    if (busy || scanning) return;
+    const request = ++scanRequest;
+    scanning = true;
+    suggestions = null;
+    scanError = '';
+    try {
+      const result = await api<HistoryRuleSuggestion[]>('/rules/history-suggestions');
+      if (request === scanRequest) suggestions = result;
+    } catch (cause) {
+      if (request !== scanRequest) return;
+      if (cause instanceof ApiError && cause.status === 401) onunauthorized();
+      scanError = cause instanceof Error ? cause.message : 'Could not find rule suggestions.';
+    } finally {
+      if (request === scanRequest) scanning = false;
+    }
+  }
+  async function editDraft(suggestion: HistoryRuleSuggestion, trigger: HTMLButtonElement) {
+    editing = null;
+    creating = false;
+    review = null;
+    draft = suggestion;
+    returnTo = trigger;
+    await tick();
+    editorAnchor?.focus();
+  }
+  function closeEditor() {
+    creating = false;
+    editing = null;
+    draft = null;
+    restoreSuggestionFocus();
+  }
+  function restoreSuggestionFocus() {
+    const trigger = returnTo;
+    returnTo = null;
+    if (trigger) void tick().then(() => (trigger.isConnected ? trigger : scanButton)?.focus());
   }
   async function toggle(rule: LabelRule) {
     setBusy(true);
@@ -104,11 +167,16 @@
       setBusy(false);
     }
   }
-  async function previewHistory(rule: LabelRule) {
+  async function previewHistory(rule: RuleLink, trigger?: HTMLButtonElement) {
     setBusy(true);
     error = '';
     try {
       review = { rule, data: await api(`/rules/${rule.id}/apply-preview`) };
+      returnTo = trigger ?? null;
+      if (trigger) {
+        await tick();
+        historyHeading?.focus();
+      }
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) onunauthorized();
       error = cause instanceof Error ? cause.message : 'Could not preview history.';
@@ -131,6 +199,7 @@
         cause instanceof Error ? cause.message : 'Could not apply rule. Preview history again.';
     } finally {
       setBusy(false);
+      restoreSuggestionFocus();
     }
   }
 </script>
@@ -138,17 +207,29 @@
 <section aria-label="Labeling rules" class="rules-manager">
   <div class="section-heading">
     <h2>Rules</h2>
-    <button
-      class="button primary"
-      disabled={busy}
-      onclick={() => {
-        creating = true;
-        editing = null;
-        review = null;
-      }}
-    >
-      + New rule
-    </button>
+    <div class="rule-heading-actions">
+      <button
+        class="button"
+        disabled={busy || scanning || draft !== null || review !== null}
+        bind:this={scanButton}
+        onclick={findSuggestions}
+      >
+        {scanError ? 'Retry rule suggestions' : 'Find rule suggestions'}
+      </button>
+      <button
+        class="button primary"
+        disabled={busy || scanning}
+        onclick={() => {
+          creating = true;
+          editing = null;
+          review = null;
+          draft = null;
+          returnTo = null;
+        }}
+      >
+        + New rule
+      </button>
+    </div>
   </div>
   <p class="muted">
     Local description rules suggest categories and labels. Your choices take precedence.
@@ -156,19 +237,43 @@
   {#if error}<p class="error" role="alert">
       {error} <button class="button quiet" onclick={() => retry++}>Reload rules</button>
     </p>{/if}
-  {#if creating || editing}{#key editing?.id ?? 'new'}<RuleEditor
-        {catalog}
-        {sources}
-        {oncatalogchanged}
-        initial={editing}
-        onbusy={setBusy}
-        {onunauthorized}
-        onsaved={() => changed()}
-        onclose={() => {
-          creating = false;
-          editing = null;
-        }}
-      />{/key}{/if}
+  {#if scanning}<p role="status">Finding rule suggestions…</p>{/if}
+  {#if scanError}<p class="error" role="alert">{scanError}</p>{/if}
+  {#if suggestions}
+    <HistoryRuleSuggestions
+      {catalog}
+      {suggestions}
+      disabled={busy || editorOpen || review !== null}
+      onedit={editDraft}
+      onpreview={previewHistory}
+    />
+  {/if}
+  {#if editorOpen}
+    {#key editing?.id ?? draft ?? 'new'}
+      <div bind:this={editorAnchor} tabindex="-1">
+        <RuleEditor
+          {catalog}
+          {sources}
+          {oncatalogchanged}
+          initial={editing}
+          seed={draft
+            ? {
+                description: draft.pattern,
+                operator: draft.operator,
+                source_id: draft.source_id,
+                category_id: draft.category_id,
+                label_ids: [],
+              }
+            : null}
+          historySuggestion={draft !== null}
+          onbusy={setBusy}
+          {onunauthorized}
+          onsaved={() => changed()}
+          onclose={closeEditor}
+        />
+      </div>
+    {/key}
+  {/if}
   {#if loading}<p role="status">Loading rules…</p>{:else if snapshot}
     {#if !snapshot.rules.length}<p class="muted">
         No rules yet. Start with a description you recognize.
@@ -197,28 +302,30 @@
               <input
                 type="checkbox"
                 checked={rule.enabled}
-                disabled={busy}
+                disabled={busy || scanning}
                 onchange={() => toggle(rule)}
               />{rule.enabled ? 'Enabled' : 'Paused'}<span class="sr-only"> {rule.name}</span>
             </label><button
               class="button quiet"
-              disabled={busy}
+              disabled={busy || scanning}
               onclick={() => {
                 editing = rule;
                 creating = false;
                 review = null;
+                draft = null;
+                returnTo = null;
               }}
             >
               Edit<span class="sr-only"> {rule.name}</span>
             </button><button
               class="button quiet"
-              disabled={busy || !rule.enabled}
+              disabled={busy || scanning || editorOpen || !rule.enabled}
               onclick={() => previewHistory(rule)}
             >
               Preview history<span class="sr-only"> {rule.name}</span>
             </button><button
               class="button quiet"
-              disabled={busy}
+              disabled={busy || scanning}
               onclick={() => (deletion = deletion === rule.id ? null : rule.id)}
             >
               Delete<span class="sr-only"> {rule.name}</span>
@@ -226,7 +333,11 @@
           </div>
           {#if deletion === rule.id}<div class="rule-confirmation">
               <p>Delete “{rule.name}”? Existing entry classifications will stay unchanged.</p>
-              <button class="button destructive" disabled={busy} onclick={() => remove(rule)}>
+              <button
+                class="button destructive"
+                disabled={busy || scanning}
+                onclick={() => remove(rule)}
+              >
                 Delete rule
               </button><button class="button" disabled={busy} onclick={() => (deletion = null)}>
                 Cancel
@@ -236,7 +347,7 @@
     </ul>
   {/if}
   {#if review}<section class="rule-editor" aria-label="Apply rule to history">
-      <h3>{review.rule.name} · existing entries</h3>
+      <h3 bind:this={historyHeading} tabindex="-1">{review.rule.name} · existing entries</h3>
       <p>
         {review.data.affected_entries} entries would change across all recorded history. Only Uncategorized
         entries receive a category; existing categories and labels are preserved. Missing labels are added.
@@ -262,13 +373,28 @@
       <div class="classification-actions">
         <button
           class="button primary"
-          disabled={busy || !review.data.affected_entries}
+          disabled={busy || scanning || !review.data.affected_entries}
           onclick={applyHistory}
         >
           Apply to {review.data.affected_entries} existing entries
-        </button><button class="button" disabled={busy} onclick={() => (review = null)}>
+        </button><button
+          class="button"
+          disabled={busy}
+          onclick={() => {
+            review = null;
+            restoreSuggestionFocus();
+          }}
+        >
           Cancel
         </button>
       </div>
     </section>{/if}
 </section>
+
+<style>
+  .rule-heading-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+</style>

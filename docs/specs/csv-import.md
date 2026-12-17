@@ -117,8 +117,17 @@ Profile IDs/revisions and review description overrides are described in the
 
 Preview returns `{ rows }`, each with `record`, `date`, `description`,
 `amount_cents` (exact cents string, empty if invalid), `external_id`, `error`,
-`status` (`new`, `known`, `review`, `conflict`, `invalid`), and `candidates`.
+`status` (`new`, `known`, `review`, `conflict`, `invalid`), `candidates`,
+and `duplicate_reasons`.
 Candidates expose the owned transaction's ID, date, description, and cents string.
+Each reason has a `kind`. A `same_file_fields` or `same_file_id` reason carries
+the other CSV record's number in `other_record`. `recorded_entry` indicates
+candidate entries in Coinz. Conflict reasons identify a changed `recorded_id_conflict`,
+an earlier interpretation of the same row (`recorded_file_row_conflict`), or
+Coinz entry reference evidence (`same_file_entry_reference` or
+`recorded_entry_reference_conflict`). A review can include both
+`same_file_fields` and `recorded_entry`. The reasons describe the evidence
+used to classify that row.
 
 Commit reparses the CSV and rechecks duplicates under the SQLite write lock.
 Each decision uses its CSV record number and an action:
@@ -165,7 +174,13 @@ Show **Possible duplicates** and **Missing descriptions** as actionable groups.
 Show hard exclusions after additions as compact warnings with CSV row numbers.
 Additional duplicates and exclusions use a disclosure. Already-imported rows
 remain collapsed. Duplicate rows stay together as their
-decisions change. Compare the import row with the existing entry when there is
+decisions change. A same-file field match names the other CSV row and explains
+that the flagged row has no mapped ID or that its mapped ID cell is blank.
+Repeated mapped IDs name the other CSV row, or explain that the ID was imported
+with changed fields. When the profile leaves IDs unmapped, the duplicate group
+explains that stable IDs can be selected in **Map columns** and that CSVs without
+IDs are supported. If same-file and recorded history evidence apply, show both.
+Compare the import row with the existing entry when there is
 one identified candidate, or list candidate dates, descriptions, and amounts
 in the decision control when there are several. **Leave for later** is the
 default and skips the row. **Already recorded** links it to the chosen existing
@@ -207,14 +222,17 @@ source when replacing imports of the older 16-entry demo: this version uses new
 | Scenario | Expected result |
 | --- | --- |
 | First demo import into a fresh source | 106 entries across September–November, with both identical coffees on each monthly coffee date retained |
+| Same demo preview without an ID mapping | One coffee row per same-day pair needs review; each reason names the other CSV row |
 | September 2026 totals (37 entries) | Income €2,400.00; spending €1,914.33; net €485.67 |
 | October 2026 totals (34 entries) | Income €2,400.00; spending €1,704.48; net €695.52 |
 | November 2026 totals (35 entries) | Income €2,585.00; spending €1,596.88; net €988.12 |
 | Exact repeat into the same source | No additions |
 | Overlap file after demo | Three known rows and one new €16 cinema expense |
 | November after overlap | Spending €1,612.88; net €972.12 |
-| Same bank ID with changed amount | Conflict; no silent overwrite |
-| Blank ID and a similar manual entry | Review; explicit match or keep separate |
+| Same bank ID with changed amount | Conflict names the ID already imported with different fields |
+| Mapped ID repeated in the CSV | The reason names the other CSV row; a named source excludes the conflict, while a source-less import offers review |
+| Blank ID and a similar manual entry | Review explains the recorded match; explicit match or keep separate |
+| Two identical blank-ID coffees and one on a different date | The second same-day coffee shows the related row and blank ID; the other two start selected. Choosing **Keep as a separate purchase** imports all three |
 | Identical rows with blank and stable IDs, in either order | Blank-ID row needs review; distinct stable-ID rows remain eligible; unresolved selected rows reject the entire commit |
 | Invalid date/precision selected | Reject all selected writes; unselected invalid rows may remain for later |
 | Malformed CSV | Actionable error; no commit |

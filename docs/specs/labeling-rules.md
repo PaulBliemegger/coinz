@@ -33,7 +33,8 @@ confirmation; existing entry classifications are preserved.
 
 Preview matching entries evaluates the draft against owned recorded descriptions
 and optional source scope. It reports the exact match count and up to ten examples,
-with dates and exact amounts. Changing the draft hides stale preview results.
+with dates and exact amounts. A draft from history suggestions also shows its
+uncategorized match count and examples. Changing the draft hides stale preview results.
 Saving a rule changes future suggestions only; it does not rewrite history.
 
 ## Suggestion semantics
@@ -86,6 +87,32 @@ the rule. Canceling the editor returns to the draft. Dismissing a draft removes
 it from that receipt without changing rules or entries. Saving removes the draft
 and adds a rule through the usual save action for future suggestions. Drafts are
 temporary and available from the current receipt.
+
+### Rule suggestions from recorded history
+
+**Find rule suggestions** in Organize → Rules scans recorded entries on request.
+It checks all sources and source-free manual entries, including earlier imports.
+The short list uses repeated whole descriptions and shared literal phrases of
+two to four words from different uncategorized descriptions. Single generic
+terms such as PAYMENT, generic-only phrases, and numeric references within a
+phrase do not seed groups. A one-off description needs a shared phrase to count.
+Groups already represented by other results are omitted. The scan reports a
+loading, empty, or retry state and does not save entries or rules.
+
+Each suggestion shows the proposed condition, scope, uncategorized match count,
+and up to three uncategorized examples. When matching categorized entries exist,
+it also shows the total match count. Both counts use the editor's rule matcher and
+source scope. A category is prefilled when matching categorized entries consistently
+use one active category and existing rules do not disagree with it. With missing
+or mixed category evidence, the draft leaves the category choice open.
+
+If a single enabled rule covers a group's uncategorized entries and the category
+proposals agree, **Preview history** opens the normal review for that rule. Its
+preview can include other matches in the rule's own scope. If enabled rules propose
+different categories within the group, the suggestion names those rules and does
+not pick a category. **Edit draft** opens the normal rule editor. Cancel leaves
+rules and entries intact. Saving, previewing historical changes, and confirming
+those changes are separate actions.
 
 ## Import review and consistency
 
@@ -161,10 +188,15 @@ protection, including read-only POST previews/suggestions.
 - `POST /api/rules`: definition fields above except ID/pause reason; returns 201
   with ID. `PUT /api/rules/{id}` requires the current `revision`; returns 204.
 - `DELETE /api/rules/{id}` requires `{ revision }`; returns 204.
-- `POST /api/rules/preview`: draft definition; returns `match_count` and `examples`.
+- `POST /api/rules/preview`: draft definition; returns `match_count`, `examples`,
+  `uncategorized_count`, and `uncategorized_examples`.
 - `POST /api/rules/suggest`: `{ description, source_id? }`; returns `revision`,
   `matched_rules` with conditions/actions, `category_id`, `category_candidates`,
   `label_ids`, and `conflict`.
+- `GET /api/rules/history-suggestions`: up to six suggestions with `operator`,
+  `pattern`, `source_id` (null for all), nullable `category_id`, `match_count`,
+  `uncategorized_count`, `examples`, nullable `covered_by`, and
+  `conflicting_rules`. Rule references contain `id` and `name`.
 - `GET /api/rules/{id}/apply-preview`: `affected_entries`, `examples`, and `token`.
   `POST /api/rules/{id}/apply` requires `{ token }`; returns 204.
 - Import preview additionally returns `rules_revision` and per-row
@@ -191,6 +223,14 @@ protection, including read-only POST previews/suggestions.
   actions available to future import previews. Repeating the original import
   creates no new drafts.
 
+- An earlier import contains `MARKET NORTH 771` and a manual entry says
+  `POS MARKET NORTH 115`. Both are uncategorized. A categorized
+  `MARKET NORTH 222` offers category precedent. The Contains suggestion
+  shows two uncategorized entries, three matches in total, and the same
+  uncategorized examples as the editor preview. Saving leaves the two entries
+  uncategorized until an explicit history application. A second user's matching
+  entries cannot change the count, examples, or proposed category.
+
 - Two matching rules proposing Eating out with overlapping labels produce one
   category and a deduplicated label union. A third rule proposing Shopping produces
   an unresolved category conflict. A source-restricted rule does not match manual
@@ -209,7 +249,7 @@ protection, including read-only POST previews/suggestions.
 `backend/src/rules/matching.rs` tests literal/case/word matching. Synthetic API and
 temporary-SQLite cases in `backend/tests/ledger.rs` cover ownership, suggestions,
 conflicts, source scope, stale revisions, import baselines, historical previews,
-deletion counts/atomicity, and target lifecycle. Frontend import tests cover manual
-precedence across suggestion refresh. Browser journeys define responsive rule
-editing, suggestions, conflicts, deletion confirmations, and CSV receipt draft
-dismissal and saving.
+recorded-history suggestions, deletion counts/atomicity, and target lifecycle.
+Frontend import tests cover manual precedence across suggestion refresh. Browser journeys define responsive rule
+editing, history scans and applications, conflicts, deletion confirmations,
+and CSV receipt draft dismissal and saving.

@@ -193,23 +193,41 @@ pub async fn setup(
     Json(input): Json<Setup>,
 ) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
-    if input.categories.len() > 30 || input.labels.len() > 30 {
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    apply_setup(&mut tx, &user.id, input.categories, input.labels).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub(crate) async fn has_setup(conn: &mut SqliteConnection, owner: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM classification_setup WHERE user_id=?1
+         UNION ALL SELECT 1 FROM classifications WHERE user_id=?1)",
+    )
+    .bind(owner)
+    .fetch_one(conn)
+    .await?)
+}
+
+pub(crate) async fn apply_setup(
+    conn: &mut SqliteConnection,
+    owner: &str,
+    categories: Vec<String>,
+    labels: Vec<String>,
+) -> Result<()> {
+    if categories.len() > 30 || labels.len() > 30 {
         return Err(AppError::invalid(
             "Choose at most 30 categories and labels during setup.",
         ));
     }
-    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    for (kind, names) in [
-        (Kind::Category, input.categories),
-        (Kind::Label, input.labels),
-    ] {
+    for (kind, names) in [(Kind::Category, categories), (Kind::Label, labels)] {
         for name in names {
             let name = validated_name(&name, kind)?;
-            let exists: bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM classifications WHERE user_id=? AND kind=? AND name_key=?)").bind(&user.id).bind(kind.as_str()).bind(name.to_lowercase()).fetch_one(&mut *tx).await?;
+            let exists: bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM classifications WHERE user_id=? AND kind=? AND name_key=?)").bind(owner).bind(kind.as_str()).bind(name.to_lowercase()).fetch_one(&mut *conn).await?;
             if !exists {
                 insert(
-                    &mut tx,
-                    &user.id,
+                    conn,
+                    owner,
                     &NewItem {
                         kind,
                         name,
@@ -221,11 +239,10 @@ pub async fn setup(
         }
     }
     sqlx::query("INSERT OR IGNORE INTO classification_setup(user_id) VALUES(?)")
-        .bind(&user.id)
-        .execute(&mut *tx)
+        .bind(owner)
+        .execute(conn)
         .await?;
-    tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(())
 }
 
 pub async fn owned_item(

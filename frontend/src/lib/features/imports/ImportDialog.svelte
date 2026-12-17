@@ -28,6 +28,7 @@
     selectedClassificationDrafts,
     type ImportClassificationDraft,
   } from './classification.ts';
+  import { duplicateExplanation } from './duplicate-explanation.ts';
 
   let {
     sources,
@@ -86,6 +87,7 @@
     source: string;
     profile: string;
     revision?: number;
+    idMapped: boolean;
   }>();
   let savedProfileName = $state('');
   let commitUncertain = $state(false);
@@ -389,6 +391,7 @@
       source: sourceId,
       profile: chosen?.id ?? '',
       revision: chosen?.revision,
+      idMapped: !!chosen?.layout.external_id,
     };
     viewingFile = false;
     mapping = false;
@@ -832,6 +835,7 @@
         {#snippet reviewRow(row: ImportRow)}
           <ImportReviewRow
             {row}
+            idMapped={reviewed?.idMapped ?? false}
             {catalog}
             {oncatalogchanged}
             classification={classifications[row.record]}
@@ -859,6 +863,12 @@
                 Every possible duplicate has a decision. You can still change your choices.
               {/if}
             </p>
+            {#if !nativeFile && !reviewed?.idMapped}
+              <p class="muted">
+                CSVs without transaction IDs are supported. If your export has a stable transaction
+                ID column, you can select it in Map columns.
+              </p>
+            {/if}
             {#if duplicateRows[0]}{@render reviewRow(duplicateRows[0])}{/if}
             {#if duplicateRows.length > 1}
               <details class="review-more">
@@ -1011,9 +1021,13 @@
                 <strong>CSV row {row.record}</strong>{row.description
                   ? ` · ${row.description}`
                   : ''}
-                <span>
-                  {row.error || 'Conflicts with earlier import evidence or repeats a bank ID.'}
-                </span>
+                {#if row.error}
+                  <span>{row.error}</span>
+                {:else}
+                  {#each row.duplicate_reasons as reason (reason.kind)}
+                    <span>{duplicateExplanation(reason, row, reviewed?.idMapped ?? false)}</span>
+                  {/each}
+                {/if}
               </p>
             {/snippet}
             {@render excludedRow(excludedRows[0])}

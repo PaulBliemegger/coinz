@@ -22,15 +22,13 @@ with no labels.
 
 ## Core management and setup
 
-Home/Entries/Imports offer a nonblocking setup invitation until the user chooses
-defaults or skips. **Organise** has a persistent Categories, Labels, and Rules switch with a
-marked active view. The optional defaults control sits beside the switch.
-Organise provides the same setup plus category and label
-management. Suggested defaults are individually selectable. Start empty/Skip
-records completion without inserting defaults; custom creation works at any time.
-Setup can add missing names to an existing catalog without duplicating items or
-reclassifying history. Choose defaults remains available after skipping/completing setup; existing
-names are preserved. Customization also uses the ordinary management controls.
+The [account setup walkthrough](onboarding.md) offers the starter categories and
+labels on the fresh path. **Organise** keeps **Choose defaults** available beside
+its Categories, Labels, and Rules switch. Starter options are individually
+selectable in both places. Start empty records classification setup without
+inserting defaults. The explicit Organise action can add missing names to an
+existing catalog while preserving names and prior assignments. Custom creation
+works at any time.
 
 Categories and labels have trimmed names of 1–60 characters. Names are unique per
 user within each kind using Unicode lowercase normalization (no Unicode canonical

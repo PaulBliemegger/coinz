@@ -15,6 +15,7 @@ test('categories and labels stay distinct through editing, filtering and archivi
     .getByRole('link', { name: 'Transactions' })
     .click();
   await page.getByRole('link', { name: 'Organise', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose defaults', exact: true }).click();
   await page.getByRole('button', { name: 'Start empty', exact: true }).click();
   await page.getByLabel('New category', { exact: true }).fill('Dining fixture');
   await page.getByRole('button', { name: 'Create category', exact: true }).click();

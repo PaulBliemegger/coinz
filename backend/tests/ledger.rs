@@ -151,6 +151,189 @@ fn entry(source: Option<&str>, date: &str, amount: &str, kind: &str) -> Value {
 }
 
 #[tokio::test]
+async fn onboarding_resumes_across_sessions_and_saves_starters_atomically() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let path = "/api/onboarding";
+    let first = alice.call("GET", path, None).await.1;
+    assert_eq!(first["step"], "appearance");
+    assert_eq!(first["can_restore"], true);
+    assert_eq!(first["deferred"], false);
+    let select_palette = json!({"action":"appearance", "palette":"clay"});
+    assert_eq!(
+        alice
+            .send("POST", path, Some(select_palette.clone()), false, ORIGIN)
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    let (status, current) = alice.call("POST", path, Some(select_palette)).await;
+    assert_eq!(status, StatusCode::OK, "{current}");
+    assert_eq!(current["step"], "settings");
+    assert_eq!(current["palette"], "clay");
+    assert_eq!(
+        alice
+            .call("POST", path, Some(json!({"action":"defer"})))
+            .await
+            .1["deferred"],
+        true
+    );
+    assert_eq!(
+        alice
+            .call("GET", "/api/dashboard?month=2026-03", None)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let mut other_device = h.client("alice").await;
+    let paused = other_device.call("GET", path, None).await.1;
+    assert_eq!(paused["step"], "settings");
+    assert_eq!(paused["palette"], "clay");
+    assert_eq!(paused["deferred"], true);
+    assert_eq!(bob.call("GET", path, None).await.1, first);
+    assert_eq!(
+        other_device
+            .call("POST", path, Some(json!({"action":"resume"})))
+            .await
+            .1["deferred"],
+        false
+    );
+    assert_eq!(
+        other_device
+            .call("POST", path, Some(json!({"action":"start_fresh"})))
+            .await
+            .1["step"],
+        "starters"
+    );
+    let invalid = json!({"action":"apply_starters", "categories":["Groceries"], "labels":[""]});
+    assert_eq!(
+        other_device.call("POST", path, Some(invalid)).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(alice.call("GET", path, None).await.1["step"], "starters");
+    assert_eq!(
+        alice.call("GET", "/api/classification", None).await.1,
+        json!({"categories": [], "labels": [], "setup_complete": false})
+    );
+    let selected =
+        json!({"action":"apply_starters", "categories":["Groceries"], "labels":["Essential"]});
+    let (status, completed) = other_device
+        .call("POST", path, Some(selected.clone()))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{completed}");
+    assert_eq!(completed["step"], "complete");
+    assert_eq!(
+        other_device.call("POST", path, Some(selected)).await.1,
+        completed
+    );
+    assert_eq!(
+        h.client("alice").await.call("GET", path, None).await.1,
+        completed
+    );
+    let catalog = alice.call("GET", "/api/classification", None).await.1;
+    assert_eq!(catalog["categories"].as_array().unwrap().len(), 1);
+    assert_eq!(catalog["categories"][0]["name"], "Groceries");
+    assert_eq!(catalog["labels"][0]["name"], "Essential");
+    assert_eq!(catalog["setup_complete"], true);
+}
+
+#[tokio::test]
+async fn onboarding_atomically_records_even_an_empty_settings_restore_and_protects_existing_setup()
+{
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let path = "/api/onboarding";
+    let commit = "/api/onboarding/restore-settings";
+    let empty_settings = alice
+        .call("GET", "/api/exports/settings.json", None)
+        .await
+        .1;
+    let choose = json!({"action":"appearance", "palette":"sage"});
+    alice.call("POST", path, Some(choose.clone())).await;
+    let mut bad_format = empty_settings.clone();
+    bad_format["version"] = json!(2);
+    let (status, _) = alice.call("POST", commit, Some(bad_format)).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(alice.call("GET", path, None).await.1["step"], "settings");
+    assert_eq!(
+        alice
+            .call(
+                "POST",
+                "/api/settings/restore/preview",
+                Some(empty_settings.clone())
+            )
+            .await
+            .0,
+        StatusCode::OK
+    );
+    assert_eq!(alice.call("GET", path, None).await.1["step"], "settings");
+    assert_eq!(
+        alice
+            .call("POST", commit, Some(empty_settings.clone()))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(alice.call("GET", path, None).await.1["step"], "restored");
+    assert_eq!(
+        alice
+            .call("POST", commit, Some(empty_settings.clone()))
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        alice
+            .call("POST", path, Some(json!({"action":"start_fresh"})))
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        alice
+            .call("POST", path, Some(json!({"action":"finish"})))
+            .await
+            .1["step"],
+        "complete"
+    );
+
+    bob.entry(None, "2026-03-01", "12", "expense").await;
+    let first = bob.call("GET", path, None).await.1;
+    assert_eq!(first["step"], "appearance");
+    assert_eq!(first["can_restore"], false);
+    bob.call("POST", path, Some(choose)).await;
+    assert_eq!(
+        bob.call("POST", commit, Some(empty_settings)).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    bob.call("POST", path, Some(json!({"action":"start_fresh"})))
+        .await;
+    let setup = json!({"categories":["Existing groceries"],"labels":[]});
+    assert_eq!(
+        bob.call("POST", "/api/classification/setup", Some(setup))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let stale = json!({"action":"apply_starters", "categories":["Transport"], "labels":[]});
+    assert_eq!(
+        bob.call("POST", path, Some(stale)).await.0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        bob.call("POST", path, Some(json!({"action":"finish"})))
+            .await
+            .1["step"],
+        "complete"
+    );
+    let categories = bob.call("GET", "/api/classification", None).await.1;
+    assert_eq!(categories["categories"].as_array().unwrap().len(), 1);
+    assert_eq!(categories["categories"][0]["name"], "Existing groceries");
+}
+
+#[tokio::test]
 async fn sessions_rotate_persist_and_require_csrf() {
     let h = Harness::new().await;
     let mut anonymous = Client {
@@ -497,6 +680,35 @@ async fn expanded_demo_imports_rules_reports_repeats_and_overlap() {
             .iter()
             .all(|r| r["status"] == "new")
     );
+    let (status, without_ids) = alice
+        .call(
+            "POST",
+            "/api/imports/preview",
+            Some(json!({
+                "source_id": source,
+                "csv": demo,
+                "layout": {
+                    "date": "date", "description": "description", "amount": "amount",
+                    "delimiter": ",", "date_format": "YYYY-MM-DD", "decimal": ".", "grouping": ""
+                }
+            })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{without_ids}");
+    let reviews: Vec<_> = without_ids["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["status"] == "review")
+        .collect();
+    assert_eq!(reviews.len(), 3);
+    for (row, other_record) in reviews.into_iter().zip([12, 49, 83]) {
+        assert!(row["description"].as_str().unwrap().ends_with("Flat white"));
+        assert_eq!(
+            row["duplicate_reasons"],
+            json!([{"kind": "same_file_fields", "other_record": other_record}])
+        );
+    }
     input["rules_revision"] = preview["rules_revision"].clone();
     let (status, committed) = alice
         .call("POST", "/api/imports/commit", Some(input.clone()))
@@ -700,6 +912,23 @@ async fn import_review_matching_conflicts_and_invalid_rows_are_atomic() {
     assert_eq!(preview["rows"][0]["status"], "review");
     assert_eq!(preview["rows"][0]["candidates"][0]["id"], manual);
     assert_eq!(
+        preview["rows"][0]["duplicate_reasons"],
+        json!([{"kind":"recorded_entry"}])
+    );
+    let pair = format!("{csv}2026-11-01,Synthetic entry,-3.50,\n");
+    let (status, preview) = alice
+        .call(
+            "POST",
+            "/api/imports/preview",
+            Some(import_input(&source, &pair, json!([]))),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        preview["rows"][1]["duplicate_reasons"],
+        json!([{"kind":"same_file_fields","other_record":2},{"kind":"recorded_entry"}])
+    );
+    assert_eq!(
         alice
             .call("POST", "/api/imports/commit", Some(input))
             .await
@@ -751,6 +980,19 @@ async fn import_review_matching_conflicts_and_invalid_rows_are_atomic() {
         2
     );
     let conflict = "date,description,amount,external_id\n2026-11-03,First row,-1.00,first\n2026-11-02,New expense,-3.00,stable-new\n";
+    let (status, preview) = alice
+        .call(
+            "POST",
+            "/api/imports/preview",
+            Some(import_input(&source, conflict, json!([]))),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(preview["rows"][1]["status"], "conflict");
+    assert_eq!(
+        preview["rows"][1]["duplicate_reasons"],
+        json!([{"kind":"recorded_id_conflict"}])
+    );
     assert_eq!(
         alice
             .call(
@@ -823,6 +1065,21 @@ async fn import_review_matching_conflicts_and_invalid_rows_are_atomic() {
         .await
         .1;
     assert_eq!(preview["rows"][1]["status"], "conflict");
+    let repeated_reason = json!([{"kind":"same_file_id","other_record":2}]);
+    assert_eq!(preview["rows"][1]["duplicate_reasons"], repeated_reason);
+    let (status, without_source) = alice
+        .call(
+            "POST",
+            "/api/imports/preview",
+            Some(json!({"csv":repeated_ids})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(without_source["rows"][1]["status"], "review");
+    assert_eq!(
+        without_source["rows"][1]["duplicate_reasons"],
+        repeated_reason
+    );
     assert_eq!(
         import_ok(
             &mut alice,
@@ -1053,23 +1310,30 @@ async fn idless_imports_review_identical_rows_and_allow_deleted_rows_again() {
     let mut alice = h.client("alice").await;
     let source = alice.source("ID-less synthetic stream").await;
     let one = "date,description,amount,external_id\n2026-11-01,ID-less coffee,-3.50,\n";
-    let two = format!("{one}2026-11-01,ID-less coffee,-3.50,\n");
+    let three =
+        format!("{one}2026-11-01,ID-less coffee,-3.50,\n2026-11-02,ID-less coffee,-3.50,\n");
     let preview = alice
         .call(
             "POST",
             "/api/imports/preview",
-            Some(import_input(&source, &two, json!([]))),
+            Some(import_input(&source, &three, json!([]))),
         )
         .await
         .1;
     assert_eq!(preview["rows"][0]["status"], "new");
     assert_eq!(preview["rows"][1]["status"], "review");
     assert_eq!(
+        preview["rows"][1]["duplicate_reasons"],
+        json!([{"kind":"same_file_fields","other_record":2}])
+    );
+    assert_eq!(preview["rows"][2]["status"], "new");
+    assert_eq!(preview["rows"][2]["duplicate_reasons"], json!([]));
+    assert_eq!(
         alice
             .call(
                 "POST",
                 "/api/imports/commit",
-                Some(import_input(&source, &two, json!([])))
+                Some(import_input(&source, &three, json!([])))
             )
             .await
             .0,
@@ -1086,11 +1350,11 @@ async fn idless_imports_review_identical_rows_and_allow_deleted_rows_again() {
         import_ok(
             &mut alice,
             &source,
-            &two,
+            &three,
             json!([{"record":3,"action":"keep"}])
         )
         .await["added"],
-        2
+        3
     );
     let rows = alice
         .call("GET", "/api/transactions?month=2026-11", None)
@@ -3827,6 +4091,178 @@ async fn label_rule(
     let (status,value)=client.call("POST","/api/rules",Some(json!({"name":name,"operator":"contains_word","pattern":"coffee","category_id":category,"label_ids":labels,"source_id":source,"enabled":true}))).await;
     assert_eq!(status, StatusCode::CREATED, "{value}");
     value["id"].as_str().unwrap().into()
+}
+
+#[tokio::test]
+async fn history_rule_suggestions_match_owned_recorded_entries_and_keep_application_explicit() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let groceries = classification_item(&mut alice, "category", "Groceries").await;
+    let leisure = classification_item(&mut alice, "category", "Leisure").await;
+    let source = alice.source("History scan fixture").await;
+    let csv = "date,description,amount,external_id\n2026-03-01,Market North 771,-4,id-market\n";
+    assert_eq!(
+        import_ok(&mut alice, &source, csv, json!([])).await["added"],
+        1
+    );
+    for (date, description, category) in [
+        ("2026-03-06", "POS MARKET NORTH 115", None),
+        ("2026-03-07", "Market North 222", Some(groceries.as_str())),
+        ("2026-03-08", "Orchard Bakery", None),
+        ("2026-03-09", "ORCHARD BAKERY", None),
+        ("2026-03-10", "Orchard Bakery", Some(groceries.as_str())),
+        ("2026-03-11", "Copper Cinema", None),
+        ("2026-03-12", "Copper Cinema", None),
+        ("2026-03-13", "Copper Cinema", Some(groceries.as_str())),
+        ("2026-03-14", "Copper Cinema", Some(leisure.as_str())),
+        ("2026-03-15", "Alpine Books", None),
+        ("2026-03-16", "Alpine Books", None),
+        ("2026-03-17", "Harbor Coffee", None),
+        ("2026-03-18", "Harbor Coffee", None),
+        ("2026-03-19", "Harbor Coffee", Some(leisure.as_str())),
+        ("2026-03-20", "PAYMENT", None),
+        ("2026-03-21", "PAYMENT", None),
+        ("2026-03-22", "CARD PAYMENT 000", None),
+        ("2026-03-23", "CARD PAYMENT 999", None),
+        ("2026-03-24", "One-off Gelato", None),
+    ] {
+        let (status, entry) = alice
+            .call(
+                "POST",
+                "/api/transactions",
+                Some(json!({
+                    "description": description, "date": date, "amount": "7", "kind": "expense"
+                })),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{entry}");
+        if let Some(category_id) = category {
+            classify(
+                &mut alice,
+                json!({"ids":[entry["id"]],"action":"set_category","category_id":category_id}),
+            )
+            .await;
+        }
+    }
+    for day in ["2026-03-25", "2026-03-26"] {
+        assert_eq!(
+            bob.call(
+                "POST",
+                "/api/transactions",
+                Some(json!({
+                    "description":"Market North 771","date":day,"amount":"80","kind":"expense"
+                }))
+            )
+            .await
+            .0,
+            StatusCode::CREATED
+        );
+    }
+    let mut covered = String::new();
+    for (name, pattern, category) in [
+        ("Books as groceries", "alpine books", &groceries),
+        ("Books as leisure", "alpine books", &leisure),
+        ("Coffee as groceries", "harbor coffee", &groceries),
+    ] {
+        let (status, result) = alice.call("POST", "/api/rules", Some(json!({
+            "name":name,"operator":"equals","pattern":pattern,"category_id":category,"enabled":true
+        }))).await;
+        assert_eq!(status, StatusCode::CREATED, "{result}");
+        if pattern == "harbor coffee" {
+            covered = result["id"].as_str().unwrap().into();
+        }
+    }
+    let (status, suggestions) = alice
+        .call("GET", "/api/rules/history-suggestions", None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{suggestions}");
+    let groups = suggestions.as_array().unwrap();
+    assert_eq!(groups.len(), 5, "{suggestions}");
+    let group = |pattern: &str| groups.iter().find(|row| row["pattern"] == pattern).unwrap();
+    let market = group("market north");
+    assert_eq!(market["operator"], "contains");
+    assert_eq!(market["source_id"], Value::Null);
+    assert_eq!(market["uncategorized_count"], 2);
+    assert_eq!(market["match_count"], 3);
+    assert_eq!(market["category_id"], groceries);
+    assert_eq!(market["examples"][0]["description"], "POS MARKET NORTH 115");
+    assert_eq!(market["examples"][1]["description"], "Market North 771");
+    assert_eq!(group("orchard bakery")["operator"], "equals");
+    assert_eq!(group("orchard bakery")["category_id"], groceries);
+    assert_eq!(group("copper cinema")["category_id"], Value::Null);
+    let conflict = group("alpine books");
+    assert_eq!(conflict["conflicting_rules"].as_array().unwrap().len(), 2);
+    assert_eq!(conflict["covered_by"], Value::Null);
+    assert_eq!(conflict["category_id"], Value::Null);
+    assert_eq!(group("harbor coffee")["covered_by"]["id"], covered);
+
+    let (_, bob_groups) = bob
+        .call("GET", "/api/rules/history-suggestions", None)
+        .await;
+    assert_eq!(bob_groups.as_array().unwrap().len(), 1);
+    assert_eq!(bob_groups[0]["match_count"], 2);
+    assert_eq!(bob_groups[0]["category_id"], Value::Null);
+    let market_draft = json!({
+        "name":"Market from history","operator":"contains","pattern":"market north",
+        "category_id":groceries,"enabled":true
+    });
+    let (status, preview) = alice
+        .call("POST", "/api/rules/preview", Some(market_draft.clone()))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(preview["match_count"], market["match_count"]);
+    assert_eq!(
+        preview["uncategorized_count"],
+        market["uncategorized_count"]
+    );
+    assert_eq!(preview["uncategorized_examples"], market["examples"]);
+    assert_eq!(
+        alice.call("POST", "/api/rules", Some(market_draft)).await.0,
+        StatusCode::CREATED
+    );
+    let (_, after_save) = alice
+        .call("GET", "/api/rules/history-suggestions", None)
+        .await;
+    let market_after = after_save
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["pattern"] == "market north")
+        .unwrap();
+    assert_eq!(
+        market_after["uncategorized_count"], 2,
+        "saving leaves history intact"
+    );
+    assert_eq!(market_after["covered_by"]["name"], "Market from history");
+
+    let (status, preview) = alice
+        .call("GET", &format!("/api/rules/{covered}/apply-preview"), None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(preview["affected_entries"], 2);
+    assert_eq!(
+        alice
+            .call(
+                "POST",
+                &format!("/api/rules/{covered}/apply"),
+                Some(json!({"token":preview["token"]}))
+            )
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let (_, entries) = alice
+        .call("GET", "/api/entries?q=Harbor%20Coffee", None)
+        .await;
+    let entries = entries["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 3);
+    assert_eq!(entries[0]["category"]["id"], leisure);
+    assert!(
+        entries[1..]
+            .iter()
+            .all(|row| row["category"]["id"] == groceries)
+    );
 }
 
 #[tokio::test]

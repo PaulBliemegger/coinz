@@ -20,8 +20,9 @@ counted deletion and import-review drafts, local labeling rules with previewed h
 and reusable CSV import profiles with guided column mapping, editable review,
 duplicate protection and batch history. Profiles can also be created/edited
 directly in Imports without a file. A source
-is optional provenance metadata (including for imports), not a bank ledger. A new user can record an entry
-immediately without setup. The warm Sunday Studio palette
+is optional provenance metadata (including for imports), not a bank ledger. The
+[first sign-in walkthrough](specs/onboarding.md) can be deferred so a user can
+record an entry immediately. The warm Sunday Studio palette
 and restrained dry humor remain the visual direction.
 
 The [design philosophy](design.md) guides the implemented visual hierarchy,

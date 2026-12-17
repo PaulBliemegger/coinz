@@ -1,4 +1,175 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function clearTransactions(page: Page, headers: Record<string, string>) {
+  for (;;) {
+    const data = await (await page.request.get('/api/entries?page_size=100')).json();
+    if (!data.entries.length) break;
+    expect(
+      (
+        await page.request.post('/api/transactions/bulk-delete', {
+          headers,
+          data: { ids: data.entries.map((e: { id: string }) => e.id) },
+        })
+      ).ok(),
+    ).toBeTruthy();
+  }
+}
+
+test('history suggestions keep draft, save and historical application separate', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByLabel('Username', { exact: true }).fill(`${info.project.name}-user`);
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
+  const headers = {
+    'X-CSRF-Token': (await (await page.request.get('/api/session')).json()).csrf_token,
+  };
+  await clearTransactions(page, headers);
+  const route = '**/api/rules/history-suggestions';
+  await page.route(route, (request) => request.fulfill({ status: 503 }), { times: 1 });
+  await page.route(route, (request) => request.fulfill({ json: [] }), { times: 1 });
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Transactions' })
+    .click();
+  await page.getByRole('link', { name: 'Organise', exact: true }).click();
+  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  const find = page.getByRole('button', { name: 'Find rule suggestions', exact: true });
+  const suggestions = page.getByRole('region', { name: 'Rule suggestions from history' });
+  await expect(suggestions).toHaveCount(0);
+  await find.click();
+  await expect(suggestions).toContainText('No repeated descriptions or shared phrases');
+  await find.click();
+  const retry = page.getByRole('button', { name: 'Retry rule suggestions', exact: true });
+  await expect(retry).toBeVisible();
+  const post = async (path: string, data: object) => {
+    const response = await page.request.post(path, { headers, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.status() === 204 ? undefined : await response.json();
+  };
+  const category = await post('/api/classification', {
+    kind: 'category',
+    name: 'History scan groceries',
+    color: 'sage',
+  });
+  const otherCategory = await post('/api/classification', {
+    kind: 'category',
+    name: 'History scan existing',
+    color: 'blue',
+  });
+  await post('/api/imports/commit', {
+    csv: 'date,description,amount,external_id\n2026-03-01,West Ring Market 771,-4,scan-fixture\n',
+  });
+  for (const [description, date] of [
+    ['POS West Ring Market 115', '2026-03-06'],
+    ['West Ring Market 222', '2026-03-07'],
+    ['Birch Lane Supermarket', '2026-03-08'],
+    ['Birch Lane Supermarket', '2026-03-09'],
+    ['Birch Lane Supermarket', '2026-03-10'],
+  ]) {
+    const entry = await post('/api/transactions', {
+      description,
+      date,
+      kind: 'expense',
+      amount: '7',
+    });
+    if (date === '2026-03-07') {
+      await post('/api/transactions/classify', {
+        ids: [entry.id],
+        action: 'set_category',
+        category_id: category.id,
+      });
+    }
+    if (date === '2026-03-10') {
+      await post('/api/transactions/classify', {
+        ids: [entry.id],
+        action: 'set_category',
+        category_id: otherCategory.id,
+      });
+    }
+  }
+  await post('/api/rules', {
+    name: 'Birch Lane fixture',
+    operator: 'equals',
+    pattern: 'Birch Lane Supermarket',
+    category_id: category.id,
+    enabled: true,
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  let finishScan!: () => void;
+  const release = new Promise<void>((resolve) => (finishScan = resolve));
+  await page.route(
+    route,
+    async (request) => {
+      await release;
+      await request.continue();
+    },
+    { times: 1 },
+  );
+  await find.click();
+  await expect(page.getByText('Finding rule suggestions…')).toBeVisible();
+  finishScan();
+  const market = suggestions
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name: /^WEST RING MARKET/ }) });
+  const draft = market.getByRole('button', {
+    name: 'Edit draft for west ring market',
+    exact: true,
+  });
+  const covered = suggestions.getByRole('button', {
+    name: 'Preview history for birch lane supermarket',
+    exact: true,
+  });
+  await expect(market).toContainText('2 uncategorized entries');
+  await expect(market).toContainText('3 matches in total');
+  await expect(market).toContainText('History scan groceries');
+  await expect(covered).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await suggestions.screenshot({ path: info.outputPath('history-rule-suggestions.png') });
+
+  const countRules = async () => (await (await page.request.get('/api/rules')).json()).rules.length;
+  const originalCount = await countRules();
+  const editor = page.getByRole('region', { name: 'New rule', exact: true });
+  await draft.click();
+  await expect(covered).toBeDisabled();
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(draft).toBeFocused();
+  expect(await countRules()).toBe(originalCount);
+  await draft.click();
+  await expect(editor.getByLabel('Description text to match')).toHaveValue('west ring market');
+  await editor.getByRole('button', { name: 'Preview matching entries', exact: true }).click();
+  const matching = editor.getByRole('region', { name: 'Matching entries' });
+  await expect(matching).toContainText('3 matching entries');
+  await expect(matching).toContainText('2 uncategorized entries');
+  await expect(matching).toContainText('West Ring Market 771');
+  await expect(matching).toContainText('POS West Ring Market 115');
+  await editor.getByRole('button', { name: 'Save rule', exact: true }).click();
+  await expect(editor).toBeHidden();
+  await expect(find).toBeFocused();
+  expect(await countRules()).toBe(originalCount + 1);
+  await find.click();
+  await expect(market).toContainText('2 uncategorized entries');
+  await covered.click();
+  const apply = page.getByRole('region', { name: 'Apply rule to history' });
+  await expect(apply.getByRole('heading')).toBeFocused();
+  await expect(apply).toContainText('2 entries would change');
+  await apply.getByRole('button', { name: 'Apply to 2 existing entries', exact: true }).click();
+  await expect(apply).toBeHidden();
+  await find.click();
+  await expect(market).toBeVisible();
+  await expect(covered).toHaveCount(0);
+  const { entries } = await (
+    await page.request.get('/api/entries?q=Birch%20Lane%20Supermarket')
+  ).json();
+  expect(entries.map((entry: { category: { id: string } }) => entry.category.id)).toEqual([
+    otherCategory.id,
+    category.id,
+    category.id,
+  ]);
+});
 
 test('local rules preview, suggest, preserve edits and pause after counted deletion', async ({
   page,
@@ -12,18 +183,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
   const token = (await (await page.request.get('/api/session')).json()).csrf_token;
   const headers = { 'X-CSRF-Token': token };
-  for (;;) {
-    const data = await (await page.request.get('/api/entries?page_size=100')).json();
-    if (!data.entries.length) break;
-    expect(
-      (
-        await page.request.post('/api/transactions/bulk-delete', {
-          headers,
-          data: { ids: data.entries.map((e: { id: string }) => e.id) },
-        })
-      ).ok(),
-    ).toBeTruthy();
-  }
+  await clearTransactions(page, headers);
   expect(
     (
       await page.request.post('/api/transactions', {

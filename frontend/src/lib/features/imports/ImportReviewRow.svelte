@@ -13,8 +13,10 @@
   import { rowSelection } from '#lib/components/selection/row-selection.ts';
   import type { ImportRow } from '#lib/api.ts';
   import { money } from '#lib/money.ts';
+  import { duplicateExplanation } from './duplicate-explanation.ts';
   let {
     row,
+    idMapped,
     catalog,
     oncatalogchanged,
     classification,
@@ -32,6 +34,7 @@
     onediting,
   }: {
     row: ImportRow;
+    idMapped: boolean;
     catalog: ClassificationCatalog;
     oncatalogchanged: () => Promise<void>;
     classification?: ImportClassificationDraft;
@@ -48,6 +51,7 @@
     ondescription: (value: string) => void;
     onediting: (editing: boolean) => void;
   } = $props();
+  const reasonId = $props.id();
   const selectable = $derived(
     !row.description_error &&
       (row.status === 'new' || (row.status === 'review' && choice === 'keep')),
@@ -290,25 +294,16 @@
       </button>
     </div>{/if}
   {#if row.error}<p class="row-error">{row.error} Left out for now.</p>{/if}
-  {#if row.status === 'conflict'}<p class="row-error">
-      This record conflicts with original import evidence or repeats a bank ID. Check the mapping or
-      correct the CSV.
-    </p>{/if}
   {#if row.status === 'review'}
     <div class="duplicate-review" data-entry-controls>
-      {#if !comparison && row.candidates.length}
-        <p class="muted">
-          {row.candidates.length} existing entries may match. Compare their dates, descriptions and amounts
-          in the list below.
-        </p>
-      {:else if !row.candidates.length}
-        <p class="muted">
-          This row may repeat a purchase in the CSV. Add it only if it represents a separate
-          purchase.
-        </p>
-      {/if}
+      <div id={reasonId}>
+        {#each row.duplicate_reasons as reason (reason.kind)}
+          <p class="muted">{duplicateExplanation(reason, row, idMapped)}</p>
+        {/each}
+      </div>
       <label class="decision">
         Duplicate decision for {row.description}<select
+          aria-describedby={reasonId}
           value={choice}
           disabled={blocked || editing}
           onchange={(event) => {
@@ -333,9 +328,10 @@
         {:else if choice === 'keep'}
           Keep this entry selected to add a separate transaction.
         {:else}
-          Leave for later skips this row.{row.candidates.length
-            ? ' If it’s already recorded, select the existing entry to link it.'
-            : ''}
+          Choose <strong>Keep as a separate purchase</strong> to add this as a new entry.
+          {#if row.candidates.length}
+            If it’s already recorded, select the existing entry to link it.
+          {/if}
         {/if}
       </p>
     </div>
@@ -436,6 +432,7 @@
   .duplicate-review {
     margin-top: 0.75rem;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
   }
   .comparison-layout {

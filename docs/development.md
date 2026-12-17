@@ -148,6 +148,16 @@ Do not bypass checksum validation or delete migration metadata.
 
 ## Verification status
 
+2026-12-17, account setup, history rule suggestions, and CSV duplicate reasons.
+Formatting, lint, 68 Rust tests, frontend type and unit checks, and both
+production builds passed. The managed sandbox blocked Playwright server startup
+during `make check`. A separate, network-isolated Playwright run with a temporary
+synthetic database passed 66 of 72 desktop and phone journeys. After correcting
+the onboarding test selectors, all eight onboarding journeys passed in a focused
+rerun, including the six that initially failed. Visual review covered onboarding,
+rule suggestions, and same-file duplicate review on desktop and phone. Frontend
+checks used Node 26 and emitted the engine warning.
+
 2026-12-16, Transactions heading and Budget surfaces. Formatting, lint, Rust
 and frontend checks and tests, and both production builds passed. The sandbox
 blocked the Playwright server during `make check`. The separate synthetic

@@ -7,6 +7,7 @@ pub mod domain;
 pub mod error;
 pub mod imports;
 pub mod ledger;
+mod onboarding;
 pub mod reports;
 pub mod rules;
 pub mod settings_portability;
@@ -87,6 +88,7 @@ pub async fn app(
             get(classification::catalog).post(classification::create),
         )
         .route("/classification/setup", post(classification::setup))
+        .route("/onboarding", get(onboarding::get).post(onboarding::update))
         .route(
             "/classification/{id}",
             axum::routing::put(classification::update).delete(classification_deletion::delete),
@@ -101,6 +103,10 @@ pub async fn app(
             axum::routing::put(rules::update).delete(rules::delete),
         )
         .route("/rules/suggest", post(rules::suggestions))
+        .route(
+            "/rules/history-suggestions",
+            get(rules::history_suggestions::list),
+        )
         .route("/rules/preview", post(rules::history::preview_definition))
         .route(
             "/rules/{id}/apply-preview",
@@ -150,6 +156,10 @@ pub async fn app(
                 .route(
                     "/settings/restore/commit",
                     post(settings_portability::restore),
+                )
+                .route(
+                    "/onboarding/restore-settings",
+                    post(settings_portability::restore_during_onboarding),
                 )
                 .layer(axum::extract::DefaultBodyLimit::max(8 * 1024 * 1024))
                 .layer(RequestBodyLimitLayer::new(8 * 1024 * 1024)),

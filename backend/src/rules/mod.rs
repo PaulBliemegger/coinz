@@ -1,4 +1,5 @@
 pub mod history;
+pub mod history_suggestions;
 mod matching;
 pub use matching::Operator;
 

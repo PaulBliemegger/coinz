@@ -6,12 +6,13 @@ screen. Read [product scope](../product.md) for goals and sequencing, and
 
 | Spec | State | Scope |
 | --- | --- | --- |
+| [Account setup](onboarding.md) | Implemented | First sign-in walkthrough, appearance, restore, starter classifications and resume |
 | [Manual ledger](manual-ledger.md) | Implemented | Identity, optional sources, entries, period totals, clean schema baseline |
 | [CSV import and duplicate review](csv-import.md) | Implemented | Example format, shared duplicate review, atomic commit |
 | [CSV import profiles](import-profiles.md) | Implemented | Reusable profiles and independent editor, guided CSV table mapping, editable import review |
 | [Dashboard, Insights and Entries](reporting.md) | Implemented | Home, monthly Insights report, annual charts and monthly/average expense splits, drill-downs, filters, pagination, all-result totals |
 | [Categories and labels](classification.md) | Implemented | Single category, optional labels, setup, management, bulk assignment, filters, import drafts and counted deletion; proposed insights |
-| [Local labeling rules](labeling-rules.md) | Implemented | Deterministic rules, suggestions, conflicts, historical previews and target lifecycle |
+| [Local labeling rules](labeling-rules.md) | Implemented | Deterministic rules, suggestions from imports and recorded history, conflicts, historical previews and target lifecycle |
 | [Import history](import-history.md) | Implemented | Batch history and protected cross-period removal |
 | [Data portability](data-portability.md) | CSV and settings JSON implemented | Per-user CSV snapshots, native import review and versioned setup restoration into empty accounts |
 | [Monthly budgets](planning.md) | Implemented | Category targets, savings reservations, named expected income, receipt matching, copy and year context |

@@ -3,10 +3,10 @@
   import { api, ApiError, type Source } from '#lib/api.ts';
   import RulesManager from '#lib/features/rules/RulesManager.svelte';
   import LabelChip from './LabelChip.svelte';
+  import StarterChoices from './StarterChoices.svelte';
   import {
     labelColors,
     suggestedCategories,
-    suggestedLabels,
     type ClassificationCatalog,
     type ClassificationItem,
     type ClassificationKind,
@@ -202,19 +202,17 @@
         Rules
       </button>
     </div>
-    {#if catalog.setup_complete}
-      <button
-        type="button"
-        class="button quiet"
-        aria-expanded={showDefaults}
-        disabled={busy}
-        onclick={() => (showDefaults = !showDefaults)}
-      >
-        {showDefaults ? 'Close defaults' : 'Choose defaults'}
-      </button>
-    {/if}
+    <button
+      type="button"
+      class="button quiet"
+      aria-expanded={showDefaults}
+      disabled={busy}
+      onclick={() => (showDefaults = !showDefaults)}
+    >
+      {showDefaults ? 'Close defaults' : 'Choose defaults'}
+    </button>
   </div>
-  {#if !catalog.setup_complete || showDefaults}
+  {#if showDefaults}
     <section class="workspace-card classification-setup" aria-label="Choose your starting setup">
       <h2>A little structure, your way.</h2>
       <p>
@@ -225,32 +223,11 @@
         Housing covers your usual home; Accommodation covers hotels and temporary stays. Vacation
         can group an entire trip if you prefer that broader view.
       </p>
-      <div class="setup-columns">
-        <fieldset>
-          <legend>Categories · choose any</legend>{#each suggestedCategories as item (item)}<label
-              class="setup-choice"
-            >
-              <input
-                type="checkbox"
-                value={item}
-                bind:group={categoryDefaults}
-                disabled={busy}
-              />{item}
-            </label>{/each}
-        </fieldset>
-        <fieldset>
-          <legend>Optional labels</legend>{#each suggestedLabels as item (item)}<label
-              class="setup-choice"
-            >
-              <input
-                type="checkbox"
-                value={item}
-                bind:group={labelDefaults}
-                disabled={busy}
-              />{item}
-            </label>{/each}
-        </fieldset>
-      </div>
+      <StarterChoices
+        bind:categories={categoryDefaults}
+        bind:labels={labelDefaults}
+        disabled={busy}
+      />
       <div class="classification-actions">
         <button class="button primary" disabled={busy} onclick={() => setup(false)}>
           Use selected defaults

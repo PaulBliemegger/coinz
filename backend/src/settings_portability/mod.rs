@@ -2,7 +2,7 @@ mod format;
 use crate::{
     AppState, auth,
     error::{AppError, Result},
-    rules,
+    onboarding, rules,
 };
 use axum::{
     Json,
@@ -16,9 +16,15 @@ use std::collections::HashMap;
 use tower_sessions::Session;
 use uuid::Uuid;
 
+pub(crate) async fn has_settings_or_entries(
+    conn: &mut SqliteConnection,
+    owner: &str,
+) -> Result<bool> {
+    Ok(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM classifications WHERE user_id=?1 UNION ALL SELECT 1 FROM transaction_sources WHERE user_id=?1 UNION ALL SELECT 1 FROM import_profiles WHERE user_id=?1 UNION ALL SELECT 1 FROM label_rules WHERE user_id=?1 UNION ALL SELECT 1 FROM budget_months WHERE user_id=?1 UNION ALL SELECT 1 FROM transactions WHERE user_id=?1)").bind(owner).fetch_one(conn).await?)
+}
+
 async fn empty(conn: &mut SqliteConnection, owner: &str) -> Result<()> {
-    let occupied: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM classifications WHERE user_id=?1 UNION ALL SELECT 1 FROM transaction_sources WHERE user_id=?1 UNION ALL SELECT 1 FROM import_profiles WHERE user_id=?1 UNION ALL SELECT 1 FROM label_rules WHERE user_id=?1 UNION ALL SELECT 1 FROM budget_months WHERE user_id=?1 UNION ALL SELECT 1 FROM transactions WHERE user_id=?1)").bind(owner).fetch_one(conn).await?;
-    if occupied {
+    if has_settings_or_entries(conn, owner).await? {
         return Err(AppError::invalid(
             "Restore settings into an empty account, before importing entries. Existing entries or setup will never be overwritten.",
         ));
@@ -155,10 +161,30 @@ pub async fn restore(
     session: Session,
     Json(settings): Json<Settings>,
 ) -> Result<StatusCode> {
+    restore_settings(state, session, settings, false).await
+}
+
+pub async fn restore_during_onboarding(
+    State(state): State<AppState>,
+    session: Session,
+    Json(settings): Json<Settings>,
+) -> Result<StatusCode> {
+    restore_settings(state, session, settings, true).await
+}
+
+async fn restore_settings(
+    state: AppState,
+    session: Session,
+    settings: Settings,
+    during_onboarding: bool,
+) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
     settings.validate()?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     empty(&mut tx, &user.id).await?;
+    if during_onboarding {
+        onboarding::settings_restored(&mut tx, &user.id).await?;
+    }
     let mut ids = HashMap::new();
     for item in &settings.classifications {
         let id = Uuid::new_v4().to_string();

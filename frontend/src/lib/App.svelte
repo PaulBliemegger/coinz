@@ -10,6 +10,8 @@
     type Palette,
   } from '#lib/palette.ts';
   import SettingsPortability from '#lib/features/settings/SettingsPortability.svelte';
+  import Onboarding from '#lib/features/onboarding/Onboarding.svelte';
+  import type { OnboardingStatus } from '#lib/features/onboarding/types.ts';
   import '#lib/features/classification/classification.css';
   import '#lib/features/rules/rules.css';
   import RuleEditor from '#lib/features/rules/RuleEditor.svelte';
@@ -61,6 +63,12 @@
   let ready = $state(false);
   let busy = $state(false);
   let loading = $state(false);
+  let checkingOnboarding = $state(false);
+  let onboarding = $state<OnboardingStatus | null>(null);
+  let onboardingError = $state('');
+  const onboardingOpen = $derived(
+    onboarding !== null && onboarding.step !== 'complete' && !onboarding.deferred,
+  );
   let error = $state('');
   let notice = $state('');
   let saveAnimation = $state(0);
@@ -110,15 +118,6 @@
   function addTransactionSource(source: Source) {
     sources = [...sources, source];
   }
-  async function skipSetup() {
-    try {
-      await api('/classification/setup', 'POST', { categories: [], labels: [] });
-      await loadData();
-    } catch (cause) {
-      error = message(cause);
-    }
-  }
-
   let loadVersion = 0;
   const importOpen = $derived(view === 'new-import' || page.state.importWorkspace === true);
   let importTrigger: HTMLElement | null = null;
@@ -161,27 +160,10 @@
   });
   let alwaysSelection = $state(false);
   let settingsDialog: HTMLDialogElement;
-  let paletteDialog: HTMLDialogElement;
   let palette = $state<Palette>(defaultPalette);
-  let needsPalette = $state(false);
-  $effect(() => {
-    if (ready && user && needsPalette && !paletteDialog.open) paletteDialog.showModal();
-  });
-
-  function previewPalette(value: Palette) {
-    palette = value;
-    applyPalette(value);
-  }
-
   function choosePalette(value: Palette) {
     palette = value;
     savePalette(value);
-    needsPalette = false;
-  }
-
-  function finishPaletteChoice(value: Palette) {
-    choosePalette(value);
-    paletteDialog.close();
   }
   let userMenu = $state<HTMLDetailsElement>();
   let appearance = $state<Appearance>('system');
@@ -201,6 +183,57 @@
   const message = (value: unknown) =>
     value instanceof Error ? value.message : 'Something went wrong. Please try again.';
 
+  async function loadOnboarding() {
+    const owner = user?.id;
+    if (!owner) return;
+    checkingOnboarding = true;
+    onboardingError = '';
+    try {
+      const status = await api<OnboardingStatus>('/onboarding');
+      if (user?.id !== owner) return;
+      onboarding = status;
+      if (status.palette && !loadPalette().choice) choosePalette(status.palette);
+    } catch (cause) {
+      if (user?.id !== owner) return;
+      if (cause instanceof ApiError && cause.status === 401) sessionExpired();
+      else onboardingError = message(cause);
+    } finally {
+      checkingOnboarding = false;
+    }
+  }
+
+  async function updateOnboarding(next: OnboardingStatus, restoreEntries = false) {
+    if (onboarding?.step === 'appearance' && next.step === 'settings' && next.palette) {
+      choosePalette(next.palette);
+    }
+    onboarding = next;
+    if (next.step === 'restored' || next.step === 'complete') void loadData();
+    if (next.deferred || next.step === 'complete') {
+      try {
+        if (page.url.pathname !== resolve('/')) await goto(resolve('/'), { replaceState: true });
+        await tick();
+        if (restoreEntries) startImport(true);
+        else document.getElementById('coinz-main')?.focus();
+      } catch {
+        error = 'Setup was saved. Open Overview to continue.';
+      }
+    }
+  }
+
+  async function resumeOnboarding() {
+    if (checkingOnboarding) return;
+    checkingOnboarding = true;
+    onboardingError = '';
+    try {
+      onboarding = await api<OnboardingStatus>('/onboarding', 'POST', { action: 'resume' });
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) sessionExpired();
+      else onboardingError = message(cause);
+    } finally {
+      checkingOnboarding = false;
+    }
+  }
+
   async function bootstrap() {
     error = '';
     ready = false;
@@ -209,7 +242,7 @@
       setCsrf(session.csrf_token);
       user = session.user;
       setBudgetDraftOwner(user?.id ?? null);
-      if (user) await loadData();
+      if (user) await Promise.all([loadData(), loadOnboarding()]);
     } catch (cause) {
       error = message(cause);
     } finally {
@@ -228,9 +261,8 @@
       /* Follow the system. */
     }
     document.documentElement.dataset.appearance = appearance;
-    const { choice, available } = loadPalette();
-    previewPalette(choice ?? defaultPalette);
-    needsPalette = available && choice === null;
+    palette = loadPalette().choice ?? defaultPalette;
+    applyPalette(palette);
     void bootstrap();
   });
 
@@ -238,6 +270,9 @@
     ++loadVersion;
     setBudgetDraftOwner(null);
     user = null;
+    onboarding = null;
+    onboardingError = '';
+    applyPalette(palette);
     sources = [];
     catalog = { categories: [], labels: [], setup_complete: true };
     ruleSeed = null;
@@ -290,7 +325,7 @@
       setCsrf(session.csrf_token);
       user = session.user;
       setBudgetDraftOwner(user?.id ?? null);
-      await loadData();
+      if (user) await Promise.all([loadData(), loadOnboarding()]);
     } catch (cause) {
       error = message(cause);
     } finally {
@@ -305,6 +340,8 @@
       ++loadVersion;
       setBudgetDraftOwner(null);
       user = null;
+      onboarding = null;
+      onboardingError = '';
       ruleSeed = null;
       recordedRuleSeed = null;
       entryOpen = false;
@@ -354,7 +391,7 @@
   />
 </svelte:head>
 
-{#if !ready}
+{#if !ready || (user && checkingOnboarding && !onboarding)}
   <main class="loading-page">
     <span class="wordmark">coinz<span>.</span></span>
     <p>Counting our coinz…</p>
@@ -395,6 +432,13 @@
       </p>
     </section>
   </main>
+{:else if onboarding && onboardingOpen}
+  <Onboarding
+    progress={onboarding}
+    {palette}
+    onupdate={updateOnboarding}
+    onunauthorized={sessionExpired}
+  />
 {:else}
   <div class="app-shell">
     <header class="topbar">
@@ -474,7 +518,13 @@
         </div>
       </details>
     </header>
-    <main class="notebook" class:import-page={importOpen} aria-busy={loading}>
+    <main
+      id="coinz-main"
+      tabindex="-1"
+      class="notebook"
+      class:import-page={importOpen}
+      aria-busy={loading}
+    >
       {#if importOpen && importReceipt}
         <h1 bind:this={importReceiptHeading} tabindex="-1">Import complete</h1>
         <p class="notice" role="status">{importReceipt}</p>
@@ -638,18 +688,25 @@
           >
             Create rule from the recorded entry…
           </button>{/if}
-        {#if !catalog.setup_complete && view !== 'organize'}
-          <section class="classification-invitation" aria-label="Set up categories and labels">
-            <p>Make this notebook yours: choose starting categories and optional labels.</p>
-            <div class="classification-actions">
-              <a class="button" href={resolve('/organize')}>Choose your setup</a><button
-                class="button quiet"
-                onclick={skipSetup}
-              >
-                Skip for now
-              </button>
-            </div>
+        {#if view === 'home' && onboarding?.deferred && onboarding.step !== 'complete'}
+          <section class="classification-invitation" aria-label="Coinz setup">
+            <p>Pick up setup where you left off.</p>
+            <button class="button" disabled={checkingOnboarding} onclick={resumeOnboarding}>
+              Resume setup
+            </button>
           </section>
+        {/if}
+        {#if onboardingError}
+          <p class="error" role="alert">
+            {onboardingError}
+            <button
+              class="button quiet"
+              disabled={checkingOnboarding}
+              onclick={onboarding?.deferred ? resumeOnboarding : loadOnboarding}
+            >
+              Retry setup
+            </button>
+          </p>
         {/if}
         {#if view === 'organize'}<ClassificationManager
             {catalog}
@@ -735,28 +792,6 @@
     />
   </dialog>
 {/if}
-
-<dialog
-  bind:this={paletteDialog}
-  class="palette-panel"
-  aria-labelledby="palette-title"
-  oncancel={(event) => {
-    event.preventDefault();
-    finishPaletteChoice(defaultPalette);
-  }}
->
-  <h2 id="palette-title">Choose a color palette</h2>
-  <p class="muted">You can change your palette later in Settings.</p>
-  <PaletteSelect value={palette} onchange={previewPalette} />
-  <div class="palette-actions">
-    <button class="button" onclick={() => finishPaletteChoice(defaultPalette)}>
-      Continue with Sage / Chalk
-    </button>
-    <button class="button primary" onclick={() => finishPaletteChoice(palette)}>
-      Use this palette
-    </button>
-  </div>
-</dialog>
 
 <dialog bind:this={settingsDialog} class="settings-panel" aria-labelledby="settings-title">
   <div class="dialog-heading">
@@ -855,20 +890,6 @@
     gap: 0.5rem;
   }
 
-  .palette-panel {
-    width: min(30rem, calc(100% - 2rem));
-    background: var(--paper);
-  }
-  .palette-panel p {
-    margin: 0.5rem 0 1.25rem;
-  }
-  .palette-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    margin-top: 1.25rem;
-  }
   .palette-setting {
     margin-bottom: 1rem;
   }

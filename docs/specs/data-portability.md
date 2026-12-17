@@ -161,6 +161,8 @@ a SQLite write lock and commits all setup together. Setup added after preview
 blocks the commit. Then restore the corresponding CSV through **Restore Entry CSV**.
 The shell refreshes source/classification choices after successful restoration
 and clears the file picker, allowing the same file to be selected again.
+The [account setup walkthrough](onboarding.md#restoring-settings) reuses the same
+preview and empty-account guard and records restore progress with the settings.
 
 Expected-income receipt references wait in owned staging records until the
 corresponding CSV entry is added or explicitly matched. Reconnecting updates

@@ -74,8 +74,21 @@ struct PreviewRow {
     row: Row,
     status: &'static str,
     candidates: Vec<Candidate>,
+    duplicate_reasons: Vec<DuplicateReason>,
     description_error: Option<String>,
     rule_suggestions: crate::rules::Suggestions,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum DuplicateReason {
+    SameFileFields { other_record: usize },
+    RecordedEntry,
+    SameFileId { other_record: usize },
+    RecordedIdConflict,
+    SameFileEntryReference,
+    RecordedEntryReferenceConflict,
+    RecordedFileRowConflict,
 }
 
 #[derive(Serialize)]
@@ -119,22 +132,32 @@ async fn classify(
     }
     let rules = crate::rules::snapshot(conn, user).await?;
     // Inspect the whole file so ID-less rows also see stable-ID counterparts later on.
-    let fields_with_ids: HashSet<_> = rows
+    let fields_with_ids: HashMap<_, _> = rows
         .iter()
         .filter(|row| row.error.is_none() && !row.external_id.is_empty())
-        .map(|row| (row.date.clone(), row.description.clone(), row.cents))
+        .map(|row| {
+            (
+                (row.date.clone(), row.description.clone(), row.cents),
+                row.record,
+            )
+        })
         .collect();
-    let mut seen_ids = HashSet::new();
-    let mut seen_fields = HashSet::new();
+    let mut seen_ids = HashMap::new();
+    let mut seen_fields = HashMap::new();
     let mut seen_native = HashSet::new();
     let mut result = Vec::new();
     for row in rows {
         let mut status = "new";
         let mut candidates = Vec::new();
-        let repeated_id = !row.external_id.is_empty() && !seen_ids.insert(row.external_id.clone());
+        let mut duplicate_reasons = Vec::new();
+        let repeated_id = if row.external_id.is_empty() {
+            None
+        } else {
+            seen_ids.insert(row.external_id.clone(), row.record)
+        };
         let fields = (row.date.clone(), row.description.clone(), row.cents);
-        let matches_identified_row = fields_with_ids.contains(&fields);
-        let repeated_fields = !seen_fields.insert(fields);
+        let matching_identified_record = fields_with_ids.get(&fields).copied();
+        let matching_previous_record = seen_fields.insert(fields, row.record);
         let repeated_native = row
             .portable
             .as_ref()
@@ -145,8 +168,12 @@ async fn classify(
         if row.error.is_some() {
             status = "invalid";
         } else if repeated_native {
+            duplicate_reasons.push(DuplicateReason::SameFileEntryReference);
             status = "conflict";
         } else if let Some((_, same)) = native_existing {
+            if !same {
+                duplicate_reasons.push(DuplicateReason::RecordedEntryReferenceConflict);
+            }
             status = if same { "known" } else { "conflict" };
         } else if let Some(original) = repeated_file {
             status = if original.date == row.date
@@ -156,9 +183,11 @@ async fn classify(
             {
                 "known"
             } else {
+                duplicate_reasons.push(DuplicateReason::RecordedFileRowConflict);
                 "conflict"
             };
-        } else if repeated_id {
+        } else if let Some(other_record) = repeated_id {
+            duplicate_reasons.push(DuplicateReason::SameFileId { other_record });
             status = if input.source_id.is_some() {
                 "conflict"
             } else {
@@ -178,6 +207,7 @@ async fn classify(
                 {
                     "known"
                 } else {
+                    duplicate_reasons.push(DuplicateReason::RecordedIdConflict);
                     "conflict"
                 };
             } else {
@@ -194,11 +224,17 @@ async fn classify(
                     .bind(user).bind(&input.source_id).bind(&input.source_id).bind(&input.source_id).bind(&row.date).bind(&row.description).bind(row.cents)
                     .bind(&input.source_id).bind(&row.date).bind(&row.description).bind(row.cents)
                     .bind(if input.source_id.is_none(){""}else{&row.external_id}).bind(&input.source_id).fetch_all(&mut *conn).await?;
-                if !candidates.is_empty()
-                    || (row.portable.is_none()
-                        && row.external_id.is_empty()
-                        && (repeated_fields || matches_identified_row))
+                if row.portable.is_none()
+                    && row.external_id.is_empty()
+                    && let Some(other_record) =
+                        matching_previous_record.or(matching_identified_record)
                 {
+                    duplicate_reasons.push(DuplicateReason::SameFileFields { other_record });
+                }
+                if !candidates.is_empty() {
+                    duplicate_reasons.push(DuplicateReason::RecordedEntry);
+                }
+                if !duplicate_reasons.is_empty() {
                     status = "review";
                 }
             }
@@ -225,6 +261,7 @@ async fn classify(
             row,
             status,
             candidates,
+            duplicate_reasons,
         });
     }
     Ok(Preview {

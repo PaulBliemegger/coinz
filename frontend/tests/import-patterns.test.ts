@@ -12,6 +12,7 @@ const row = (record: number, description: string): ImportRow => ({
   error: null,
   status: 'new',
   candidates: [],
+  duplicate_reasons: [],
 });
 
 test('uses the specific shared leading phrase and shows all selected literal matches', () => {

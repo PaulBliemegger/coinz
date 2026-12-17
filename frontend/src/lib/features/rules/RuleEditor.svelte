@@ -11,7 +11,7 @@
     operatorNames,
     type LabelRule,
     type RuleDefinition,
-    type RuleExample,
+    type RuleMatchPreview,
     type RuleOperator,
     type RuleSeed,
   } from './types.ts';
@@ -20,6 +20,7 @@
     sources,
     initial = null,
     seed = null,
+    historySuggestion = false,
     oncatalogchanged,
     onsaved,
     onclose,
@@ -30,6 +31,7 @@
     sources: Source[];
     initial?: LabelRule | null;
     seed?: RuleSeed | null;
+    historySuggestion?: boolean;
     oncatalogchanged: () => Promise<void>;
     onsaved: () => Promise<void>;
     onclose: () => void;
@@ -51,7 +53,10 @@
   const category = $derived(catalog.categories.find((item) => item.id === categoryId) ?? null);
   const labels = $derived(catalog.labels.filter((item) => labelIds.includes(item.id)));
   let error = $state('');
-  let preview = $state<{ match_count: number; examples: RuleExample[] } | null>(null);
+  let preview = $state<RuleMatchPreview | null>(null);
+  const previewExamples = $derived(
+    historySuggestion ? (preview?.uncategorized_examples ?? []) : (preview?.examples ?? []),
+  );
   const definition: RuleDefinition = $derived({
     name,
     operator,
@@ -203,11 +208,20 @@
         <p role="status">
           {preview.match_count} matching {preview.match_count === 1
             ? 'entry'
-            : 'entries'}{preview.match_count > preview.examples.length
+            : 'entries'}{!historySuggestion && preview.match_count > previewExamples.length
             ? ` · showing ${preview.examples.length}`
             : ''}
         </p>
-        {#each preview.examples as entry (entry.id)}
+        {#if historySuggestion}
+          <p>
+            {preview.uncategorized_count} uncategorized {preview.uncategorized_count === 1
+              ? 'entry'
+              : 'entries'}{preview.uncategorized_count > previewExamples.length
+              ? ` · showing ${previewExamples.length}`
+              : ''}
+          </p>
+        {/if}
+        {#each previewExamples as entry (entry.id)}
           <div class="rule-example">
             <span>{entry.description}<small class="muted"> · {entry.date}</small></span>
             <span>{money(entry.amount_cents, true)}</span>
