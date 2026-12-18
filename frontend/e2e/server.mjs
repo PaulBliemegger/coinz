@@ -13,7 +13,9 @@ const passwordFile = join(data, 'synthetic-password');
 writeFileSync(passwordFile, 'synthetic-browser-password\n', { mode: 0o600 });
 const projects = ['desktop', 'phone'];
 const regularUsers = projects.flatMap((project) =>
-  ['user', 'settings-source', 'settings-restore'].map((suffix) => `${project}-${suffix}`),
+  ['user', 'keyboard', 'refund', 'backup', 'settings-source', 'settings-restore'].map(
+    (suffix) => `${project}-${suffix}`,
+  ),
 );
 const firstRunUsers = projects.flatMap((project) =>
   ['palette', 'empty', 'starters', 'restore-entry', 'restore-overview', 'existing'].map(
@@ -48,6 +50,10 @@ const finishSetup = database.prepare(
 );
 for (const username of regularUsers) finishSetup.run(username);
 database.exec(`
+  INSERT INTO transaction_sources(id,user_id,name) SELECT username,id,'Wallet' FROM users WHERE username LIKE '%-keyboard';
+  INSERT INTO classifications(id,user_id,kind,name,name_key,color)
+  SELECT username,id,'category','Food','food','sage' FROM users WHERE username LIKE '%-keyboard'
+  UNION ALL SELECT username || '-label',id,'label','Trip','trip','blue' FROM users WHERE username LIKE '%-keyboard';
   INSERT INTO classifications(id,user_id,kind,name,name_key,color)
   SELECT username,id,'category','Existing groceries','existing groceries','sage'
   FROM users WHERE username LIKE '%-setup-existing';

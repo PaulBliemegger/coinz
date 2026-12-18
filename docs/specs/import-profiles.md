@@ -1,9 +1,50 @@
 # CSV import profiles
 
-Status: implemented. See [verification status](../development.md#verification-status)
+Status: implemented, including the [optional Category column](#optional-category-column). See [verification status](../development.md#verification-status)
 for executed checks and environment limits.
 This is the authoritative profile workflow and parsing contract. The
 [CSV import spec](csv-import.md) owns shared duplicate, provenance and commit rules.
+
+## Spreadsheet preparation
+
+Prepare a separate export with one header row and one transaction per row.
+Remove titles, repeated headings, subtotals and summary rows before import.
+Use a supported date and amount format. Compare row counts and monthly totals
+with the original before importing more history.
+
+Ordinary profiles map date, amount, description and optionally a transaction ID and Category.
+An unmapped column has no effect. Assign categories
+in review or use the [Coinz Entry CSV contract](data-portability.md#csv-contract)
+for data already converted to that format.
+
+## Optional Category column
+
+Choose an optional **Category** column in guided mapping or the saved profile
+editor. Missing or null `layout.category` leaves the mapping off, so existing
+profiles and settings files remain valid. Category-name translation stays outside Coinz.
+The profile stores only the source column name.
+
+For nonblank cells, preview returns the trimmed `csv_category` and an optional
+`csv_category_id`. Commit repeats the owned lookup under the write lock.
+An unresolved addition requires `category_confirmed` with an active category
+or explicit null. A changed unconfirmed match requires review again.
+
+- A trimmed, case-insensitive match to an active category owned by the importing
+  user preselects it on additions. Show the choice in the existing editable
+  review. Manual decisions take precedence over the CSV, then category rules.
+  Blank cells follow the existing rules. Label suggestions remain independent.
+- Show unknown or archived names for explicit review. Never silently create
+  categories or discard a supplied name. Allow the existing picker or an explicit
+  Uncategorized choice. Preserve existing assignments on matches and repeat imports.
+- Reuse [import-review classification](classification.md#import-review-classification)
+  for ownership, selection, cancellation and atomic writes. Category values
+  do not change duplicate identity. Keep native Entry CSV restoration separate.
+
+Synthetic acceptance example: import two purchases with category cells
+` groceries ` and `Travel`. With only Groceries active, the first is preselected
+and the second needs review. Correct Travel, commit, and confirm a repeat import
+preserves both decisions. Also cover blank cells, a foreign user's category,
+an archived category, a manual override and a profile without the new column.
 
 ## Goal and agreed scope
 
@@ -151,7 +192,7 @@ profile editor is available in the Import profiles card in Imports.
 
 - After file selection, check saved mappings against the headers read with each
   profile's saved delimiter. A profile matches when every mapped header appears
-  exactly once, including all description columns and any mapped external ID.
+  exactly once, including all description columns and any mapped external ID or Category.
   Preselect a single match unless the user already chose a profile or opted to
   create one. List multiple matches without choosing between them. The user can
   always create a new mapping. This check uses saved parsing settings and does
@@ -363,7 +404,7 @@ including batch history and evidence.
 `backend/src/imports/parse.rs` tests reordered, missing, and ambiguous headers,
 ordered description composition, blank values, explicit date presets, grouped
 exact cents, and invalid precision, signs, or overflow.
-`backend/tests/ledger.rs` adds temporary-database profile ownership/CSRF, revision,
+`backend/tests/ledger/profiles.rs` adds temporary-database profile ownership/CSRF, revision,
 immutable evidence, atomic description validation, original-field matching, and
 cross-profile/repeated-file regressions. Existing import/history/concurrency tests
 continue covering shared guarantees. `frontend/tests/import-selection.test.ts`

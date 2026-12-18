@@ -55,8 +55,12 @@
   <div class="entry-content">
     <strong class="description">{entry.description}</strong>
     <div class="metadata">
-      {dateLabel(entry.date)} · {entry.source_name ?? 'No source'} · {method}{entry.origin !==
-        'csv' && entry.csv_linked
+      {dateLabel(entry.date)} · {entry.purchase_id
+        ? 'Refund · '
+        : entry.is_transfer
+          ? 'Internal transfer · '
+          : ''}
+      {entry.source_name ?? 'No source'} · {method}{entry.origin !== 'csv' && entry.csv_linked
         ? ' · CSV matched'
         : ''}
     </div>
@@ -85,12 +89,16 @@
         <path d="m15 6 3 3M5 19l4-1 10-10a2.1 2.1 0 0 0-3-3L6 15Z" />
       </svg>
     </button>
-    <strong class="amount" class:income={BigInt(entry.amount_cents) > 0n}>
+    <strong
+      class="amount"
+      class:income={!entry.purchase_id && !entry.is_transfer && BigInt(entry.amount_cents) > 0n}
+    >
       {money(entry.amount_cents, true)}
     </strong>
   </div>
   <div class="entry-classification">
     <ClassificationEditor
+      categoryLocked={!!entry.purchase_id}
       compactUncategorized
       {catalog}
       category={entry.category}

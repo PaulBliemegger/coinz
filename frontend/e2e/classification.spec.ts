@@ -56,7 +56,7 @@ test('categories and labels stay distinct through editing, filtering and archivi
     dialog.getByRole('combobox', { name: 'Source', exact: true }).locator('option:checked'),
   ).toHaveText('Add source fixture');
   await page.screenshot({ path: info.outputPath('add-transaction.png') });
-  await dialog.getByRole('button', { name: 'Record transaction', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
   const row = page

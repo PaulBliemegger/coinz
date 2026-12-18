@@ -43,9 +43,14 @@ export function selectedClassificationDrafts(
 export function mergeRuleSuggestions(
   plan: RuleSuggestions,
   current?: ImportClassificationDraft,
+  csvCategory?: string | null,
 ): ImportClassificationDraft {
   return {
-    category_id: current?.category_confirmed ? current.category_id : plan.category_id,
+    category_id: current?.category_confirmed
+      ? current.category_id
+      : csvCategory === undefined
+        ? plan.category_id
+        : csvCategory,
     label_ids: current?.labels_confirmed ? current.label_ids : [...plan.label_ids],
     category_confirmed: current?.category_confirmed ?? false,
     ...(current?.rule_pattern ? { rule_pattern: current.rule_pattern } : {}),

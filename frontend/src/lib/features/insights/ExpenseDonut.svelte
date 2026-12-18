@@ -28,6 +28,7 @@
     showLegend?: boolean;
   } = $props();
   const id = $props.id();
+  const signed = $derived(slices.some((slice) => BigInt(slice.amount_cents) < 0n));
   let segments = $derived.by(() => {
     let offset = 0;
     return slices.map((slice) => {
@@ -64,7 +65,21 @@
 
 <section aria-labelledby={`${id}-heading`}>
   <h3 id={`${id}-heading`} class:sr-only={!showLegend}>{title}</h3>
-  {#if BigInt(total) > 0n}
+  {#if signed || (slices.length && BigInt(total) === 0n)}
+    <p>
+      <strong>{money(total)}</strong> spending after refunds. Percentage shares are unavailable for this
+      split.
+    </p>
+    {#if showLegend}
+      <ul>
+        {#each slices as slice (slice.category?.id ?? 'uncategorized')}<li>
+            <a href={resolve(path(slice.category?.id ?? null))}>
+              {slice.category?.name ?? 'Uncategorized'} · {money(slice.amount_cents)}
+            </a>
+          </li>{/each}
+      </ul>
+    {/if}
+  {:else if BigInt(total) > 0n}
     <div class="expense-donut">
       <svg viewBox="0 0 42 42" aria-label={`${title} expense distribution`}>
         <title>{title} expense split</title>

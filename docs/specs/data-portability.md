@@ -1,6 +1,47 @@
 # Data portability
 
-Status: CSV and versioned settings JSON export/restoration implemented in source. See the [development guide](../development.md#verification-status) for current checks.
+Status: Account backup, CSV and versioned settings JSON export/restoration implemented in source. See the [development guide](../development.md#verification-status) for current checks.
+
+## Account backup
+
+Use **Settings → Account backup** for a complete recovery copy of the signed-in
+account, including original import evidence. The UTF-8 JSON contains private,
+unencrypted data. Protect it like a bank export. It excludes usernames, passwords,
+sessions, raw uploads, browser-only preferences and unsaved drafts. Only restore
+a file you trust. Validation cannot establish authenticity.
+
+1. Download the current account backup if you want to keep a recovery point.
+   Close other tabs and finish any import. On a new installation create a login.
+2. Choose **Restore an account backup**, select a file and preview it. Review
+   destination and incoming entry counts, sources, classifications, profiles,
+   rules, budget months, receipt links and batch counts. Cancel changes nothing.
+3. Check the replacement confirmation and choose **Replace account data**.
+   This replaces all saved financial data and setup, even for an empty backup.
+   It clears drafts in this tab. The destination login and other users stay intact.
+   A changed account or file requires a new preview. Never retry a disconnected
+   restore without first checking the account.
+
+Authenticated `GET /api/exports/backup.json` returns a no-store attachment with
+`format` equal to `coinz-backup`, version 1 and a `data` object. Each collection
+is required. Fields are strings or null, including exact signed integer-cent
+strings and calendar dates. The [v1 manifest](../../backend/src/backup/store.rs)
+covers entries, transfer marks, refund links and assignments, setup and onboarding, profiles and rules,
+monthly plans and receipts (including outstanding portable references), import
+records, original interpretations, batch memberships and portable aliases.
+Local IDs are relationship keys. Restore assigns fresh destination IDs, keeps
+edit baselines and advances revision guards against stale drafts.
+
+Both POSTs require authentication and CSRF. Send the JSON text as `file` to
+`/api/backup/preview` for validation and counts. Send the identical text, returned
+`token` and `confirm_replace: true` to `/api/backup/restore` for atomic replacement
+(204). Files above 32 MiB are rejected in full. Setup uses the same item limits
+as Settings JSON. Invalid references, versions, duplicate keys and inconsistent
+batch ownership fail without replacing data. A failed write rolls back.
+
+[Recovery tests](../../backend/tests/ledger/backup.rs) exercise two populated
+accounts, stale previews, rollback, large cents, receipt links, corrected source
+evidence, edited batch members and repeat imports. The [browser journey](../../frontend/e2e/backup.spec.ts)
+covers download, cancellation, stale state and explicit confirmation.
 
 ## Workflow and scope
 
@@ -95,6 +136,8 @@ be supplied for a coinz snapshot. Preview creates no persistent data.
 
 ## Entry copies, setup and full recovery
 
+CSV exports signed entries with their effective category. It omits transfer marks and refund links. Restoring to a fresh account treats those entries as ordinary credits and debits. Use [account backup](#account-backup) for recovery.
+
 CSV does not preserve original bank import evidence, duplicate decisions, batch
 history, profiles, rules, budgets, unused classifications, user accounts, password
 hashes or sessions. It is a portable entry copy, not a full application backup.
@@ -113,7 +156,7 @@ use wholly synthetic fixtures for development, following [privacy](../privacy.md
 
 ## Acceptance evidence
 
-Synthetic tests in `backend/tests/ledger.rs` cover a 1,005-entry round trip into
+Synthetic tests in `backend/tests/ledger/portability.rs` cover a 1,005-entry round trip into
 an independent temporary installation, two years, exact large money values,
 quoted/multiline descriptions and label punctuation, identical purchases,
 source-less entries, equally named distinct sources, origin/classification

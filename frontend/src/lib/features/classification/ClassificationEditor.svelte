@@ -7,6 +7,7 @@
     catalog,
     category,
     labels,
+    categoryLocked = false,
     disabled = false,
     compactUncategorized = false,
     categoryFallback = 'Uncategorized',
@@ -23,6 +24,7 @@
     catalog: ClassificationCatalog;
     category: ClassificationItem | null;
     labels: ClassificationItem[];
+    categoryLocked?: boolean;
     disabled?: boolean;
     compactUncategorized?: boolean;
     categoryFallback?: string;
@@ -167,7 +169,7 @@
       aria-label={`Change category for ${name}: ${category?.name ?? categoryFallback}`}
       aria-expanded={mode === 'category'}
       aria-controls={`${idPrefix}-picker`}
-      disabled={busy || disabled}
+      disabled={busy || disabled || categoryLocked}
       onclick={() => open('category')}
     >
       {#if compactUncategorized && !category}<span aria-hidden="true">—</span>

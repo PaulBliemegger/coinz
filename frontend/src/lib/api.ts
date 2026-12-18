@@ -14,6 +14,9 @@ export interface Source {
   latest_transaction_date: string | null;
 }
 export interface Transaction {
+  purchase_id: string | null;
+  purchase_description?: string | null;
+  is_transfer: boolean;
   category: ClassificationItem | null;
   labels: ClassificationItem[];
   id: string;
@@ -45,6 +48,8 @@ export type ImportDuplicateReason =
     };
 
 export interface ImportRow {
+  csv_category?: string;
+  csv_category_id?: string;
   portable?: {
     category: string;
     labels: string[];
@@ -62,6 +67,7 @@ export interface ImportRow {
   error: string | null;
   description_error?: string | null;
   status: 'new' | 'known' | 'review' | 'conflict' | 'invalid';
+  more_candidates?: boolean;
   candidates: { id: string; date: string; description: string; amount_cents: string }[];
   duplicate_reasons: ImportDuplicateReason[];
 }
@@ -159,7 +165,7 @@ export interface CategorySpending {
   category: ClassificationItem | null;
   spending_cents: string;
   entry_count: number;
-  share_percent: string;
+  share_percent: string | null;
 }
 export interface TrendMonth extends Totals {
   month: string;
@@ -209,6 +215,7 @@ export interface ImportHistoryPage {
 }
 
 export interface ImportLayout {
+  category?: string | null;
   date: string;
   amount: string;
   description: string;

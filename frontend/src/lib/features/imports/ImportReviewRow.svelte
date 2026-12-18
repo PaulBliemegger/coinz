@@ -216,6 +216,14 @@
         'None'} · Source: {row.portable.source || 'No source'}
     </p>
   {:else if selectable}
+    {#if row.csv_category}
+      <p class:rule-conflict={!row.csv_category_id && !classification?.category_confirmed}>
+        CSV category “{row.csv_category}”.
+        {#if classification?.category_confirmed}Your choice takes priority.
+        {:else if !row.csv_category_id}Unknown or archived. Choose a category or explicitly choose
+          Uncategorized.{/if}
+      </p>
+    {/if}
     <div class="draft-classification">
       <ClassificationEditor
         {catalog}
@@ -238,13 +246,13 @@
       <RuleExplanation
         plan={row.rule_suggestions}
         {catalog}
-        confirmed={classification?.category_confirmed ?? false}
+        confirmed={Boolean(row.csv_category || classification?.category_confirmed)}
       /><button
         type="button"
         class="button quiet"
         disabled={blocked}
         onclick={async () => {
-          if (!classification?.category_confirmed)
+          if (!row.csv_category && !classification?.category_confirmed)
             await onclassification({ action: 'set_category', category_id: null });
           if (!classification?.labels_confirmed)
             await onclassification({

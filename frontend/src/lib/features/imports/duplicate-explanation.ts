@@ -13,6 +13,8 @@ export function duplicateExplanation(
           : 'This row has no mapped transaction ID.'
       }`;
     case 'recorded_entry':
+      if (row.more_candidates)
+        return 'More than 20 entries resemble this row. Only the first 20 are shown. Leave it out if you cannot identify a match.';
       return row.candidates.length > 1
         ? `This row resembles ${row.candidates.length} entries already in Coinz. Compare their dates, descriptions, and amounts in the list below.`
         : 'This row resembles an entry already in Coinz.';

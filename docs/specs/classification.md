@@ -219,14 +219,14 @@ Including both named categories and Uncategorized counts €185. Reassigning din
 moves €40 between categories without changing spending. Archiving/renaming Italy
 preserves historic matches; new assignment is rejected until restored.
 
-`backend/tests/ledger.rs` covers these cases, cross-user operations/filter IDs,
+`backend/tests/ledger/classification.rs` covers these cases, cross-user operations/filter IDs,
 atomic rollback, CSRF, reserved/duplicate names, colour validation, setup
 idempotency, import revision protection, repeated imports, and legacy reads.
 `frontend/e2e/classification.spec.ts` defines desktop/phone setup, manual creation,
 inline pickers, quick labels, creation/removal, filters, archives and screenshots.
 `frontend/tests/import-classification.test.ts` covers additive/removal draft edits
 and addition-only commit payloads. Import-classification cases in
-`backend/tests/ledger.rs` cover atomic rollback (including after earlier rows were
+`backend/tests/ledger/classification.rs` cover atomic rollback (including after earlier rows were
 inserted), wrong-kind/foreign/archived items, selected subsets, baseline revisions,
 matching and retry preservation. `frontend/e2e/ledger.spec.ts` defines bulk/per-row
 review editing, cancellation, draft-to-match discard, commit, and screenshots;

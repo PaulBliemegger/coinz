@@ -37,6 +37,7 @@
           date: '',
           amount: '',
           description: '',
+          category: null,
           external_id: null,
           delimiter: ',',
           date_format: 'YYYY-MM-DD',
@@ -67,7 +68,7 @@
       !saving &&
       sample?.headers.filter((value) => value === header).length === 1 &&
       (active !== 'description' ||
-        ![layout.date, layout.amount, layout.external_id].includes(header))
+        ![layout.date, layout.amount, layout.category, layout.external_id].includes(header))
     );
   }
   function highlighted(index: number): boolean {
@@ -122,6 +123,7 @@
     if (!active) return;
     const mapped = fieldForHeader(header);
     if (mapped === 'date' || mapped === 'amount') layout[mapped] = '';
+    if (layout.category === header) layout.category = null;
     if (layout.external_id === header) layout.external_id = null;
     if (mapped === 'description') removeDescription(header);
     else if (active === 'description') setDescriptions([...descriptions, header]);
@@ -277,6 +279,15 @@
       </table>
     </div>
     <label>
+      Category column (optional)
+      <select disabled={saving} bind:value={layout.category}>
+        <option value={null}>No category column</option>
+        {#each sample.headers.filter((h) => h !== layout.external_id && !fieldForHeader(h) && sample?.headers.filter((v) => v === h).length === 1) as header (header)}
+          <option value={header}>{header}</option>
+        {/each}
+      </select>
+    </label>
+    <label>
       <span id={`${formId}-external-id`}>External transaction ID (optional)</span>
       <select
         aria-labelledby={`${formId}-external-id`}
@@ -284,7 +295,7 @@
         bind:value={layout.external_id}
       >
         <option value={null}>No stable ID column</option>
-        {#each sample.headers.filter((h) => !fieldForHeader(h) && sample?.headers.filter((v) => v === h).length === 1) as header (header)}<option
+        {#each sample.headers.filter((h) => h !== layout.category && !fieldForHeader(h) && sample?.headers.filter((v) => v === h).length === 1) as header (header)}<option
             value={header}
           >
             {header}

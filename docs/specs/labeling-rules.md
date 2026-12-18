@@ -247,7 +247,7 @@ protection, including read-only POST previews/suggestions.
   action. Counts and revisions are rechecked before deletion.
 
 `backend/src/rules/matching.rs` tests literal/case/word matching. Synthetic API and
-temporary-SQLite cases in `backend/tests/ledger.rs` cover ownership, suggestions,
+temporary-SQLite cases in `backend/tests/ledger/rules.rs` cover ownership, suggestions,
 conflicts, source scope, stale revisions, import baselines, historical previews,
 recorded-history suggestions, deletion counts/atomicity, and target lifecycle.
 Frontend import tests cover manual precedence across suggestion refresh. Browser journeys define responsive rule

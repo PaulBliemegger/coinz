@@ -13,6 +13,7 @@
   import MonthlySummary from './MonthlySummary.svelte';
   import SpendingByCategory from './SpendingByCategory.svelte';
   let {
+    reportFailed = $bindable(false),
     refresh,
     catalog,
     onadd,
@@ -20,6 +21,7 @@
     onunauthorized,
   }: {
     onunauthorized: () => void;
+    reportFailed?: boolean;
     refresh: number;
     catalog: ClassificationCatalog;
     onadd: () => void;
@@ -96,6 +98,7 @@
     void retry;
     let active = true;
     error = '';
+    reportFailed = false;
     api<DashboardData>(`/dashboard?month=${encodeURIComponent(chosen)}`)
       .then((value) => {
         if (active) data = value;
@@ -103,6 +106,7 @@
       .catch((cause) => {
         if (active && cause instanceof ApiError && cause.status === 401) onunauthorized();
         else if (active) {
+          reportFailed = true;
           data = null;
           error = cause instanceof Error ? cause.message : 'Could not load the dashboard.';
         }
@@ -117,13 +121,19 @@
   <MonthPicker value={month} onchange={(value) => (month = value)} />
   <div class="dashboard-actions">
     <button class="button" onclick={onimport}>Import CSV</button>
-    <button class="button primary" onclick={onadd}>
-      <span aria-hidden="true">+</span> Add transaction
+    <button
+      id="add-transaction"
+      aria-keyshortcuts="Shift+F2"
+      class="button primary"
+      onclick={onadd}
+    >
+      <span aria-hidden="true">+</span> Add transaction <kbd aria-hidden="true">Shift+F2</kbd>
     </button>
   </div>
 </div>
 {#if error}<p class="error" role="alert">
-    {error} <button class="button" onclick={() => retry++}>Retry</button>
+    Could not refresh Overview. {error}
+    <button class="button" onclick={() => retry++}>Retry</button>
   </p>
 {:else}
   {#if !report}<p class="sr-only" role="status">Loading recorded activity…</p>{/if}
@@ -202,13 +212,22 @@
         {#each report.latest as entry (entry.id)}<li>
             <div>
               <strong>{entry.description}</strong><span class="muted">
-                {dateLabel(entry.date)} · {entry.category?.name ?? 'Uncategorized'}
+                {dateLabel(entry.date)} · {entry.purchase_id
+                  ? 'Refund · '
+                  : entry.is_transfer
+                    ? 'Internal transfer · '
+                    : ''}
+                {entry.category?.name ?? 'Uncategorized'}
               </span>
               <div class="entry-labels">
                 {#each entry.labels as item (item.id)}<LabelChip {item} />{/each}
               </div>
             </div>
-            <strong class:income={BigInt(entry.amount_cents) > 0n}>
+            <strong
+              class:income={!entry.purchase_id &&
+                !entry.is_transfer &&
+                BigInt(entry.amount_cents) > 0n}
+            >
               {money(entry.amount_cents, true)}
             </strong>
           </li>{/each}

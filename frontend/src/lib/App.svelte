@@ -9,6 +9,7 @@
     savePalette,
     type Palette,
   } from '#lib/palette.ts';
+  import AccountBackup from '#lib/features/settings/AccountBackup.svelte';
   import SettingsPortability from '#lib/features/settings/SettingsPortability.svelte';
   import Onboarding from '#lib/features/onboarding/Onboarding.svelte';
   import type { OnboardingStatus } from '#lib/features/onboarding/types.ts';
@@ -95,6 +96,7 @@
   }
   let sources = $state<Source[]>([]);
   let catalog = $state<ClassificationCatalog>({ categories: [], labels: [], setup_complete: true });
+  let reportFailed = $state(false);
   let entryOpen = $state(false);
   let ruleSeed = $state<RuleSeed | null>(null);
   let recordedRuleSeed = $state<RuleSeed | null>(null);
@@ -160,6 +162,26 @@
   });
   let alwaysSelection = $state(false);
   let settingsDialog: HTMLDialogElement;
+  let settingsOpen = $state(false);
+  let backupBusy = $state(false);
+  let settingsBusy = $state(false);
+
+  async function accountReplaced() {
+    settingsDialog.close();
+    ready = false;
+    setBudgetDraftOwner(null);
+    recordedRuleSeed = null;
+    importedBatch = '';
+    resetImportReceipt();
+    onboarding = null;
+    sources = [];
+    catalog = { categories: [], labels: [], setup_complete: true };
+    notice = 'Account data restored.';
+    await tick();
+    await bootstrap();
+    await tick();
+    document.getElementById('coinz-main')?.focus();
+  }
   let palette = $state<Palette>(defaultPalette);
   function choosePalette(value: Palette) {
     palette = value;
@@ -359,7 +381,35 @@
     }
   }
 
+  function entryShortcut(event: KeyboardEvent) {
+    if (
+      event.key !== 'F2' ||
+      !event.shiftKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.repeat ||
+      (view !== 'home' && view !== 'entries') ||
+      importOpen ||
+      entryOpen ||
+      userMenu?.open ||
+      document.querySelector('dialog[open], [role="dialog"]:not([hidden])') ||
+      (event.target instanceof HTMLElement &&
+        (event.target.isContentEditable ||
+          event.target.closest('input, textarea, select, [role="textbox"], [role="combobox"]')))
+    )
+      return;
+    const trigger = document.getElementById('add-transaction');
+    if (!(trigger instanceof HTMLButtonElement) || trigger.disabled) return;
+    event.preventDefault();
+    trigger.focus();
+    openEntry();
+  }
+
   function openEntry() {
+    notice = '';
     entryOpen = true;
   }
 
@@ -377,6 +427,7 @@
 </script>
 
 <svelte:window
+  onkeydown={entryShortcut}
   onpointerdown={(event) => {
     if (userMenu?.open && event.target instanceof Node && !userMenu.contains(event.target))
       userMenu.open = false;
@@ -509,6 +560,7 @@
             class="button quiet"
             onclick={() => {
               if (userMenu) userMenu.open = false;
+              settingsOpen = true;
               settingsDialog.showModal();
             }}
           >
@@ -635,8 +687,20 @@
                 <button class="button" disabled={importRemovalBusy} onclick={openImport}>
                   Import CSV
                 </button>
-                <button class="button primary" disabled={importRemovalBusy} onclick={openEntry}>
+                <button
+                  id="add-transaction"
+                  aria-keyshortcuts={view === 'entries' ? 'Shift+F2' : undefined}
+                  class="button primary"
+                  disabled={importRemovalBusy}
+                  onclick={openEntry}
+                >
                   <span aria-hidden="true">+</span> Add transaction
+                  <kbd
+                    aria-hidden="true"
+                    style:visibility={view === 'entries' ? 'visible' : 'hidden'}
+                  >
+                    Shift+F2
+                  </kbd>
                 </button>
               </div>
             </div>
@@ -660,7 +724,10 @@
           {/if}
         </div>
         {#if error}<div class="error banner" role="alert">
-            {error}<button class="button quiet" onclick={loadData} disabled={loading}>Retry</button>
+            {#if notice === 'Transaction recorded.'}Saved, but the page could not refresh.
+            {/if}{error}<button class="button quiet" onclick={loadData} disabled={loading}>
+              Retry
+            </button>
           </div>{/if}
         {#if notice}<p class="notice" role="status">
             {notice}
@@ -716,6 +783,7 @@
             onunauthorized={sessionExpired}
           />
         {:else if view === 'home'}<Dashboard
+            bind:reportFailed
             onunauthorized={sessionExpired}
             {refresh}
             {catalog}
@@ -729,6 +797,7 @@
           />
         {:else if view === 'budgets'}<Budgets owner={user.id} onunauthorized={sessionExpired} />
         {:else if view === 'entries'}<EntriesWorkspace
+            bind:reportFailed
             onunauthorized={sessionExpired}
             {sources}
             {catalog}
@@ -760,6 +829,7 @@
     onsourcecreated={addTransactionSource}
     oncatalogchanged={reloadCatalog}
     onunauthorized={sessionExpired}
+    refreshFailed={Boolean(error) || reportFailed}
     onrecorded={recordedEntry}
     onclose={() => (entryOpen = false)}
   />
@@ -793,18 +863,28 @@
   </dialog>
 {/if}
 
-<dialog bind:this={settingsDialog} class="settings-panel" aria-labelledby="settings-title">
+<dialog
+  oncancel={(event) => {
+    if (backupBusy) event.preventDefault();
+  }}
+  onclose={() => (settingsOpen = false)}
+  bind:this={settingsDialog}
+  class="settings-panel"
+  aria-labelledby="settings-title"
+>
   <div class="dialog-heading">
     <h2 id="settings-title">Settings</h2>
     <button
       type="button"
       class="button quiet"
       onclick={() => settingsDialog.close()}
+      disabled={backupBusy}
       aria-label="Close settings"
     >
       Close
     </button>
   </div>
+  <p class="muted">{import.meta.env.VITE_COINZ_BUILD}</p>
   <h3>Appearance</h3>
   <div class="palette-setting">
     <PaletteSelect value={palette} onchange={choosePalette} />
@@ -817,8 +897,19 @@
     />Always show selection controls
   </label>
   <p class="muted">Otherwise controls appear on hover or focus. Touch screens always show them.</p>
-  {#key user?.id}
+  {#key settingsOpen ? user?.id : null}
+    {#if user && settingsOpen}
+      <AccountBackup
+        username={user.username}
+        disabled={importOpen || settingsBusy || importRemovalBusy}
+        bind:busy={backupBusy}
+        onreplaced={accountReplaced}
+        onunauthorized={sessionExpired}
+      />
+    {/if}
     <SettingsPortability
+      bind:busy={settingsBusy}
+      disabled={backupBusy}
       importInProgress={importOpen}
       onrestored={loadData}
       onunauthorized={sessionExpired}

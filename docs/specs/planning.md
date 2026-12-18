@@ -27,9 +27,8 @@ The backend calculates exact integer cents:
 Unbudgeted and Uncategorized expenses still reduce both overall spending-room
 figures and are shown separately. Income is never silently netted against a
 category's expenses. Labels do not multiply actuals. Savings is a planned
-reservation, not a recorded expense or proof of money saved. Transfers between
-one's own accounts must be excluded from ordinary income/expenses; dedicated
-transfer/refund handling remains outside this slice. These monthly calculations
+reservation, not a recorded expense or proof of money saved. The [transfer and refund rules](manual-ledger.md#transfers-and-refunds)
+apply to budget actuals at the same cutoff. Neither transfers nor refunds are eligible receipts. These monthly calculations
 are not bank balances or assurances of available cash.
 
 ## Expected income and matching
@@ -127,12 +126,13 @@ month to a new draft carries the €2,400 assumption without the receipt.
   transaction_ids}]`. New expected items use null/omitted IDs. Existing IDs must
   belong to this user and month. Amounts are exact nonnegative EUR with at most
   two decimals; reads return integer-cent strings. At most 500 category targets,
-  100 income items and 500 links per item are accepted.
+  100 income items and 500 links per item are accepted. The monthly plan route
+  accepts up to 4 MiB of JSON, including receipt IDs.
 - Derived differences use exact i128 cents strings; persisted amounts and each
   independently summed amount use checked i64 cents. Ownership and category kind
   also have composite foreign keys. Cookie writes require CSRF/Origin validation.
 
-Integration cases in `backend/tests/ledger.rs` cover unset/zero, savings, partial
+Integration cases in `backend/tests/ledger/budgets.rs` cover unset/zero, savings, partial
 and completed receipts, unbudgeted spending, cutoff dates, year comparisons,
 foreign targets/receipts, duplicate matching, rollback, stale saves and deletion
 reviews, archive behavior and edited receipt lifecycle. The desktop/phone journey

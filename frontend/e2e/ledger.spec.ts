@@ -36,7 +36,7 @@ async function add(
   await dialog.getByLabel('Amount').fill(amount);
   await dialog.getByLabel('Description').fill(description);
   await dialog.getByLabel('Date', { exact: true }).fill(date);
-  await dialog.getByRole('button', { name: 'Record transaction', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).not.toBeVisible();
 }
 async function reviewExample(dialog: Locator) {
@@ -767,7 +767,7 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await dialog.getByLabel('New source name').fill(source);
   await dialog.getByRole('button', { name: 'Create import source', exact: true }).click();
   const csv =
-    'Booking date;Value;Booking detail;Counterparty;ID\n03.11.2026;-1.234,56;Order 123;Example Cafe;a\n04.11.2026;2,01; ; ;b\n';
+    'Booking date;Value;Booking detail;Counterparty;ID;Group\n03.11.2026;-1.234,56;Order 123;Example Cafe;a;Unmapped fixture\n04.11.2026;2,01; ; ;b;\n';
   const upload = { name: 'synthetic-profile.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) };
   await dialog.getByLabel('CSV file').setInputFiles(upload);
   await expect(dialog.getByLabel('Import profile', { exact: true })).toBeEnabled();
@@ -785,6 +785,7 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await expect(dialog.getByText(/All three fields mapped/)).toBeVisible();
   await expect(dialog.getByText('Example Cafe — Order 123', { exact: true })).toBeVisible();
   await dialog.getByLabel('External transaction ID (optional)').selectOption('ID');
+  await dialog.getByLabel('Category column (optional)').selectOption('Group');
   const profileName = `Guided profile ${info.project.name}`;
   await dialog.getByLabel('Profile name', { exact: true }).fill(profileName);
   await expect(
@@ -818,6 +819,12 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await dialog
     .getByRole('checkbox', { name: 'Include Synthetic reimbursement', exact: true })
     .check();
+  await expect(dialog.getByText(/Unknown or archived/)).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Import 2 entries', exact: true }),
+  ).toBeDisabled();
+  await dialog.getByRole('button', { name: /Change category for Example Cafe/ }).click();
+  await dialog.getByRole('button', { name: 'Uncategorized', exact: true }).click();
   await dialog.getByRole('button', { name: 'Example Cafe — Order 123', exact: true }).click();
   await dialog.getByLabel('Description', { exact: true }).fill('Lunch with Sam');
   await dialog.getByRole('button', { name: 'Save description', exact: true }).click();
@@ -1337,4 +1344,32 @@ test('import confirmation leads to protected removal and a fresh import', async 
   await expect(
     workspace.getByText('All 3 entries in this file are already imported.', { exact: false }),
   ).toBeVisible();
+});
+
+test('a later partial refund produces negative spending without percentage shares', async ({
+  page,
+}, info) => {
+  await login(page, info.project.name + '-refund');
+  await add(page, 'Returned winter coat', '80', '2001-01-05');
+  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
+  await dialog.getByRole('radio', { name: 'Income' }).check();
+  await dialog.getByLabel('Amount').fill('12.34');
+  await dialog.getByLabel('Description').fill('Refund for damaged lining');
+  await dialog.getByText('Link as a refund', { exact: true }).click();
+  await dialog.getByLabel('Find a purchase').fill('winter coat');
+  const purchase = dialog.getByRole('button', { name: /Returned winter coat/ });
+  await expect(purchase).toBeVisible();
+  await page.screenshot({ path: info.outputPath('purchase-picker.png') });
+  await purchase.click();
+  await expect(dialog.getByRole('region', { name: 'Linked refund' })).toContainText(
+    'Returned winter coat',
+  );
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const split = page.getByRole('region', { name: /spending split/ });
+  await expect(split).toContainText('−€12.34 spending after refunds');
+  await expect(split).toContainText('Percentage shares are unavailable');
+  await split.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('signed-spending.png') });
 });

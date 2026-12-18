@@ -42,6 +42,9 @@
   let showTargets = $derived(
     mode === 'category' && months.some((point) => point.category_target_cents != null),
   );
+  const hasCredits = $derived(
+    months.some((point) => series.some((s) => BigInt(point[s.key]) < 0n)),
+  );
   let maximum = $derived.by(() => {
     let highest = 0n;
     for (const point of months) {
@@ -97,7 +100,11 @@
   {#if mode === 'income_expenses'}
     <p class="muted chart-instruction">Select a bar to see that month’s budget comparison.</p>
   {/if}
-  {#if maximum > 0n || mode === 'category'}
+  {#if hasCredits}<p class="muted">
+      Refunds exceed purchases in some months. Negative spending is shown as a signed amount below
+      the bars.
+    </p>{/if}
+  {#if hasCredits || maximum > 0n || mode === 'category'}
     <p class="muted chart-scroll-hint">Scroll for more months</p>
     <div class="trend-plot">
       <div class="trend-axis" aria-hidden="true">
@@ -125,7 +132,7 @@
               <div class="trend-bars">
                 {#each series as s (s.key)}
                   {@const amount = money(point[s.key])}
-                  {@const recordedHeight = barPercent(point[s.key], scale.top)}
+                  {@const recordedHeight = Math.max(0, barPercent(point[s.key], scale.top))}
                   {@const height = `${recordedHeight}%`}
                   {@const status = monthStatus(point.month, today)}
                   {@const description = `${s.name}, ${mode === 'category' ? categoryName + ', ' : ''}${monthLabel(point.month)}: ${amount}${status ? ', ' + status : ''}.`}
@@ -170,6 +177,11 @@
                 {/each}
               </div>
               <span class="trend-month-name">{monthLabel(point.month)}</span>
+              {#if mode === 'income_expenses' && BigInt(point.spending_cents) < 0n}<a
+                  href={resolve(path(point.month, 'spending'))}
+                >
+                  {money(point.spending_cents)}
+                </a>{/if}
               <span class="trend-month-status">{monthStatus(point.month, today)}</span>
             </div>
           {/each}

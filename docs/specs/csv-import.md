@@ -1,8 +1,7 @@
 # CSV import and duplicate review
 
 Status: implemented; current verification limits are in the
-[development guide](../development.md#verification-status). The checked-in examples are wholly synthetic,
-not N26 or Erste format samples. This extends the [manual ledger](manual-ledger.md)
+[development guide](../development.md#verification-status). The checked-in examples use a synthetic layout. This extends the [manual ledger](manual-ledger.md)
 with preview, duplicate protection and atomic import.
 [Import profiles](import-profiles.md) define the implemented reusable mapping flow.
 
@@ -50,8 +49,7 @@ without a profile, headers must appear in the listed order. Profile-based import
 are limited to 200 characters. Record numbers begin at 2 after the header and
 count CSV records, including quoted multiline fields.
 
-The examples intentionally contain ordinary income and expenses only. Transfers
-and refunds require explicit behavior before a bank adapter is released; do not
+The examples intentionally contain ordinary income and expenses only. Mark [transfers and refunds](manual-ledger.md#transfers-and-refunds) after import. Do not
 infer them from descriptions or claim arbitrary bank exports are supported.
 Labels are added to imported entries through a subsequent organization slice,
 not embedded into this initial CSV contract.
@@ -76,7 +74,9 @@ not embedded into this initial CSV contract.
   not proof of duplication. Let the user keep a separate purchase or explicitly
   match an existing entry; unresolved selected candidates block commit. Offer up to 20
   candidate transactions in the same source or without a source, plus entries
-  whose provenance already belongs to the selected source. Identical ID-less
+  whose provenance already belongs to the selected source. When a 21st match
+  exists, `more_candidates` is true. Show “more than 20” and keep review
+  explicit. Only the displayed choices are valid match targets. Identical ID-less
   rows within one file still require keep/match review or exclusion for later.
   If identical valid rows mix blank and stable IDs, the blank-ID rows require
   review regardless of their position in the file; rows with distinct stable IDs
@@ -244,7 +244,7 @@ regression examples. The public expanded demo is tested separately through rules
 all three monthly reports, duplicate coffees, exact repeats, overlap and isolation.
 
 Parser regression coverage is in `backend/src/imports/parse.rs`; temporary
-SQLite/API scenarios are in `backend/tests/ledger.rs`, including edits/deletion,
+SQLite/API scenarios are in `backend/tests/ledger/imports.rs`, including edits/deletion,
 manual matching, conflicts, mixed blank/stable IDs in either order, selected-row
 exclusions, atomic rollback, CSRF, two-user isolation, request limits, and concurrent
 submissions. `frontend/tests/import-selection.test.ts` covers exact selected totals,
@@ -255,7 +255,7 @@ No private exports or running private app are needed.
 
 ## Deferred
 
-Bank-specific adapters, Excel, transfer/refund treatment, and richer reports
+Bank-specific adapters, Excel, automatic transfer/refund detection and richer reports
 remain separate work. [Local labeling rules](labeling-rules.md) are implemented. YAML profile sharing is deferred in the profile spec.
 
 ## Imports without a source

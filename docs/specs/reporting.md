@@ -172,8 +172,11 @@ spending appears immediately. Overview shows the
 number of active categories without spending, including income-only categories,
 and uses two columns for the bars where space permits.
 
-Spending means negative recorded entries, shown as positive magnitudes. Income
-does not offset it. Uncategorized is a fallback bucket; archived categories
+Spending includes expenses less [linked refunds](manual-ledger.md#transfers-and-refunds).
+It can be negative. Internal transfers and ordinary income never enter this figure.
+When any bucket is negative or the total is zero, show signed amounts without
+percentage shares. Average splits round the signed total to nearest cents
+(half away from zero) and distribute the remaining cents by largest remainder. Uncategorized is a fallback bucket; archived categories
 remain included and marked Archived. Label overlap never multiplies amounts.
 All bucket amounts sum exactly to the monthly spending total from the same read
 snapshot. Shares are rounded to one decimal using integer arithmetic and may sum
@@ -209,8 +212,8 @@ Oldest first reverses each key. Highest amount first sorts by absolute amount
 with newest-first tie breaks, so a −€120 expense sorts ahead of +€80 income.
 Changing sort returns to page one.
 
-Entry type defaults to All; Expenses selects negative entries and Income selects
-positive entries. Its segmented control sits beside the compact Categories and
+Entry type defaults to All, including transfers. Expenses selects purchases
+and linked refunds. Income selects ordinary credits only. Its segmented control sits beside the compact Categories and
 Labels pickers below period/search controls. It combines with period, search, categories and labels,
 resets pagination on change, and scopes both the rows and all-result totals.
 Initial URL parameters `category_ids`, `uncategorized`, and `entry_type` restore
@@ -248,8 +251,8 @@ and its totals. Clear import filter returns to the other selected filters.
   `months` with the same totals, `latest` (five), `latest_date`, and `latest_import`.
   `spending_categories` contains the selected month's nonempty buckets, descending
   by spending with case-insensitive name tie-breaking. Each has nullable `category`
-  (the catalog item; null means Uncategorized), positive `spending_cents` string,
-  `entry_count`, and one-decimal `share_percent` string.
+  (the catalog item; null means Uncategorized), signed `spending_cents` string,
+  `entry_count`, and one-decimal `share_percent` string or null when undefined.
 - Reads are session-owned and use one SQLite snapshot per response. Financial
   aggregation remains exact checked integer arithmetic on the backend.
 - `GET /api/insights/trends?year=YYYY&category_id=…` returns
@@ -270,7 +273,7 @@ spending is €2,024.03; November is €1,063.79. A five-row API page must still
 16 matches and €2,024.03. November's inclusive range excludes October. Another
 user's entries affect none of these figures. Invalid/reversed dates are rejected.
 
-`backend/tests/ledger.rs` covers those cases, literal search, page separation,
+`backend/tests/ledger/reports.rs` covers those cases, literal search, page separation,
 dashboard year/month totals and the supported maximum year. The desktop/phone
 journeys in `frontend/e2e/ledger.spec.ts` cover navigation, filters, pagination,
 editing, selection reset, month-picker navigation/keyboard/boundaries and screenshots.

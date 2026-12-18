@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RefundPicker from './RefundPicker.svelte';
   import { beforeNavigate } from '$app/navigation';
   import { onMount, tick, untrack } from 'svelte';
   import { api, ApiError, type Source, type Transaction } from '#lib/api.ts';
@@ -19,6 +20,7 @@
     onsourcecreated,
     oncatalogchanged,
     onunauthorized,
+    refreshFailed = false,
     onrecorded,
     onclose,
   }: {
@@ -29,12 +31,15 @@
     onsourcecreated: (source: Source) => void;
     oncatalogchanged: () => Promise<void>;
     onunauthorized: () => void;
+    refreshFailed?: boolean;
     onrecorded?: (seed: RuleSeed) => void;
     onclose: (saved: boolean) => void;
   } = $props();
 
   type Kind = 'expense' | 'income';
   type FieldChange =
+    | { field: 'refund'; value: string | null }
+    | { field: 'transfer'; value: boolean }
     | { field: 'description' | 'date'; value: string }
     | { field: 'amount'; value: string; kind: Kind }
     | { field: 'source'; value: string | null };
@@ -42,6 +47,8 @@
   function draftFor(entry?: Transaction) {
     const kind: Kind = entry && BigInt(entry.amount_cents) > 0n ? 'income' : 'expense';
     return {
+      purchase: entry?.purchase_id ?? '',
+      transfer: entry?.is_transfer ?? false,
       description: entry?.description ?? '',
       date: entry?.date ?? localDate(),
       amount: entry ? amountInput(entry.amount_cents) : '',
@@ -52,9 +59,12 @@
     };
   }
 
-  const original = untrack(() => draftFor(entry));
-  let draft = $state({ ...original, labels: [...original.labels] });
-  let sourceOpen = $state(Boolean(original.source));
+  const initial = untrack(() => draftFor(entry));
+  let original = $state.raw(initial);
+  let amountInputElement: HTMLInputElement;
+  let recordedCount = $state(0);
+  let draft = $state({ ...initial, labels: [...initial.labels] });
+  let sourceOpen = $state(Boolean(initial.source));
   let dialog: HTMLDialogElement;
   let heading: HTMLHeadingElement;
   let resumeTarget: HTMLElement | null;
@@ -82,6 +92,10 @@
   const draftLabels = $derived(catalog.labels.filter((item) => draft.labels.includes(item.id)));
   const changes = $derived.by(() => {
     const fields: FieldChange[] = [];
+    if (draft.purchase !== original.purchase)
+      fields.push({ field: 'refund', value: draft.purchase || null });
+    if (draft.transfer !== original.transfer)
+      fields.push({ field: 'transfer', value: draft.transfer });
     if (draft.description !== original.description)
       fields.push({ field: 'description', value: draft.description });
     if (draft.date !== original.date) fields.push({ field: 'date', value: draft.date });
@@ -104,7 +118,7 @@
   );
 
   $effect(() => {
-    if (entry) return;
+    if (entry || draft.purchase || draft.transfer) return;
     void refresh;
     const description = draft.description.trim();
     const source = draft.source;
@@ -152,7 +166,8 @@
 
   onMount(() => {
     dialog.showModal();
-    heading.focus();
+    if (entry) heading.focus();
+    else amountInputElement.focus();
   });
 
   beforeNavigate(({ cancel, willUnload }) => {
@@ -232,18 +247,19 @@
   async function save(event: SubmitEvent) {
     event.preventDefault();
     if ((entry && !dirty) || saving || confirming || creatingSource || classificationBusy) return;
+    const repeat = !entry && event.submitter?.getAttribute('value') === 'repeat';
     saving = true;
     error = '';
     const seed = {
       description: draft.description.trim(),
-      category_id: draft.category || null,
+      category_id: draft.purchase ? null : draft.category || null,
       label_ids: [...draft.labels],
     };
     try {
       if (entry) {
         await api(`/transactions/${entry.id}`, 'PATCH', {
           changes,
-          category,
+          category: draft.purchase ? undefined : category,
           add_label_ids: addedLabels,
           remove_label_ids: removedLabels,
         });
@@ -254,6 +270,8 @@
           date: draft.date,
           amount: draft.amount,
           kind: draft.kind,
+          is_transfer: draft.transfer,
+          purchase_id: draft.purchase || null,
         });
       }
     } catch (cause) {
@@ -261,6 +279,18 @@
       saving = false;
       await tick();
       formError?.focus();
+      return;
+    }
+    if (repeat) {
+      original = { ...draftFor(), date: draft.date };
+      draft = { ...original, labels: [] };
+      categoryManual = labelsManual = sourceOpen = false;
+      createdNotice = '';
+      recordedCount++;
+      saving = false;
+      onrecorded?.(seed);
+      await tick();
+      amountInputElement.focus();
       return;
     }
     close(true);
@@ -298,15 +328,25 @@
       </button>
     </div>
 
+    <div role="status" class="receipt">
+      {#if recordedCount}{recordedCount === 1
+          ? 'Transaction recorded.'
+          : `${recordedCount} transactions recorded.`} Ready for another.{/if}
+    </div>
+    {#if recordedCount && refreshFailed}<p class="error" role="alert">
+        Saved, but the page could not refresh. Close and retry the refresh.
+      </p>{/if}
     <fieldset class="transaction-fields" disabled={saving || confirming || creatingBusy}>
-      <div class="kind-selector" aria-label="Transaction type">
-        <label class:chosen={draft.kind === 'expense'}>
-          <input type="radio" name="kind" value="expense" bind:group={draft.kind} />Expense
-        </label>
-        <label class:chosen={draft.kind === 'income'}>
-          <input type="radio" name="kind" value="income" bind:group={draft.kind} />Income
-        </label>
-      </div>
+      <label>
+        Amount (€)<input
+          bind:this={amountInputElement}
+          bind:value={draft.amount}
+          inputmode="decimal"
+          placeholder="0.00"
+          maxlength="30"
+          required
+        />
+      </label>
       <label>
         Description<input
           bind:value={draft.description}
@@ -315,26 +355,18 @@
           required
         />
       </label>
-      <div class="form-row">
-        <label>
-          Amount (€)<input
-            bind:value={draft.amount}
-            inputmode="decimal"
-            placeholder="0.00"
-            maxlength="30"
-            required
-          />
-        </label>
-        <label>
-          Date<input
-            type="date"
-            bind:value={draft.date}
-            min="0001-01-01"
-            max="9999-12-31"
-            required
-          />
-        </label>
-      </div>
+      {#if draft.purchase}<p>Refund received</p>{:else}
+        <div class="kind-selector" aria-label="Transaction type">
+          <label class:chosen={draft.kind === 'expense'}>
+            <input type="radio" name="kind" value="expense" bind:group={draft.kind} />Expense
+          </label>
+          <label class:chosen={draft.kind === 'income'}>
+            <input type="radio" name="kind" value="income" bind:group={draft.kind} />Income
+          </label>
+        </div>{/if}
+      <label>
+        Date<input type="date" bind:value={draft.date} min="0001-01-01" max="9999-12-31" required />
+      </label>
 
       {#if suggestions?.matched_rules.length}
         <section class="rule-suggestions" aria-label="Rule suggestions">
@@ -349,20 +381,46 @@
           {suggestionError} You can still record this entry manually.
         </p>{/if}
 
-      <ClassificationEditor
-        {catalog}
-        category={draftCategory}
-        labels={draftLabels}
-        retainedCategoryId={original.category}
-        retainedLabelIds={original.labels}
-        name="this entry"
-        idPrefix="transaction-form"
-        disabled={saving || confirming || creatingSource}
-        onchange={classify}
-        {oncatalogchanged}
-        onbusy={(value) => (classificationBusy = value)}
-      />
+      {#key recordedCount}
+        {#if draft.kind === 'income' && !draft.transfer}
+          <RefundPicker
+            {entry}
+            date={draft.date}
+            selected={draft.purchase}
+            onchange={(id) => (draft.purchase = id)}
+            {onunauthorized}
+          />
+        {/if}
+        {#key draft.purchase}
+          <ClassificationEditor
+            categoryLocked={!!draft.purchase || !!entry?.purchase_id}
+            categoryFallback={draft.purchase
+              ? 'Purchase category'
+              : entry?.purchase_id
+                ? 'Previous category'
+                : 'Uncategorized'}
+            {catalog}
+            category={draft.purchase || entry?.purchase_id ? null : draftCategory}
+            labels={draftLabels}
+            retainedCategoryId={original.category}
+            retainedLabelIds={original.labels}
+            name="this entry"
+            idPrefix="transaction-form"
+            disabled={saving || confirming || creatingSource}
+            onchange={classify}
+            {oncatalogchanged}
+            onbusy={(value) => (classificationBusy = value)}
+          />
+        {/key}
+      {/key}
 
+      {#if !draft.purchase}<label class="transfer">
+          <input type="checkbox" bind:checked={draft.transfer} />Internal transfer
+        </label>{/if}
+      {#if draft.transfer}<p class="form-help">
+          Only this entry is excluded from income, spending, net and budgets. Mark the other side
+          separately.
+        </p>{/if}
       <details bind:open={sourceOpen}>
         <summary
           onclick={(event) => {
@@ -455,13 +513,36 @@
         class="button primary full"
         disabled={(entry && !dirty) || saving || creatingSource || classificationBusy}
       >
-        {saving ? 'Saving…' : entry ? 'Save changes' : 'Record transaction'}
+        {saving ? 'Saving…' : entry ? 'Save changes' : 'Save'}
       </button>
+      {#if !entry}
+        <button
+          class="button full"
+          type="submit"
+          value="repeat"
+          disabled={saving || creatingSource || classificationBusy}
+        >
+          Save and add another
+        </button>
+      {/if}
     {/if}
   </form>
 </dialog>
 
 <style>
+  .transfer {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 44px;
+  }
+  .transfer input {
+    width: 1.2rem;
+    min-height: 1.2rem;
+  }
+  .receipt:empty {
+    display: none;
+  }
   #editing-transaction {
     margin: 0.3rem 0 0;
     overflow-wrap: anywhere;

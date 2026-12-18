@@ -12,6 +12,13 @@ Users are created locally with `create-user`; there is no public signup. Usernam
 are normalized to lowercase ASCII letters/numbers plus dot, underscore, or hyphen,
 1–80 characters. Passwords contain 12–128 characters and are Argon2id-hashed.
 
+The local operator can use [reset-password](../deployment.md#local-password-reset).
+It applies the same password policy and atomically changes the password hash
+and account session version. Previously issued sessions fail authentication on
+their next protected request. Login uses the version read with the verified hash.
+The session endpoint clears a revoked session and returns a fresh anonymous
+CSRF token. Other users and the account's data are unaffected.
+
 Sessions are stored in SQLite and use an opaque HttpOnly, SameSite=Strict cookie,
 with seven-day inactivity expiry. Login rotates the session ID and CSRF token;
 logout invalidates the session. Unauthorized feature reads return the interface to
@@ -24,10 +31,27 @@ summary responses never include another user's data. Cookie-authenticated writes
 including login/logout, require the CSRF token obtained from the session endpoint.
 An Origin header, if supplied, must match the configured browser origin.
 
+## Local account administration
+
+The [operator commands](../deployment.md#local-account-administration) are
+CLI-only. Listing returns usernames without credentials or financial details.
+Reset and deletion show the target, scope, counts and backup reminder before
+requiring an exact username. Missing, mismatched or stale confirmation leaves
+the account unchanged. Both operations revoke all sessions for that login and
+atomically remove its entries, links, classifications, rules, sources, import
+history and evidence, plans, receipt associations and setup progress. Other
+accounts and browser-local preferences are unaffected.
+
+Reset retains the username and password. Signing in starts onboarding again.
+A previously imported file is eligible for a fresh import. Deletion also
+removes the login. Recreating the same username never restores old sessions.
+[Account tests](../../backend/tests/ledger/accounts.rs) cover both operations,
+including an intervening edit and rollback on a failed final delete.
+
 ## Optional sources and exact amounts
 
 A source has an owned ID, a trimmed name of 1–80 characters, and a latest entry date
-when known. It identifies provenance such as N26, Erste, cash, or a distinct export
+when known. It identifies provenance such as cash, a card, or a distinct bank export
 stream. Creating a source requires no balance. Source names are not unique and are
 not identity keys for deduplication. Source editing/deletion is not implemented.
 
@@ -63,14 +87,46 @@ Identical legitimate purchases are allowed. The UI prevents repeated submission
 while saving; content-based matching/deduplication is a separate import feature.
 
 The [Dashboard and Entries spec](reporting.md) owns screen navigation, period
-filters, pagination, and reported totals. Income sums positive amounts, spending
-is the positive magnitude of expenses, and net is income minus spending.
+filters, pagination, and reported totals. Ordinary credits are income and debits are spending. Apply the exceptions below
+before calculating net as income minus spending.
 No balance observation affects these totals. The legacy `/transactions` and
 `/summary` API reads retain monthly/source filtering, defaulting to the server's
 UTC month when omitted. New screens send explicit date/month bounds.
 
-Dedicated transfer/refund types remain deferred. Ordinary income/expense entries
-keep their entered meaning; the app does not infer a transfer or linked refund.
+## Transfers and refunds
+
+Implemented. Existing entries retain their original meaning. Use Add or Edit
+to mark **Internal transfer** for either direction. For a received amount,
+choose Income, then **Link as a refund** and find a purchase by description.
+Edit a refund to unlink it. This restores its ordinary income treatment and
+previous category. Labels and source remain independent.
+
+- Each refund is positive and links to one owned, non-transfer expense dated
+  on or before the refund. Multiple partial refunds are allowed up to the
+  original amount in total. The current purchase category applies, including
+  subsequent changes or Uncategorized. Edit the purchase to change it.
+- Unlink before deleting either entry (including bulk or batch removal), marking
+  a linked leg as a transfer or making an edit that would invalidate the link.
+  Release expected-income links in Budget before changing treatment. Marking or
+  linking advances edit revisions for batch protection. Import matching still
+  uses the original evidence. Reimporting never resets treatment.
+- POST accepts optional `is_transfer` and `purchase_id`. PATCH fields `transfer`
+  and `refund` take a boolean and a purchase ID (null to unlink) respectively.
+  The ledger returns both fields. Search eligible expenses with
+  `entry_type=purchase` and an inclusive end date. Commit revalidates ownership,
+  dates, roles and totals under the write lock. See [integration tests](../../backend/tests/ledger/treatments.rs).
+
+- An internal transfer stays in the ledger. Exclude each marked leg from income,
+  spending, net and budget actuals, even when only one side was imported.
+- A linked refund reduces spending in the original purchase category on the
+  refund date. It does not count as income or satisfy an expected-income item.
+  Apply the usual report dates and budget cutoff to the refund itself.
+- For a €100 January clothing purchase refunded in full in February, January
+  clothing spending stays €100. With no other entries, February clothing
+  spending is −€100, income is €0 and net is +€100. Across both months the
+  purchase and refund cancel out.
+- Automatic matching is deferred. Never infer either treatment from a description
+  or silently reinterpret historical entries.
 
 ## Direct editing, selection, and provenance
 
@@ -86,7 +142,23 @@ a short name form inside the source disclosure. Creating any of these items
 makes it available immediately and selects it in the draft. Discarding the draft
 leaves the new item available for future transactions.
 
-Record transaction or Save changes applies the draft as one atomic write.
+On Overview (Month) and Ledger, **Shift+F2** opens Add transaction. The button
+shows the shortcut on wide screens. Some keyboards also need Fn. Ignore repeats,
+composition, editable controls, open dialogs, the user menu and the import workspace.
+Focus starts on Amount. Tab moves to Description, kind, calendar date, optional
+suggestions, classification and source. Enter in a text field saves the entry.
+Save closes and returns keyboard focus to Add transaction. Edit retains its
+heading focus and Save changes action.
+
+**Save and add another** announces a confirmed save, keeps the selected date as
+the new clean baseline and focuses Amount. Reset to a blank expense with no
+source, category, labels or previous suggestions. For example, record a €12.34
+Food purchase labeled Trip from Wallet, then a €5 tea on the same day. Only
+the first has those assignments. Both appear exactly once. A failed refresh
+after success is reported separately and Retry only reads data.
+See the [keyboard journey](../../frontend/e2e/keyboard.spec.ts).
+
+Save or Save changes applies the draft as one atomic write.
 Validation errors leave the draft open. Close or Escape closes a clean dialog.
 A changed draft asks whether to keep editing or discard before closing. Only
 one draft can be open at a time. After editing, focus returns to the pencil, or
@@ -214,8 +286,8 @@ or rewrite existing data. All agent verification uses temporary synthetic databa
 - A bulk deletion containing a missing or foreign ID rolls back the entire set.
   Successful deletion releases linked imports for reimport.
 
-`backend/tests/ledger.rs` covers these API and persistence cases along with session
-rotation, persistence, logout, and CSRF/origin. The expiry policy uses the session
+`backend/tests/ledger/entries.rs` covers entry writes and ownership.
+`backend/tests/ledger/auth.rs` covers session rotation, persistence, logout, and CSRF/origin. The expiry policy uses the session
 library and has not been tested with a simulated clock. `frontend/tests/money.test.ts`
 covers exact display/edit values; `frontend/tests/appearance-period.test.ts` covers
 appearance preference validation and bounded month navigation.

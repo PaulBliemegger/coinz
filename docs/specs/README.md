@@ -14,7 +14,7 @@ screen. Read [product scope](../product.md) for goals and sequencing, and
 | [Categories and labels](classification.md) | Implemented | Single category, optional labels, setup, management, bulk assignment, filters, import drafts and counted deletion; proposed insights |
 | [Local labeling rules](labeling-rules.md) | Implemented | Deterministic rules, suggestions from imports and recorded history, conflicts, historical previews and target lifecycle |
 | [Import history](import-history.md) | Implemented | Batch history and protected cross-period removal |
-| [Data portability](data-portability.md) | CSV and settings JSON implemented | Per-user CSV snapshots, native import review and versioned setup restoration into empty accounts |
+| [Data portability](data-portability.md) | Account backup, CSV and settings JSON implemented | Account replacement, per-user CSV snapshots, native import review and versioned setup restoration into empty accounts |
 | [Monthly budgets](planning.md) | Implemented | Category targets, savings reservations, named expected income, receipt matching, copy and year context |
 
 Implemented means the behavior exists in source; it does not imply completed

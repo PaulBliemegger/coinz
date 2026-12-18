@@ -64,15 +64,15 @@
                 {/if}
               </span>
             </span>
-            <span class="category-bar-track" aria-hidden="true">
-              <span
-                class="category-bar-fill"
-                class:uncategorized={!item.category}
-                style:width={`${item.share_percent}%`}
-                style:background={colorKeys &&
-                  categoryChartColor(item.category?.id ?? 'uncategorized', colorKeys)}
-              ></span>
-            </span>
+            {#if item.share_percent !== null}<span class="category-bar-track" aria-hidden="true">
+                <span
+                  class="category-bar-fill"
+                  class:uncategorized={!item.category}
+                  style:width={`${item.share_percent}%`}
+                  style:background={colorKeys &&
+                    categoryChartColor(item.category?.id ?? 'uncategorized', colorKeys)}
+                ></span>
+              </span>{/if}
             <span class="sr-only">
               View {item.entry_count} spending {item.entry_count === 1 ? 'entry' : 'entries'}.
             </span>

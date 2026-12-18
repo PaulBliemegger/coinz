@@ -106,7 +106,7 @@ Changing entries after review rejects the old token. Removed entries can be
 previewed/imported again; retained entries remain known. Other users cannot list,
 review, or remove this batch.
 
-`backend/tests/ledger.rs` covers these persistence/ownership/CSRF/stale-review cases.
+`backend/tests/ledger/history.rs` covers these persistence/ownership/CSRF/stale-review cases.
 Desktop/phone journeys cover a multi-month 32-entry import, cross-page removal,
 protected edits, explicit inclusion, subset reimport and repeated preview.
 The wrong-file journey imports two additions and matches a manual entry, edits

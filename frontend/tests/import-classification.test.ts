@@ -51,6 +51,10 @@ test('rule refresh preserves explicit category and label choices, including Unca
     conflict: false,
     matched_rules: [],
   };
+  const imported = mergeRuleSuggestions(plan, undefined, 'from-csv');
+  assert.equal(imported.category_id, 'from-csv');
+  assert.deepEqual(imported.label_ids, ['auto']);
+  assert.equal(mergeRuleSuggestions(plan, undefined, null).category_id, null);
   const suggested = mergeRuleSuggestions(plan);
   assert.equal(suggested.category_id, 'suggested');
   const manualCategory = updateClassificationDraft(suggested, {
@@ -64,6 +68,7 @@ test('rule refresh preserves explicit category and label choices, including Unca
   const refreshed = mergeRuleSuggestions(
     { ...plan, category_id: 'other', label_ids: ['auto', 'new'] },
     manualLabels,
+    'from-csv',
   );
   assert.equal(refreshed.category_id, null);
   assert.deepEqual(refreshed.label_ids, []);

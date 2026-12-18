@@ -1,17 +1,20 @@
 <script lang="ts">
   import RestoreSettings from './RestoreSettings.svelte';
   let {
+    busy = $bindable(false),
+    disabled,
     importInProgress,
     onrestored,
     onunauthorized,
     onrestoreentries,
   }: {
+    busy?: boolean;
+    disabled: boolean;
     importInProgress: boolean;
     onrestored: () => Promise<void>;
     onunauthorized: () => void;
     onrestoreentries: () => void;
   } = $props();
-  let busy = $state(false);
 </script>
 
 <section class="settings-portability" aria-labelledby="settings-data-title">
@@ -27,16 +30,23 @@
     <a class="button" href="/api/exports/settings.json" download>Download Settings JSON</a>
     <p>Category and label setup, sources, CSV profiles, rules and budgets.</p>
   </div>
-  <p class="muted">The files exclude logins and original import history.</p>
+  <p class="muted">
+    These files exclude logins, import history, transfer marks and refund links. Use Account backup
+    to preserve them.
+  </p>
   <h4>Restore into a fresh account</h4>
   <p>
     Restore Settings JSON first, then Entry CSV. Settings restore requires an empty account: no
     entries, categories, labels, sources, profiles, rules or budgets. An empty ledger can still
     contain setup.
   </p>
-  <RestoreSettings bind:busy {onrestored} {onunauthorized} />
+  <RestoreSettings {disabled} bind:busy {onrestored} {onunauthorized} />
   <div class="restore-entries">
-    <button class="button" disabled={busy || importInProgress} onclick={onrestoreentries}>
+    <button
+      class="button"
+      disabled={disabled || busy || importInProgress}
+      onclick={onrestoreentries}
+    >
       Restore Entry CSV
     </button>
     {#if importInProgress}

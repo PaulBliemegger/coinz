@@ -8,6 +8,7 @@
   import EntriesList from './EntriesList.svelte';
   import EntryClassificationFilters from './EntryClassificationFilters.svelte';
   let {
+    reportFailed = $bindable(false),
     sources,
     catalog,
     oncatalogchanged,
@@ -25,6 +26,7 @@
     oncatalogchanged: () => Promise<void>;
     onsourcecreated: (source: Source) => void;
     always: boolean;
+    reportFailed?: boolean;
     refresh: number;
     onchanged: (notice: string) => Promise<void>;
   } = $props();
@@ -116,6 +118,7 @@
     let previouslyFocused: Element | null = null;
     loading = path !== loadedQuery;
     error = '';
+    reportFailed = false;
     api<EntriesPage>(`/entries?${path}`)
       .then((result) => {
         if (active) {
@@ -128,7 +131,10 @@
       .catch((cause) => {
         if (active) {
           if (cause instanceof ApiError && cause.status === 401) onunauthorized();
-          else error = cause instanceof Error ? cause.message : 'Could not load entries.';
+          else {
+            reportFailed = true;
+            error = cause instanceof Error ? cause.message : 'Could not load entries.';
+          }
         }
       })
       .finally(async () => {
@@ -270,7 +276,7 @@
         : `${start || 'Beginning'} – ${end || 'Latest'}`} · EUR · Totals cover every matching entry.
 </p>
 {#if error}<p class="error" role="alert">
-    {error} <button class="button" onclick={() => retry++}>Retry</button>
+    Could not refresh Ledger. {error} <button class="button" onclick={() => retry++}>Retry</button>
   </p>
 {:else if loading}<p role="status">Finding the paper trail…</p>
 {:else if data}

@@ -14,6 +14,7 @@
   import { money } from '#lib/money.ts';
   import ImportPatterns from './ImportPatterns.svelte';
   import { importPatterns, type ImportPattern } from './patterns.ts';
+  import ImportSetup from './ImportSetup.svelte';
   import ImportMapping from './ImportMapping.svelte';
   import ImportReviewRow from './ImportReviewRow.svelte';
   import { descriptionHeaders } from './layout.ts';
@@ -54,8 +55,6 @@
   let previewHeading = $state<HTMLHeadingElement>();
   let choices = $state<Source[]>([]);
   let sourceId = $state('');
-  let sourceName = $state('');
-  let newSource = $state(false);
   let file = $state<File | null>(null);
   let csv = $state('');
   let rows = $state<ImportRow[] | null>(null);
@@ -108,7 +107,6 @@
   );
   const reviewing = $derived(rows !== null && !mapping && !viewingFile);
   const allKnown = $derived(!!rows?.length && rows.every((row) => row.status === 'known'));
-  const compatible = $derived(profile !== null && matchedProfiles.includes(profile.id));
   const displayRows = $derived(
     (rows ?? []).map((row) => ({
       ...row,
@@ -182,9 +180,14 @@
   }
   const selection = $derived(importSelection(displayRows, selected, decisions));
   const patterns = $derived(nativeFile ? [] : importPatterns(selection.additions, classifications));
+  function csvCategory(row?: ImportRow) {
+    return row?.csv_category ? (row.csv_category_id ?? null) : undefined;
+  }
   const ruleConflicts = $derived(
     selection.additions.filter(
-      (row) => row.rule_suggestions?.conflict && !classifications[row.record]?.category_confirmed,
+      (row) =>
+        (row.csv_category ? !row.csv_category_id : row.rule_suggestions?.conflict) &&
+        !classifications[row.record]?.category_confirmed,
     ),
   );
   const duplicateRows = $derived(displayRows.filter((row) => row.status === 'review'));
@@ -249,6 +252,7 @@
           layout.date,
           layout.amount,
           ...descriptionHeaders(layout),
+          layout.category,
           layout.external_id,
         ];
         return (
@@ -293,11 +297,12 @@
       classifications = next;
     }
     if (choice === 'keep') {
-      const plan = rows?.find((row) => row.record === record)?.rule_suggestions;
-      if (plan?.matched_rules.length)
+      const row = rows?.find((row) => row.record === record);
+      const plan = row?.rule_suggestions;
+      if (plan && (plan.matched_rules.length || row?.csv_category))
         classifications = {
           ...classifications,
-          [record]: mergeRuleSuggestions(plan, classifications[record]),
+          [record]: mergeRuleSuggestions(plan, classifications[record], csvCategory(row)),
         };
     }
     select(record, choice === 'keep');
@@ -342,7 +347,11 @@
       if (!decisions[record]?.startsWith('match:'))
         classifications = {
           ...classifications,
-          [record]: mergeRuleSuggestions(plan, classifications[record]),
+          [record]: mergeRuleSuggestions(
+            plan,
+            classifications[record],
+            csvCategory(rows?.find((row) => row.record === record)),
+          ),
         };
     } catch (cause) {
       if (generation === reviewGeneration) {
@@ -377,8 +386,15 @@
     descriptions = {};
     classifications = Object.fromEntries(
       result.rows
-        .filter((row) => row.status === 'new' && row.rule_suggestions?.matched_rules.length)
-        .map((row) => [row.record, mergeRuleSuggestions(row.rule_suggestions!)]),
+        .filter(
+          (row) =>
+            row.status === 'new' &&
+            (row.csv_category || row.rule_suggestions?.matched_rules.length),
+        )
+        .map((row) => [
+          row.record,
+          mergeRuleSuggestions(row.rule_suggestions!, undefined, csvCategory(row)),
+        ]),
     );
     discardedClassifications = {};
     bulkAction = '';
@@ -429,26 +445,6 @@
   }
   function fail(cause: unknown) {
     error = cause instanceof Error ? cause.message : 'Could not import this file.';
-  }
-
-  async function createSource(event: SubmitEvent) {
-    event.preventDefault();
-    busy = true;
-    error = '';
-    try {
-      const result = await api<{ id: string }>('/sources', 'POST', { name: sourceName });
-      choices = [
-        ...choices,
-        { id: result.id, name: sourceName.trim(), latest_transaction_date: null },
-      ];
-      sourceId = result.id;
-      newSource = false;
-      sourceName = '';
-    } catch (cause) {
-      fail(cause);
-    } finally {
-      busy = false;
-    }
   }
 
   async function chooseFile(chosen: File | null) {
@@ -652,172 +648,33 @@
         For a bank CSV, choose a reusable layout or map the Date, Amount and Description columns.
       </p>
     {/if}
-    {#if newSource}
-      <form onsubmit={createSource}>
-        <label>
-          New source name<input
-            bind:value={sourceName}
-            required
-            maxlength="80"
-            disabled={working}
-          />
-        </label>
-        <div class="import-actions">
-          <button class="button" disabled={working}>Create import source</button><button
-            type="button"
-            class="button quiet"
-            disabled={working}
-            onclick={() => (newSource = false)}
-          >
-            Cancel source
-          </button>
-        </div>
-      </form>
-    {:else}
-      <form onsubmit={preview}>
-        <label>
-          {restoreEntries ? 'Entry CSV file' : 'CSV file'}<input
-            bind:this={fileInput}
-            type="file"
-            accept=".csv,text/csv"
-            required={!file}
-            disabled={working}
-            onchange={(event) => void chooseFile(event.currentTarget.files?.[0] ?? null)}
-          />
-        </label>
-        {#if file}<p class="muted">Selected file: {file.name}</p>{/if}
-        {#if !nativeFile && !restoreEntries}<details>
-            <summary>Optional source</summary>
-            <label>
-              <span id={`${formId}-source`}>Import source</span><select
-                aria-labelledby={`${formId}-source`}
-                bind:value={sourceId}
-                disabled={working}
-              >
-                <option value="">No source</option>{#each choices as source (source.id)}<option
-                    value={source.id}
-                  >
-                    {source.name}
-                  </option>{/each}
-              </select>
-            </label>
-            <button
-              type="button"
-              class="button quiet"
-              disabled={working}
-              onclick={() => (newSource = true)}
-            >
-              + New source
-            </button>
-          </details>{/if}
-        {#if nativeFile}<p class="notice" role="status">
-            Coinz export detected. Restore saved categories, labels and sources without a profile.
-            Up to 16 MiB and 50,000 entries. Missing names are created; existing setup is retained.
-            Matching keeps the existing entry unchanged.
-          </p>
-        {:else if !restoreEntries}<p class="muted">
-            Up to 256 KiB and 1,000 records. Preview first; nothing is added until you confirm.
-            Sources are optional metadata and hold no bank balance.
-          </p>
-          <label>
-            <span id={`${formId}-profile`}>Import profile</span><select
-              aria-labelledby={`${formId}-profile`}
-              value={profileId}
-              onchange={(event) => chooseProfile(event.currentTarget.value)}
-              disabled={working || loadingProfiles || checkingFile}
-            >
-              <option value="">Create a new profile</option>
-              {#each profiles as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
-            </select>
-          </label>
-          {#if loadingProfiles}<p role="status">Loading profiles…</p>{/if}
-          <button
-            type="button"
-            class="button quiet"
-            disabled={working || loadingProfiles}
-            onclick={loadProfiles}
-          >
-            Reload profiles
-          </button>
-          {#if profile}<p class="muted">
-              Date: {profile.layout.date} · Amount: {profile.layout.amount} · Description: {descriptionHeaders(
-                profile.layout,
-              ).join(' — ')}
-            </p>
-            <button
-              type="button"
-              class="button quiet"
-              disabled={working || !file}
-              onclick={async () => {
-                busy = true;
-                error = '';
-                try {
-                  if (!file || file.size > 256 * 1024)
-                    throw new Error('CSV files must be at most 256 KiB.');
-                  csv = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-                  mapping = true;
-                } catch (cause) {
-                  fail(cause);
-                } finally {
-                  busy = false;
-                }
-              }}
-            >
-              Check column mapping
-            </button>
-            <button
-              type="button"
-              class="button quiet"
-              disabled={working}
-              onclick={() => chooseProfile('')}
-            >
-              Create a new profile
-            </button>
-          {/if}
-          {#if file && !checkingFile && matchedProfiles.length > 1}
-            <p role="status">
-              Matching profiles: {profiles
-                .filter(({ id }) => matchedProfiles.includes(id))
-                .map(({ name }) => name)
-                .join(', ')}. Choose one to review, or create a new profile.
-            </p>
-          {:else if compatible && !checkingFile}
-            <p role="status">
-              The selected profile matches these columns. Review entries to check the interpreted
-              values.
-            </p>
-          {/if}
-          {#if file && profile && !checkingFile && !compatible && !compatibilityError}
-            <p class="error" role="alert">
-              This profile does not match the file. Choose another profile or check column mapping.
-            </p>
-          {/if}
-          {#if compatibilityError}<p class="error" role="alert">{compatibilityError}</p>{/if}
-          <p class="muted">
-            Saved mappings are checked against this file before review. Saved profiles and sources
-            remain if you cancel.
-          </p>
-        {/if}
-        <button
-          class="button primary"
-          disabled={working ||
-            (restoreEntries && !nativeFile) ||
-            (!nativeFile &&
-              (loadingProfiles ||
-                checkingFile ||
-                (!canResume && profile !== null && !compatible))) ||
-            !file}
-        >
-          {busy || checkingFile
-            ? 'Reading…'
-            : canResume
-              ? 'Return to review'
-              : restoreEntries || nativeFile || profile
-                ? 'Review entries'
-                : 'Map columns'}
-        </button>
-      </form>
-    {/if}
+    <ImportSetup
+      bind:fileInput
+      bind:sourceId
+      bind:choices
+      bind:busy
+      bind:error
+      {working}
+      {file}
+      {restoreEntries}
+      {nativeFile}
+      {profiles}
+      {profile}
+      {loadingProfiles}
+      {checkingFile}
+      {matchedProfiles}
+      {compatibilityError}
+      {chooseProfile}
+      {chooseFile}
+      {loadProfiles}
+      {preview}
+      {canResume}
+      onmapping={(text) => {
+        csv = text;
+        mapping = true;
+      }}
+      {fail}
+    />
   {/if}
   {#if rows && !confirmedReceipt}
     <div class="review-body" hidden={!reviewing}>
@@ -1067,7 +924,7 @@
               Finish or cancel pending description changes before importing.
             </p>{/if}
           {#if ruleConflicts.length}<p class="rule-conflict" role="status">
-              Choose a category for {ruleConflicts.length} selected entries with conflicting rules.
+              Choose a category for {ruleConflicts.length} selected entries needing review.
             </p>{/if}
           <div class="selected-totals">
             <div>
@@ -1120,12 +977,12 @@
 
 <style>
   .import-workspace,
-  .import-workspace > form {
+  .import-workspace > :global(form) {
     display: grid;
     min-width: 0;
     gap: 1rem;
   }
-  .import-workspace > form {
+  .import-workspace > :global(form) {
     max-width: 52rem;
   }
   .stages[hidden] {
@@ -1309,7 +1166,7 @@
   summary {
     min-height: 44px;
   }
-  .import-actions {
+  .import-workspace :global(.import-actions) {
     display: flex;
     justify-content: flex-end;
     gap: 0.75rem;
@@ -1319,7 +1176,7 @@
     .import-bottom {
       position: static;
     }
-    .import-actions > :global(button) {
+    .import-workspace :global(.import-actions > button) {
       flex: 1;
     }
   }
