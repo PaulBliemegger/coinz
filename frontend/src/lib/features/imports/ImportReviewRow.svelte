@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLabel } from '#lib/regional.ts';
   import RuleExplanation from '#lib/features/rules/RuleExplanation.svelte';
   import ClassificationEditor from '#lib/features/classification/ClassificationEditor.svelte';
   import type {
@@ -13,8 +14,10 @@
   import { rowSelection } from '#lib/components/selection/row-selection.ts';
   import type { ImportRow } from '#lib/api.ts';
   import { money } from '#lib/money.ts';
+  import { duplicateExplanation } from './duplicate-explanation.ts';
   let {
     row,
+    idMapped,
     catalog,
     oncatalogchanged,
     classification,
@@ -32,6 +35,7 @@
     onediting,
   }: {
     row: ImportRow;
+    idMapped: boolean;
     catalog: ClassificationCatalog;
     oncatalogchanged: () => Promise<void>;
     classification?: ImportClassificationDraft;
@@ -48,9 +52,16 @@
     ondescription: (value: string) => void;
     onediting: (editing: boolean) => void;
   } = $props();
+  const reasonId = $props.id();
   const selectable = $derived(
     !row.description_error &&
       (row.status === 'new' || (row.status === 'review' && choice === 'keep')),
+  );
+  const matchedCandidate = $derived(
+    row.candidates.find((candidate) => choice === `match:${candidate.id}`),
+  );
+  const comparison = $derived(
+    matchedCandidate ?? (row.candidates.length === 1 ? row.candidates[0] : undefined),
   );
   let editing = $state(false);
   let classifying = $state(false);
@@ -100,91 +111,105 @@
     !!row.description_error}
 >
   <SelectionHighlight {selected} />
-  <div class="row-main">
-    <RoundSelection
-      label={`Include ${row.description || 'invalid row'}`}
-      {selected}
-      disabled={blocked || !selectable}
-      {onselect}
-    />
+  <div class:comparison-layout={comparison !== undefined}>
+    <div class="row-main">
+      <RoundSelection
+        label={`Include ${row.description || 'invalid row'}`}
+        {selected}
+        disabled={blocked || !selectable}
+        {onselect}
+      />
 
-    <div>
-      {#if editing}
-        <form
-          class="description-form"
-          onsubmit={(event) => {
-            event.preventDefault();
-            if (!text.trim()) {
-              input?.setCustomValidity('Enter a description before saving.');
-              input?.reportValidity();
-              return;
-            }
-            editing = false;
-            onediting(false);
-            ondescription(text);
-          }}
-          use:escapeToCancel={() => {
-            editing = false;
-            onediting(false);
-            void tick().then(() =>
-              document.getElementById(`import-description-${row.record}`)?.focus(),
-            );
-          }}
-        >
-          <label>
-            Description<input
-              bind:this={input}
-              bind:value={text}
-              oninput={() => input?.setCustomValidity('')}
-              required
-              maxlength="200"
-              disabled={blocked}
-            />
-          </label>
-          <div>
-            <button class="button" disabled={blocked}>Save description</button><button
-              type="button"
-              class="button quiet"
-              onclick={() => {
-                editing = false;
-                onediting(false);
-                void tick().then(() =>
-                  document.getElementById(`import-description-${row.record}`)?.focus(),
-                );
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      {:else if !row.portable && row.status !== 'known' && !choice.startsWith('match:')}
-        <h4>
-          <button
-            id={`import-description-${row.record}`}
-            type="button"
-            class="description-button"
-            disabled={blocked}
-            onclick={edit}
+      <div>
+        {#if comparison}<p class="comparison-label">Import row</p>{/if}
+        {#if editing}
+          <form
+            class="description-form"
+            onsubmit={(event) => {
+              event.preventDefault();
+              if (!text.trim()) {
+                input?.setCustomValidity('Enter a description before saving.');
+                input?.reportValidity();
+                return;
+              }
+              editing = false;
+              onediting(false);
+              ondescription(text);
+            }}
+            use:escapeToCancel={() => {
+              editing = false;
+              onediting(false);
+              void tick().then(() =>
+                document.getElementById(`import-description-${row.record}`)?.focus(),
+              );
+            }}
           >
-            {row.description || 'Add description'}
-          </button>
-        </h4>
-      {:else}<h4>{row.description || 'Original description empty'}</h4>{/if}
-      <p class="muted">{row.date}</p>
-      {#if row.status === 'known'}<span class="badge">Already imported</span>
-      {:else if row.status === 'invalid'}<span class="badge warning">Couldn’t read this entry</span>
-      {:else if row.status === 'conflict'}<span class="badge warning">
-          Conflicting import evidence
-        </span>
-      {:else if row.status === 'review'}<span class="badge" class:warning={!choice}>
-          {choice.startsWith('match:')
-            ? 'Matched to existing entry'
-            : choice === 'keep'
-              ? 'Separate purchase'
-              : 'Possible duplicate'}
-        </span>{/if}
+            <label>
+              Description<input
+                bind:this={input}
+                bind:value={text}
+                oninput={() => input?.setCustomValidity('')}
+                required
+                maxlength="200"
+                disabled={blocked}
+              />
+            </label>
+            <div>
+              <button class="button" disabled={blocked}>Save description</button><button
+                type="button"
+                class="button quiet"
+                onclick={() => {
+                  editing = false;
+                  onediting(false);
+                  void tick().then(() =>
+                    document.getElementById(`import-description-${row.record}`)?.focus(),
+                  );
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        {:else if !row.portable && (row.status === 'new' || row.status === 'review') && !choice.startsWith('match:')}
+          <h4>
+            <button
+              id={`import-description-${row.record}`}
+              type="button"
+              class="description-button"
+              disabled={blocked}
+              onclick={edit}
+            >
+              {row.description || 'Add description'}
+            </button>
+          </h4>
+        {:else}<h4>{row.description || 'Original description empty'}</h4>{/if}
+        <p class="muted">{dateLabel(row.date)}</p>
+        {#if row.status === 'known'}<span class="badge">Already imported</span>
+        {:else if row.status === 'invalid'}<span class="badge warning">
+            Couldn’t read this entry
+          </span>
+        {:else if row.status === 'conflict'}<span class="badge warning">
+            Conflicting import evidence
+          </span>
+        {:else if row.status === 'review'}<span class="badge" class:warning={!choice}>
+            {choice.startsWith('match:')
+              ? 'Matched to existing entry'
+              : choice === 'keep'
+                ? 'Separate purchase'
+                : 'Left for later'}
+          </span>{/if}
+      </div>
+      <span class="amount">
+        {row.amount_cents ? money(row.amount_cents, true) : 'Not validated'}
+      </span>
     </div>
-    <span class="amount">{row.amount_cents ? money(row.amount_cents, true) : 'Not validated'}</span>
+    {#if comparison}
+      <dl class="comparison" data-entry-controls>
+        <dt>Existing entry</dt>
+        <dd>{comparison.description || 'Blank description'}</dd>
+        <dd class="muted">{dateLabel(comparison.date)} · {money(comparison.amount_cents, true)}</dd>
+      </dl>
+    {/if}
   </div>
   {#if row.portable}
     <p class="muted">
@@ -192,6 +217,14 @@
         'None'} · Source: {row.portable.source || 'No source'}
     </p>
   {:else if selectable}
+    {#if row.csv_category}
+      <p class:rule-conflict={!row.csv_category_id && !classification?.category_confirmed}>
+        CSV category “{row.csv_category}”.
+        {#if classification?.category_confirmed}Your choice takes priority.
+        {:else if !row.csv_category_id}Unknown or archived. Choose a category or explicitly choose
+          Uncategorized.{/if}
+      </p>
+    {/if}
     <div class="draft-classification">
       <ClassificationEditor
         {catalog}
@@ -214,13 +247,13 @@
       <RuleExplanation
         plan={row.rule_suggestions}
         {catalog}
-        confirmed={classification?.category_confirmed ?? false}
+        confirmed={Boolean(row.csv_category || classification?.category_confirmed)}
       /><button
         type="button"
         class="button quiet"
         disabled={blocked}
         onclick={async () => {
-          if (!classification?.category_confirmed)
+          if (!row.csv_category && !classification?.category_confirmed)
             await onclassification({ action: 'set_category', category_id: null });
           if (!classification?.labels_confirmed)
             await onclassification({
@@ -270,29 +303,47 @@
       </button>
     </div>{/if}
   {#if row.error}<p class="row-error">{row.error} Left out for now.</p>{/if}
-  {#if row.status === 'conflict'}<p class="row-error">
-      This record conflicts with original import evidence or repeats a bank ID. Check the mapping or
-      correct the CSV.
-    </p>{/if}
   {#if row.status === 'review'}
-    <label class="decision">
-      Duplicate decision for {row.description}<select
-        value={choice}
-        disabled={blocked || editing}
-        onchange={(event) => {
-          const control = event.currentTarget;
-          choose(control.value);
-          if (pendingMatch) control.value = choice;
-        }}
-      >
-        <option value="">Leave for later</option><option value="keep">
-          Keep as a separate purchase
-        </option>
-        {#each row.candidates as candidate (candidate.id)}<option value={`match:${candidate.id}`}>
-            Match: {candidate.date} · {candidate.description} · {money(candidate.amount_cents)}
-          </option>{/each}
-      </select>
-    </label>
+    <div class="duplicate-review" data-entry-controls>
+      <div id={reasonId}>
+        {#each row.duplicate_reasons as reason (reason.kind)}
+          <p class="muted">{duplicateExplanation(reason, row, idMapped)}</p>
+        {/each}
+      </div>
+      <label class="decision">
+        Duplicate decision for {row.description}<select
+          aria-describedby={reasonId}
+          value={choice}
+          disabled={blocked || editing}
+          onchange={(event) => {
+            const control = event.currentTarget;
+            choose(control.value);
+            if (pendingMatch) control.value = choice;
+          }}
+        >
+          <option value="">Leave for later</option><option value="keep">
+            Keep as a separate purchase
+          </option>
+          {#each row.candidates as candidate (candidate.id)}<option value={`match:${candidate.id}`}>
+              Already recorded: {dateLabel(candidate.date)} · {candidate.description} · {money(
+                candidate.amount_cents,
+              )}
+            </option>{/each}
+        </select>
+      </label>
+      <p class="muted">
+        {#if choice.startsWith('match:')}
+          Import will link this CSV row to the existing entry.
+        {:else if choice === 'keep'}
+          Keep this entry selected to add a separate transaction.
+        {:else}
+          Choose <strong>Keep as a separate purchase</strong> to add this as a new entry.
+          {#if row.candidates.length}
+            If it’s already recorded, select the existing entry to link it.
+          {/if}
+        {/if}
+      </p>
+    </div>
   {/if}
   <details>
     <summary>Import details</summary>
@@ -369,6 +420,7 @@
     font-weight: 500;
   }
   .amount {
+    font-family: var(--mono);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
     max-width: 100%;
@@ -385,6 +437,33 @@
   .warning {
     background: var(--review-fill);
     color: var(--review-ink);
+  }
+  .duplicate-review {
+    margin-top: 0.75rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+  .comparison-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+  }
+  .comparison {
+    margin: 0;
+    border-inline-start: 1px solid var(--line);
+    padding-inline-start: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+  .comparison dt,
+  .comparison-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    margin: 0;
+  }
+  .comparison dd {
+    margin: 0;
   }
   .decision,
   .row-error,
@@ -403,6 +482,12 @@
     color: var(--review-ink);
   }
   @media (max-width: 420px) {
+    .comparison-layout {
+      grid-template-columns: 1fr;
+    }
+    .comparison {
+      margin-inline-start: 3.5rem;
+    }
     .amount {
       grid-column: 2;
     }

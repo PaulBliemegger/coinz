@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLabel, currency } from '#lib/regional.ts';
   import { untrack } from 'svelte';
   import {
     api,
@@ -14,11 +15,15 @@
     sourceId,
     profile,
     onsaved,
+    beforeSave,
+    onbusy,
     onback,
   }: {
     csv: string;
     sourceId: string;
     profile: ImportProfile | null;
+    beforeSave: () => boolean;
+    onbusy: (saving: boolean) => void;
     onsaved: (profile: ImportProfile) => Promise<void>;
     onback: () => void;
   } = $props();
@@ -33,6 +38,7 @@
           date: '',
           amount: '',
           description: '',
+          category: null,
           external_id: null,
           delimiter: ',',
           date_format: 'YYYY-MM-DD',
@@ -63,7 +69,7 @@
       !saving &&
       sample?.headers.filter((value) => value === header).length === 1 &&
       (active !== 'description' ||
-        ![layout.date, layout.amount, layout.external_id].includes(header))
+        ![layout.date, layout.amount, layout.category, layout.external_id].includes(header))
     );
   }
   function highlighted(index: number): boolean {
@@ -118,6 +124,7 @@
     if (!active) return;
     const mapped = fieldForHeader(header);
     if (mapped === 'date' || mapped === 'amount') layout[mapped] = '';
+    if (layout.category === header) layout.category = null;
     if (layout.external_id === header) layout.external_id = null;
     if (mapped === 'description') removeDescription(header);
     else if (active === 'description') setDescriptions([...descriptions, header]);
@@ -128,7 +135,9 @@
   }
   async function save(event: SubmitEvent) {
     event.preventDefault();
+    if (!beforeSave()) return;
     saving = true;
+    onbusy(true);
     error = '';
     try {
       saved = await api<ImportProfile>(
@@ -145,6 +154,7 @@
       error = cause instanceof Error ? cause.message : 'Could not save profile.';
     } finally {
       saving = false;
+      onbusy(false);
     }
   }
 </script>
@@ -270,6 +280,15 @@
       </table>
     </div>
     <label>
+      Category column (optional)
+      <select disabled={saving} bind:value={layout.category}>
+        <option value={null}>No category column</option>
+        {#each sample.headers.filter((h) => h !== layout.external_id && !fieldForHeader(h) && sample?.headers.filter((v) => v === h).length === 1) as header (header)}
+          <option value={header}>{header}</option>
+        {/each}
+      </select>
+    </label>
+    <label>
       <span id={`${formId}-external-id`}>External transaction ID (optional)</span>
       <select
         aria-labelledby={`${formId}-external-id`}
@@ -277,7 +296,7 @@
         bind:value={layout.external_id}
       >
         <option value={null}>No stable ID column</option>
-        {#each sample.headers.filter((h) => !fieldForHeader(h) && sample?.headers.filter((v) => v === h).length === 1) as header (header)}<option
+        {#each sample.headers.filter((h) => h !== layout.category && !fieldForHeader(h) && sample?.headers.filter((v) => v === h).length === 1) as header (header)}<option
             value={header}
           >
             {header}
@@ -290,8 +309,8 @@
     <details class="reading-panel">
       <summary>Reading the values</summary>
       <p class="muted">
-        EUR only. Positive amounts are income; negative amounts are expenses. Dates and numbers use
-        these explicit settings; values are never rounded.
+        {currency.current} only. Positive amounts are income; negative amounts are expenses. Dates and
+        numbers use these explicit settings; values are never rounded.
       </p>
       <div class="settings">
         <label>
@@ -347,7 +366,7 @@
                 <strong>{row.description || 'Add description in review'}</strong><span
                   class="muted"
                 >
-                  {row.date}
+                  {dateLabel(row.date)}
                 </span>{#if row.error || row.description_error}<span class="error">
                     {row.error || row.description_error}
                   </span>{/if}

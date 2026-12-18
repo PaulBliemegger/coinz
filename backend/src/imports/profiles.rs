@@ -21,6 +21,8 @@ pub struct Layout {
     pub description: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub description_extra: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
     pub external_id: Option<String>,
     pub delimiter: String,
     pub date_format: String,
@@ -33,7 +35,10 @@ impl Layout {
     }
 
     pub fn validate(&self) -> Result<()> {
-        let count = 3 + self.description_extra.len() + usize::from(self.external_id.is_some());
+        let count = 3
+            + self.description_extra.len()
+            + usize::from(self.external_id.is_some())
+            + usize::from(self.category.is_some());
         if count > MAX_COLUMNS {
             return Err(AppError::invalid("Map at most 100 CSV columns."));
         }
@@ -42,6 +47,7 @@ impl Layout {
             .into_iter()
             .chain(self.description_headers())
             .chain(&self.external_id)
+            .chain(&self.category)
         {
             domain::text(header, "Mapped header", 200)?;
             if !unique.insert(header) {
@@ -166,6 +172,35 @@ pub async fn update(
         layout: input.layout,
     }))
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Remove {
+    revision: i64,
+}
+
+pub async fn delete(
+    State(state): State<AppState>,
+    session: Session,
+    Path(id): Path<String>,
+    Json(input): Json<Remove>,
+) -> Result<axum::http::StatusCode> {
+    let user = auth::user(&session, &state.pool).await?;
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let profile = load(&mut tx, &user.id, &id).await?;
+    if input.revision != profile.revision {
+        return Err(AppError::invalid(
+            "Profile changed. Reload profiles before deleting it.",
+        ));
+    }
+    sqlx::query("DELETE FROM import_profiles WHERE id=? AND user_id=?")
+        .bind(id)
+        .bind(user.id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(axum::http::StatusCode::NO_CONTENT)
+}
+
 async fn load(conn: &mut SqliteConnection, user: &str, id: &str) -> Result<Profile> {
     sqlx::query_as::<_, Stored>(
         "SELECT id,name,revision,layout FROM import_profiles WHERE id=? AND user_id=?",

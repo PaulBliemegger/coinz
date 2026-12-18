@@ -73,10 +73,10 @@ test('compact entry filters search, combine, clear and retain period and descrip
     kind: 'expense',
     amount: '999',
   });
-  await page.getByRole('link', { name: 'Entries', exact: true }).click();
+  await page.goto('/entries');
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
-  await page.getByLabel('From', { exact: true }).fill('2026-11-01');
-  await page.getByLabel('Through', { exact: true }).fill('2026-11-30');
+  await page.getByLabel('From', { exact: true }).fill('01.11.2026');
+  await page.getByLabel('Through', { exact: true }).fill('30.11.2026');
   await page.getByLabel('Search descriptions').fill('Filter fixture');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const filters = page.getByRole('region', { name: 'Classification filters' });
@@ -124,8 +124,8 @@ test('compact entry filters search, combine, clear and retain period and descrip
   await expect(filters.getByRole('radio', { name: 'All', exact: true })).toBeChecked();
   await expect(page.getByTestId('spending')).toHaveText('€43.00');
   await expect(page.getByTestId('income')).toHaveText('€50.00');
-  await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-01');
-  await expect(page.getByLabel('Through', { exact: true })).toHaveValue('2026-11-30');
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('01.11.2026');
+  await expect(page.getByLabel('Through', { exact: true })).toHaveValue('30.11.2026');
   await expect(page.getByLabel('Search descriptions')).toHaveValue('Filter fixture');
   await expect(filters.getByRole('group', { name: 'Active filters' })).toHaveCount(0);
   await categories.click();

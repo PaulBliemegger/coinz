@@ -2,7 +2,7 @@ mod format;
 use crate::{
     AppState, auth,
     error::{AppError, Result},
-    rules,
+    onboarding, rules,
 };
 use axum::{
     Json,
@@ -16,16 +16,22 @@ use std::collections::HashMap;
 use tower_sessions::Session;
 use uuid::Uuid;
 
+pub(crate) async fn has_settings_or_entries(
+    conn: &mut SqliteConnection,
+    owner: &str,
+) -> Result<bool> {
+    Ok(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM classifications WHERE user_id=?1 UNION ALL SELECT 1 FROM transaction_sources WHERE user_id=?1 UNION ALL SELECT 1 FROM import_profiles WHERE user_id=?1 UNION ALL SELECT 1 FROM label_rules WHERE user_id=?1 UNION ALL SELECT 1 FROM budget_months WHERE user_id=?1 UNION ALL SELECT 1 FROM transactions WHERE user_id=?1)").bind(owner).fetch_one(conn).await?)
+}
+
 async fn empty(conn: &mut SqliteConnection, owner: &str) -> Result<()> {
-    let occupied: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM classifications WHERE user_id=?1 UNION ALL SELECT 1 FROM transaction_sources WHERE user_id=?1 UNION ALL SELECT 1 FROM import_profiles WHERE user_id=?1 UNION ALL SELECT 1 FROM label_rules WHERE user_id=?1 UNION ALL SELECT 1 FROM budget_months WHERE user_id=?1 UNION ALL SELECT 1 FROM transactions WHERE user_id=?1)").bind(owner).fetch_one(conn).await?;
-    if occupied {
+    if has_settings_or_entries(conn, owner).await? {
         return Err(AppError::invalid(
             "Restore settings into an empty account, before importing entries. Existing entries or setup will never be overwritten.",
         ));
     }
     Ok(())
 }
-async fn snapshot(conn: &mut SqliteConnection, owner: &str) -> Result<Settings> {
+pub(crate) async fn snapshot(conn: &mut SqliteConnection, owner: &str) -> Result<Settings> {
     let classifications = sqlx::query_as("SELECT id,kind,name,color,archived FROM classifications WHERE user_id=? ORDER BY kind,name,id").bind(owner).fetch_all(&mut *conn).await?;
     let source_rows: Vec<(String,String,String)> = sqlx::query_as("SELECT s.id,s.name,COALESCE((SELECT MIN(reference) FROM portable_source_refs r WHERE r.user_id=s.user_id AND r.source_id=s.id),s.id) FROM transaction_sources s WHERE s.user_id=? ORDER BY s.name,3").bind(owner).fetch_all(&mut *conn).await?;
     let source_refs: HashMap<_, _> = source_rows
@@ -101,11 +107,12 @@ async fn snapshot(conn: &mut SqliteConnection, owner: &str) -> Result<Settings> 
     let setup_complete =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM classification_setup WHERE user_id=?)")
             .bind(owner)
-            .fetch_one(conn)
+            .fetch_one(&mut *conn)
             .await?;
     Ok(Settings {
         format: "coinz-settings".into(),
         version: 1,
+        currency: crate::currency::current(conn, owner).await?,
         setup_complete,
         classifications,
         sources,
@@ -146,6 +153,10 @@ pub async fn preview(
     let user = auth::user(&session, &state.pool).await?;
     let summary = settings.validate()?;
     let mut tx = state.pool.begin().await?;
+    crate::currency::matches_file(
+        &crate::currency::current(&mut tx, &user.id).await?,
+        &settings.currency,
+    )?;
     empty(&mut tx, &user.id).await?;
     tx.commit().await?;
     Ok(Json(summary))
@@ -155,10 +166,34 @@ pub async fn restore(
     session: Session,
     Json(settings): Json<Settings>,
 ) -> Result<StatusCode> {
+    restore_settings(state, session, settings, false).await
+}
+
+pub async fn restore_during_onboarding(
+    State(state): State<AppState>,
+    session: Session,
+    Json(settings): Json<Settings>,
+) -> Result<StatusCode> {
+    restore_settings(state, session, settings, true).await
+}
+
+async fn restore_settings(
+    state: AppState,
+    session: Session,
+    settings: Settings,
+    during_onboarding: bool,
+) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
     settings.validate()?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::currency::matches_file(
+        &crate::currency::current(&mut tx, &user.id).await?,
+        &settings.currency,
+    )?;
     empty(&mut tx, &user.id).await?;
+    if during_onboarding {
+        onboarding::settings_restored(&mut tx, &user.id).await?;
+    }
     let mut ids = HashMap::new();
     for item in &settings.classifications {
         let id = Uuid::new_v4().to_string();
@@ -256,6 +291,18 @@ pub async fn reconnect(
     .fetch_optional(&mut *conn)
     .await?;
     if let Some(expected) = expected {
+        if !sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM reportable_transactions WHERE purchase_id IS NULL AND id=? AND user_id=?)",
+        )
+        .bind(entry)
+        .bind(owner)
+        .fetch_one(&mut *conn)
+        .await?
+        {
+            return Err(AppError::invalid(
+                "An internal transfer cannot satisfy expected income.",
+            ));
+        }
         let current: Option<String> = sqlx::query_scalar(
             "SELECT expected_id FROM income_receipts WHERE user_id=? AND transaction_id=?",
         )

@@ -1,9 +1,50 @@
 # CSV import profiles
 
-Status: implemented. See [verification status](../development.md#verification-status)
+Status: implemented, including the [optional Category column](#optional-category-column). See [verification status](../development.md#verification-status)
 for executed checks and environment limits.
 This is the authoritative profile workflow and parsing contract. The
 [CSV import spec](csv-import.md) owns shared duplicate, provenance and commit rules.
+
+## Spreadsheet preparation
+
+Prepare a separate export with one header row and one transaction per row.
+Remove titles, repeated headings, subtotals and summary rows before import.
+Use a supported date and amount format. Compare row counts and monthly totals
+with the original before importing more history.
+
+Ordinary profiles map date, amount, description and optionally a transaction ID and Category.
+An unmapped column has no effect. Assign categories
+in review or use the [Coinz Entry CSV contract](data-portability.md#csv-contract)
+for data already converted to that format.
+
+## Optional Category column
+
+Choose an optional **Category** column in guided mapping or the saved profile
+editor. Missing or null `layout.category` leaves the mapping off, so existing
+profiles and settings files remain valid. Category-name translation stays outside Coinz.
+The profile stores only the source column name.
+
+For nonblank cells, preview returns the trimmed `csv_category` and an optional
+`csv_category_id`. Commit repeats the owned lookup under the write lock.
+An unresolved addition requires `category_confirmed` with an active category
+or explicit null. A changed unconfirmed match requires review again.
+
+- A trimmed, case-insensitive match to an active category owned by the importing
+  user preselects it on additions. Show the choice in the existing editable
+  review. Manual decisions take precedence over the CSV, then category rules.
+  Blank cells follow the existing rules. Label suggestions remain independent.
+- Show unknown or archived names for explicit review. Never silently create
+  categories or discard a supplied name. Allow the existing picker or an explicit
+  Uncategorized choice. Preserve existing assignments on matches and repeat imports.
+- Reuse [import-review classification](classification.md#import-review-classification)
+  for ownership, selection, cancellation and atomic writes. Category values
+  do not change duplicate identity. Keep native Entry CSV restoration separate.
+
+Synthetic acceptance example: import two purchases with category cells
+` groceries ` and `Travel`. With only Groceries active, the first is preselected
+and the second needs review. Correct Travel, commit, and confirm a repeat import
+preserves both decisions. Also cover blank cells, a foreign user's category,
+an archived category, a manual override and a profile without the new column.
 
 ## Goal and agreed scope
 
@@ -70,8 +111,7 @@ different profile must not bypass source-scoped duplicate protection.
 Save named profiles persistently for the authenticated user. Reusing a compatible
 profile goes directly to entry review; checking or changing its mapping remains
 available. Distinguish saving a new profile from explicitly saving changes to an
-existing one, and preserve its stable identity when updating it. Profile deletion
-remains deferred. The Imports tab also supports creating and editing profiles
+existing one, and preserve its stable identity when updating it. The Imports tab also supports creating, editing and deleting profiles
 independently of an import; see the editor below.
 
 Implemented parsing scope:
@@ -96,12 +136,13 @@ Implemented parsing scope:
 
 No custom scripts, arbitrary formulas, or bank-specific code are needed for this
 first mapping flow. Automatic format detection may suggest settings later, but
-explicit confirmed settings define interpretation. EUR remains the only currency;
-profiles do not add currency conversion or make mixed-currency exports valid.
+explicit confirmed settings define interpretation. Bank amounts use the displayed account currency independently of browser formats.
+Profiles do not add currency conversion or make mixed-currency exports valid.
 
 ## Profile editor in Imports
 
-The Imports tab has a collapsible **Import profiles** section alongside history.
+Imports shows the **Import profiles** card above import history. Profiles and
+management actions are visible when the page opens.
 List owned profiles with their names, primary mappings and reading presets. **New
 profile** and **Edit** open an inline form for the name, exact CSV header names
 and reading presets. Use **Add description column** to enter additional headers in
@@ -113,7 +154,9 @@ It creates no entries, provenance or import-history batch and never rewrites pas
 imports. Cancel/Escape discards the local form. Unsaved fields survive list refresh;
 a stale save is rejected and asks the user to cancel, reload and reopen the latest
 profile. A successful save updates the local catalog; the import picker loads saved
-profiles on opening. Profile deletion and automatic profile suggestions are deferred.
+profiles on opening. Confirming **Delete** removes the saved mapping. If it changed
+since the list was loaded, reload it before deleting. Earlier imports and
+transactions keep their original interpretation.
 
 ## Existing guarantees and profile changes
 
@@ -142,11 +185,19 @@ profile definition. Keep uploads and financial contents out of logs.
 
 ## Approved interaction design
 
-The implemented import flow uses Guided selection in a modal. A dedicated-page
-workspace and automatic profile suggestions remain deferred; they are separate
-from the existing file-free profile editor in Imports.
+The import workspace uses Guided selection on a dedicated page. The file-free
+profile editor is available in the Import profiles card in Imports.
 
 ### File and profile
+
+- After file selection, check saved mappings against the headers read with each
+  profile's saved delimiter. A profile matches when every mapped header appears
+  exactly once, including all description columns and any mapped external ID or Category.
+  Preselect a single match unless the user already chose a profile or opted to
+  create one. List multiple matches without choosing between them. The user can
+  always create a new mapping. This check uses saved parsing settings and does
+  not infer a source or guarantee that values parse. Review shows the interpreted
+  entries before import. Native coinz exports bypass profile suggestions.
 
 - Keep the selected file and source visible as context. Source and profile are
   separate choices; a layout can be reused for more than one source.
@@ -154,7 +205,10 @@ from the existing file-free profile editor in Imports.
   mapping**, and **Create a new profile**. Validate the saved mappings against
   the new file before enabling direct continuation to review.
 - Use three clear stages: **File & profile**, **Map columns**, **Review entries**.
-  Existing-profile imports need not repeat the mapping step.
+  Existing-profile imports need not repeat the mapping step. From review, use an
+  earlier stage to inspect the file or mapping. Return to the draft while the file,
+  source, and profile revision still match. Confirm before saving a mapping or
+  starting a replacement review that would clear selections and drafts.
 
 ### Map columns
 
@@ -181,7 +235,7 @@ from the existing file-free profile editor in Imports.
 - Allow direct remapping by activating any of the three field controls. Show
   when the mapping is complete and keep Description active for further selection.
 - Place date, decimal/grouping, and delimiter settings in an expandable **Reading
-  the values** section. Keep sign conventions and EUR interpretation visible when
+  the values** section. Keep sign conventions and account currency visible when
   those settings are open. Interpretation remains explicit, not guessed per row.
 - Show a separate **Entry preview** with interpreted descriptions, dates, and exact
   amounts; the original CSV table stays unchanged. Surface row problems without
@@ -223,9 +277,9 @@ after an otherwise undescribed entry is saved. A nonempty description may always
 be refined after import. Activate descriptions directly; show a small native
 input with Save/Cancel and Escape to cancel, following the ledger's editing style.
 Do not save on blur or turn the raw CSV table into a spreadsheet editor.
-Finish or cancel open description editors, draft-to-match confirmations, and
-mapping-discard confirmations before the final import action. Navigation controls
-are disabled while an import commit is pending.
+Finish or cancel open description editors and draft-to-match confirmations
+before the final import action. Navigation controls are disabled while a profile
+save or import commit is pending.
 
 Draft descriptions apply to new additions only at final commit. Preserve the
 normalized original row as matching evidence; a
@@ -302,7 +356,7 @@ verification limits are listed below; all fixtures are wholly synthetic.
 - Additional date/number conventions, encodings and delimiter detection remain deferred;
   the implemented presets do not imply arbitrary bank-export support.
 - Structured counterparty metadata, profiles without any description-column
-  mapping, and profile deletion remain deferred.
+  mapping remain deferred.
 - Transfer/refund semantics remain a separate prerequisite for safely supporting
   exports containing those movements; mapping alone does not classify them.
 
@@ -322,6 +376,7 @@ require CSRF and Origin validation through the existing middleware.
 | `GET /api/imports/profiles` | Owned `{ id, name, revision, layout }[]` |
 | `POST /api/imports/profiles` | `{ name, layout }`, returns the created profile (201) |
 | `PUT /api/imports/profiles/{id}` | `{ name, layout, revision }`, returns the updated profile |
+| `DELETE /api/imports/profiles/{id}` | `{ revision }`, removes the owned profile (204) |
 | `POST /api/imports/sample` | `{ csv, delimiter }`, returns `{ headers, sample, total }`; first five original records |
 | `POST /api/imports/preview` | Existing import request plus `profile_id` and `profile_revision`; a draft `layout` instead is allowed only for mapping preview |
 | `POST /api/imports/commit` | Existing import request plus saved `profile_id`, `profile_revision`, optional `descriptions` keyed by record number |
@@ -349,7 +404,7 @@ including batch history and evidence.
 `backend/src/imports/parse.rs` tests reordered, missing, and ambiguous headers,
 ordered description composition, blank values, explicit date presets, grouped
 exact cents, and invalid precision, signs, or overflow.
-`backend/tests/ledger.rs` adds temporary-database profile ownership/CSRF, revision,
+`backend/tests/ledger/profiles.rs` adds temporary-database profile ownership/CSRF, revision,
 immutable evidence, atomic description validation, original-field matching, and
 cross-profile/repeated-file regressions. Existing import/history/concurrency tests
 continue covering shared guarantees. `frontend/tests/import-selection.test.ts`

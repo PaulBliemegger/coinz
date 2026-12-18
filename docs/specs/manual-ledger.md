@@ -3,7 +3,7 @@
 Status: implemented; current verification limits are in the
 [development guide](../development.md#verification-status).
 Manual tracking is independent of accounts and balances. Sources are optional metadata.
-Purpose: record personal EUR finances accurately while making incomplete history
+Purpose: record personal finances accurately while making incomplete history
 visible. [Product scope](../product.md) owns the general recorded-figure semantics.
 
 ## Identity
@@ -11,6 +11,13 @@ visible. [Product scope](../product.md) owns the general recorded-figure semanti
 Users are created locally with `create-user`; there is no public signup. Usernames
 are normalized to lowercase ASCII letters/numbers plus dot, underscore, or hyphen,
 1–80 characters. Passwords contain 12–128 characters and are Argon2id-hashed.
+
+The local operator can use [reset-password](../deployment.md#local-password-reset).
+It applies the same password policy and atomically changes the password hash
+and account session version. Previously issued sessions fail authentication on
+their next protected request. Login uses the version read with the verified hash.
+The session endpoint clears a revoked session and returns a fresh anonymous
+CSRF token. Other users and the account's data are unaffected.
 
 Sessions are stored in SQLite and use an opaque HttpOnly, SameSite=Strict cookie,
 with seven-day inactivity expiry. Login rotates the session ID and CSRF token;
@@ -24,10 +31,27 @@ summary responses never include another user's data. Cookie-authenticated writes
 including login/logout, require the CSRF token obtained from the session endpoint.
 An Origin header, if supplied, must match the configured browser origin.
 
+## Local account administration
+
+The [operator commands](../deployment.md#local-account-administration) are
+CLI-only. Listing returns usernames without credentials or financial details.
+Reset and deletion show the target, scope, counts and backup reminder before
+requiring an exact username. Missing, mismatched or stale confirmation leaves
+the account unchanged. Both operations revoke all sessions for that login and
+atomically remove its entries, links, classifications, rules, sources, import
+history and evidence, plans, receipt associations and setup progress. Other
+accounts and browser-local preferences are unaffected.
+
+Reset retains the username and password. Signing in starts onboarding again.
+A previously imported file is eligible for a fresh import. Deletion also
+removes the login. Recreating the same username never restores old sessions.
+[Account tests](../../backend/tests/ledger/accounts.rs) cover both operations,
+including an intervening edit and rollback on a failed final delete.
+
 ## Optional sources and exact amounts
 
 A source has an owned ID, a trimmed name of 1–80 characters, and a latest entry date
-when known. It identifies provenance such as N26, Erste, cash, or a distinct export
+when known. It identifies provenance such as cash, a card, or a distinct bank export
 stream. Creating a source requires no balance. Source names are not unique and are
 not identity keys for deduplication. Source editing/deletion is not implemented.
 
@@ -37,12 +61,42 @@ while editing. All provided IDs must belong to the authenticated user. Source/en
 unknown fields, including the retired `account_id`, rather than silently discarding
 provenance from an outdated client.
 
-Euro inputs are strings such as `12`, `12.3`, `12.34`, or `12,34`, with no grouping,
+Monetary inputs are strings such as `12`, `12.3`, `12.34`, or `12,34`, with no grouping,
 exponent, or currency symbol. Ignore surrounding whitespace; reject precision
 beyond two decimal places instead of rounding. Transaction inputs are strictly
 positive, with `income` or `expense` determining the stored sign. Stored amounts
 are i64 cents. Return cents as decimal strings and display them exactly with BigInt.
 Derived period totals outside the supported i64 range produce a validation error.
+
+## Regional preferences and currency
+
+Implemented in v0.2.0. Each login owns one currency, EUR (default), USD, GBP
+or CHF. All have two decimal places. Choose it on the first setup screen or
+in Settings → Regional preferences. Changing it in Settings confirms a reload
+that discards unsaved drafts. The first saved entry, budget month or import
+batch locks the currency, including after deletion or backup replacement.
+Classifications, sources and profiles alone leave it editable. Only an operator
+account reset clears this lock and returns the account to EUR. No conversion.
+
+Login and session responses include `user.currency` and `user.currency_locked`.
+`PUT /api/currency` accepts e.g. `{"currency":"USD"}` with normal CSRF protection.
+The UI sends `X-Coinz-Currency` with data requests. An absent unit on entry,
+budget or import writes means EUR for legacy clients. A stale unit or a locked
+change returns 409. [File checks](data-portability.md#currency-compatibility)
+apply independently.
+
+Date and number preferences belong to this browser across logins. Dates default
+to `DD.MM.YYYY`. Other orders are `DD/MM/YYYY`, `MM/DD/YYYY` and `YYYY-MM-DD`.
+Type the displayed format or eight digits in that order. Up and Down step one
+day. A calendar button offers native selection. Invalid dates block submission.
+For example, `29022024` in the default format saves `2024-02-29` and carries
+forward on Save and add another. The same day in 2025 is invalid. Calendar
+dates never pass through a time zone.
+
+Numbers default to `1,234.56` with `1.234,56` also available. A USD expense of
+123456 cents can display as −$1.234,56 and opens for editing as `1234,56`.
+Both decimal separators remain valid for ungrouped amounts. Bank import
+profiles and portable files keep their own parsing rules.
 
 ## Categories and labels
 
@@ -63,34 +117,94 @@ Identical legitimate purchases are allowed. The UI prevents repeated submission
 while saving; content-based matching/deduplication is a separate import feature.
 
 The [Dashboard and Entries spec](reporting.md) owns screen navigation, period
-filters, pagination, and reported totals. Income sums positive amounts, spending
-is the positive magnitude of expenses, and net is income minus spending.
+filters, pagination, and reported totals. Ordinary credits are income and debits are spending. Apply the exceptions below
+before calculating net as income minus spending.
 No balance observation affects these totals. The legacy `/transactions` and
 `/summary` API reads retain monthly/source filtering, defaulting to the server's
 UTC month when omitted. New screens send explicit date/month bounds.
 
-Dedicated transfer/refund types remain deferred. Ordinary income/expense entries
-keep their entered meaning; the app does not infer a transfer or linked refund.
+## Transfers and refunds
+
+Implemented. Existing entries retain their original meaning. Use Add or Edit
+to mark **Internal transfer** for either direction. For a received amount,
+choose Income, then **Link as a refund** and find a purchase by description.
+Edit a refund to unlink it. This restores its ordinary income treatment and
+previous category. Labels and source remain independent.
+
+- Each refund is positive and links to one owned, non-transfer expense dated
+  on or before the refund. Multiple partial refunds are allowed up to the
+  original amount in total. The current purchase category applies, including
+  subsequent changes or Uncategorized. Edit the purchase to change it.
+- Unlink before deleting either entry (including bulk or batch removal), marking
+  a linked leg as a transfer or making an edit that would invalidate the link.
+  Release expected-income links in Budget before changing treatment. Marking or
+  linking advances edit revisions for batch protection. Import matching still
+  uses the original evidence. Reimporting never resets treatment.
+- POST accepts optional `is_transfer` and `purchase_id`. PATCH fields `transfer`
+  and `refund` take a boolean and a purchase ID (null to unlink) respectively.
+  The ledger returns both fields. Search eligible expenses with
+  `entry_type=purchase` and an inclusive end date. Commit revalidates ownership,
+  dates, roles and totals under the write lock. See [integration tests](../../backend/tests/ledger/treatments.rs).
+
+- An internal transfer stays in the ledger. Exclude each marked leg from income,
+  spending, net and budget actuals, even when only one side was imported.
+- A linked refund reduces spending in the original purchase category on the
+  refund date. It does not count as income or satisfy an expected-income item.
+  Apply the usual report dates and budget cutoff to the refund itself.
+- For a €100 January clothing purchase refunded in full in February, January
+  clothing spending stays €100. With no other entries, February clothing
+  spending is −€100, income is €0 and net is +€100. Across both months the
+  purchase and refund cancel out.
+- Automatic matching is deferred. Never infer either treatment from a description
+  or silently reinterpret historical entries.
 
 ## Direct editing, selection, and provenance
 
-Compact rows keep description and date/source metadata close together, without
-extra disclosure panels. On fine pointers field controls have compact heights;
-coarse pointers retain 44px touch targets. Descriptions, amounts (with income/expense), dates, and sources are activated directly
-in the list. There is no Edit button or global edit mode. The inline form has
-Save/Cancel and Escape; Enter submits native single-input forms. Blur does not save. After saving, focus returns to the edited field once fresh
-results render, or to the workspace heading if the entry left the filtered results.
-Field-specific PATCH requests avoid overwriting unrelated stale fields. Concurrent
-changes to the same field use last-write-wins; optimistic conflict detection is deferred.
+Compact rows show the description, date, source, and amount. The pencil next to
+the amount opens the same dialog used to add a transaction, with the current
+values filled in. Both modes show amount and kind, description, date, category,
+labels, and an optional source disclosure. Add starts with a blank expense and
+can offer rule suggestions. Assigned archived categories and labels remain
+available when editing. Category and label shortcuts remain on each row.
+
+The category and label pickers support creation through search. New source opens
+a short name form inside the source disclosure. Creating any of these items
+makes it available immediately and selects it in the draft. Discarding the draft
+leaves the new item available for future transactions.
+
+On Overview (Month) and Ledger, **Shift+F2** opens Add transaction. The button
+shows the shortcut on wide screens. Some keyboards also need Fn. Ignore repeats,
+composition, editable controls, open dialogs, the user menu and the import workspace.
+Focus starts on Amount. Tab moves to Description, kind, calendar date, optional
+suggestions, classification and source. Enter in a text field saves the entry.
+Save closes and returns keyboard focus to Add transaction. Edit retains its
+heading focus and Save changes action.
+
+**Save and add another** announces a confirmed save, keeps the selected date as
+the new clean baseline and focuses Amount. Reset to a blank expense with no
+source, category, labels or previous suggestions. For example, record a €12.34
+Food purchase labeled Trip from Wallet, then a €5 tea on the same day. Only
+the first has those assignments. Both appear exactly once. A failed refresh
+after success is reported separately and Retry only reads data.
+See the [keyboard journey](../../frontend/e2e/keyboard.spec.ts).
+
+Save or Save changes applies the draft as one atomic write.
+Validation errors leave the draft open. Close or Escape closes a clean dialog.
+A changed draft asks whether to keep editing or discard before closing. Only
+one draft can be open at a time. After editing, focus returns to the pencil, or
+to the workspace heading if the entry left the filtered results.
+
+The editor submits only changed fields and category, plus label additions and
+removals. Unrelated concurrent changes are preserved. Concurrent changes to the
+same field use last-write-wins; optimistic conflict detection is deferred.
 
 Entry selection uses a round native checkbox in the left gutter. Selected entries
 highlight the whole row and show a minus inside the round control, indicating
 that it can be deselected. Clicking the row background or noninteractive metadata
-toggles selection; description/date/source/amount buttons and any inline-form
-interaction retain their existing editing behavior. Selecting text does not select
+toggles selection. The pencil and classification controls have their own actions. Selecting text does not select
 a row. Disabled/saving rows ignore background selection. Native checkbox focus
 and Space provide the keyboard equivalent; row containers do not add tab stops.
-Selection does not reset an unsaved inline draft. Entries use separated row
+Opening and canceling the editor keeps the selection. Entries use separated row
 surfaces without horizontal separators. The dashboard's unshaded latest-entry
 preview retains its horizontal lines.
 
@@ -110,15 +224,18 @@ or authentication data.
 
 Selection is scoped to displayed entries and cleared when filters change or the list
 reloads. Select up to 100 at a time; the select-all label states first 100 when needed.
-The selection line places count, clear selection, and an accessible bin icon
-on the right of the Select displayed entries control, without a separate card.
-Controls wrap on narrow screens.
-The bin reveals adjacent Delete N entries and Cancel, with period and reimport
-consequences. The bin does not move into the confirmation position. Escape or a
-second bin click cancels; selection/filter changes reset confirmation. No centered
-modal and no automatic focus on destructive confirmation. Confirmation buttons form a tight group immediately to the left of the bin,
-without a separate card or full-width explanation. The whole action group may
-wrap on phones; do not separate the confirmation from the bin.
+The selection line shows the count, Clear, direct actions for setting a category,
+adding labels, or removing labels, and a bin. The classification actions
+open a dialog showing the selection count and require an explicit choice before
+applying. Remove labels shows only labels present on the selection. Cancel keeps
+the selection, and applying changes clears it. Selecting one entry also offers
+[Create rule from this entry](labeling-rules.md#suggestion-semantics).
+The bin opens one confirmation for the selected entries. It shows the count,
+page scope, and reimport consequences without moving the toolbar or the rows.
+The confirmation appears as a compact dialog on desktop and a bottom sheet on
+phones. Focus starts on Cancel. Cancel or Escape returns focus to the bin and
+keeps the selection. After deletion, focus returns to Select displayed entries
+or to the workspace heading if the list is empty.
 
 Bulk deletion validates all IDs and ownership under one write lock and deletes
 atomically. A missing/foreign ID rejects the entire set; reject empty, duplicate,
@@ -139,7 +256,7 @@ for older evidence.
 
 ## API
 
-All routes use `/api` and snake_case JSON. Input euro amounts are strings; output
+All routes use `/api` and snake_case JSON. Input monetary amounts are strings; output
 `*_cents` fields are decimal integer strings. CSRF-protected writes use the token
 from `/session`.
 
@@ -154,11 +271,16 @@ from `/session`.
 | `GET /transactions?month=…&source_id=…` | Filtered owned entries |
 | `POST /transactions` | `source_id`, `date`, `description`, `amount`, `kind` |
 | `PUT /transactions/{id}` | Replace editable fields with the same request shape |
-| `PATCH /transactions/{id}` | Change `field` (`description`, `date`, `source`, `amount`) using `value`; amount also requires `kind` |
+| `PATCH /transactions/{id}` | Apply an editor delta atomically or change one field |
 | `POST /transactions/bulk-delete` | Atomically delete 1–100 distinct owned `ids` |
 | `GET /transactions/{id}/provenance` | Up to 20 owned original CSV evidence rows |
 | `DELETE /transactions/{id}` | Delete an owned entry |
 | `GET /summary?month=…&source_id=…` | Income, spending, net, count, month |
+
+A single-field PATCH uses `field` (`description`, `date`, `source`, or `amount`)
+and `value`. Amount also requires `kind`. A grouped edit accepts a `changes` list
+of those field edits, an optional `category: { id }` (null ID clears it), and
+`add_label_ids` and `remove_label_ids` lists. Omitted parts keep their current values.
 
 Success is 200 for reads/login, 201 for source/entry creation, and 204 for
 entry updates, logout, and deletions (including bulk deletion). Domain errors use
@@ -188,20 +310,21 @@ or rewrite existing data. All agent verification uses temporary synthetic databa
   a source includes only its entries; attaching/clearing provenance changes only
   that filter's membership, not the all-source totals.
 - Former Accounts/snapshot routes return 404; no balance CRUD is exposed.
-- Field-specific updates preserve the other entry fields and origin; CSV matches
+- Grouped edits roll back if any field or classification is invalid. Field-specific
+  updates preserve the other entry fields and origin; CSV matches
   retain the existing entry and expose its original import evidence.
 - A bulk deletion containing a missing or foreign ID rolls back the entire set.
   Successful deletion releases linked imports for reimport.
 
-`backend/tests/ledger.rs` covers these API and persistence cases along with session
-rotation, persistence, logout, and CSRF/origin. The expiry policy uses the session
+`backend/tests/ledger/entries.rs` covers entry writes and ownership.
+`backend/tests/ledger/auth.rs` covers session rotation, persistence, logout, and CSRF/origin. The expiry policy uses the session
 library and has not been tested with a simulated clock. `frontend/tests/money.test.ts`
 covers exact display/edit values; `frontend/tests/appearance-period.test.ts` covers
 appearance preference validation and bounded month navigation.
 `frontend/tests/selection-highlight.test.ts` covers flip/fade separation, interrupted
 motion, stale completion callbacks, reduced motion, and action cleanup. The desktop/phone
-journeys in `frontend/e2e/ledger.spec.ts` cover inline editing, selection preferences,
-deletion confirmation, round row selection, edit/selection independence, keyboard
+journeys in `frontend/e2e/ledger.spec.ts` cover grouped editing, draft discard, selection preferences,
+deletion confirmation, round row selection, editor focus restoration, keyboard
 selection, reduced motion, appearance, dashboard navigation, and period filters
 alongside manual entry.
 
@@ -219,3 +342,18 @@ and `light-dark()` tokens follow OS changes immediately in System mode, includin
 native inputs and dialogs. Overrides remain independent of OS changes and persist
 across reloads when storage is available. No financial or authentication data is
 stored with the preference. Backend figures and APIs are unaffected.
+
+The color palette is an independent browser preference. The
+[account setup walkthrough](onboarding.md#appearance) starts with the same picker
+used in Settings. It previews Sage / Chalk, Slate / Mist, Lavender / Graphite,
+Sand / Olive, and Clay / Mushroom. Settings changes the palette immediately.
+
+The browser stores the palette ID in `coinz.palette` and applies it before first
+paint on reload. Changing the palette preserves the System, Light, or Dark
+choice. For example, Clay / Mushroom in System mode follows device changes,
+and switching to Lavender / Graphite under a Dark override keeps it dark.
+A browser with a missing or invalid preference starts with Sage / Chalk and
+can use the account's saved onboarding choice after sign-in. If storage is
+unreadable, Settings can apply a choice for the current page session.
+The desktop and phone journeys in `frontend/e2e/palette.spec.ts` exercise these
+paths. The [design guide](../design.md#evolution) links to the color and mark references.

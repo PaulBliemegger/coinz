@@ -13,6 +13,10 @@ use crate::{
     error::{AppError, Result},
 };
 mod report;
+mod year;
+
+// Allow 50,000 receipt UUIDs plus category rows, names and JSON framing.
+pub const REQUEST_LIMIT: usize = 4 * 1024 * 1024;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -85,7 +89,10 @@ pub struct Plan {
     pub spending_cents: String,
     pub unbudgeted_spending_cents: String,
     pub budget_total_cents: String,
+    pub targeted_spending_cents: String,
+    pub budget_remaining_cents: String,
     pub planned_income_cents: String,
+    pub income_difference_cents: String,
     pub pending_income_cents: String,
     pub unallocated_cents: String,
     pub from_recorded_cents: String,
@@ -107,6 +114,18 @@ pub async fn get(
     Ok(Json(plan))
 }
 
+pub async fn get_year(
+    State(state): State<AppState>,
+    session: Session,
+    Path(year): Path<String>,
+) -> Result<Json<Vec<year::BudgetMonth>>> {
+    let user = auth::user(&session, &state.pool).await?;
+    let mut tx = state.pool.begin().await?;
+    let months = year::load(&mut tx, &user.id, &year).await?;
+    tx.commit().await?;
+    Ok(Json(months))
+}
+
 fn nonnegative(value: &str) -> Result<i64> {
     let amount = domain::parse_money(value)?;
     if amount < 0 {
@@ -121,6 +140,7 @@ pub async fn save(
     State(state): State<AppState>,
     session: Session,
     Path(month): Path<String>,
+    headers: axum::http::HeaderMap,
     Json(input): Json<PlanInput>,
 ) -> Result<Json<serde_json::Value>> {
     let user = auth::user(&session, &state.pool).await?;
@@ -132,6 +152,7 @@ pub async fn save(
     }
     let savings = nonnegative(&input.savings)?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::currency::check(&mut tx, &user.id, &headers).await?;
     let current: Option<i64> =
         sqlx::query_scalar("SELECT revision FROM budget_months WHERE user_id=? AND month=?")
             .bind(&user.id)
@@ -206,7 +227,7 @@ pub async fn save(
                     "Each recorded income entry can fulfill only one expected item.",
                 ));
             }
-            let valid: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM transactions WHERE user_id=? AND id=? AND amount_cents>0 AND date>=? AND date<?)").bind(&user.id).bind(receipt).bind(&start).bind(&end).fetch_one(&mut *tx).await?;
+            let valid: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM reportable_transactions WHERE user_id=? AND id=? AND NOT is_spending AND date>=? AND date<?)").bind(&user.id).bind(receipt).bind(&start).bind(&end).fetch_one(&mut *tx).await?;
             if !valid {
                 return Err(AppError::invalid(
                     "Choose an owned income entry from this calendar month for each receipt.",

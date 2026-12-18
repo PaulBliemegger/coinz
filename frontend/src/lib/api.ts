@@ -1,6 +1,9 @@
-import type { RuleSuggestions } from '#lib/features/rules/types.ts';
+import type { ImportRuleDraft, RuleSuggestions } from '#lib/features/rules/types.ts';
 import type { ClassificationItem } from '#lib/features/classification/types.ts';
+import { currency, type Currency } from './regional.ts';
 export interface User {
+  currency: Currency;
+  currency_locked: boolean;
   id: string;
   username: string;
 }
@@ -14,6 +17,9 @@ export interface Source {
   latest_transaction_date: string | null;
 }
 export interface Transaction {
+  purchase_id: string | null;
+  purchase_description?: string | null;
+  is_transfer: boolean;
   category: ClassificationItem | null;
   labels: ClassificationItem[];
   id: string;
@@ -33,7 +39,20 @@ export interface Summary {
   transaction_count: number;
 }
 
+export type ImportDuplicateReason =
+  | { kind: 'same_file_fields' | 'same_file_id'; other_record: number }
+  | {
+      kind:
+        | 'recorded_entry'
+        | 'recorded_id_conflict'
+        | 'same_file_entry_reference'
+        | 'recorded_entry_reference_conflict'
+        | 'recorded_file_row_conflict';
+    };
+
 export interface ImportRow {
+  csv_category?: string;
+  csv_category_id?: string;
   portable?: {
     category: string;
     labels: string[];
@@ -51,9 +70,12 @@ export interface ImportRow {
   error: string | null;
   description_error?: string | null;
   status: 'new' | 'known' | 'review' | 'conflict' | 'invalid';
+  more_candidates?: boolean;
   candidates: { id: string; date: string; description: string; amount_cents: string }[];
+  duplicate_reasons: ImportDuplicateReason[];
 }
 export interface ImportOutcome {
+  batch_id: string;
   added: number;
   matched: number;
   skipped: number;
@@ -62,6 +84,7 @@ export interface ImportOutcome {
   excluded: number;
   income_cents: string;
   spending_cents: string;
+  rule_drafts?: ImportRuleDraft[];
 }
 
 export interface Provenance {
@@ -99,6 +122,9 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
       method,
       credentials: 'same-origin',
       headers: {
+        ...(!['/session', '/login', '/logout'].includes(path)
+          ? { 'X-Coinz-Currency': currency.current }
+          : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(method !== 'GET' ? { 'X-CSRF-Token': csrf } : {}),
       },
@@ -145,11 +171,12 @@ export interface CategorySpending {
   category: ClassificationItem | null;
   spending_cents: string;
   entry_count: number;
-  share_percent: string;
+  share_percent: string | null;
 }
 export interface TrendMonth extends Totals {
   month: string;
   category_spending_cents: string;
+  category_target_cents: string | null;
   category_entry_count: number;
 }
 export interface InsightTrends {
@@ -157,6 +184,7 @@ export interface InsightTrends {
   months: TrendMonth[];
 }
 export interface ImportBatch {
+  remaining: number;
   id: string;
   filename: string;
   source_name: string;
@@ -193,6 +221,7 @@ export interface ImportHistoryPage {
 }
 
 export interface ImportLayout {
+  category?: string | null;
   date: string;
   amount: string;
   description: string;

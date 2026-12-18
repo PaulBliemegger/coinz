@@ -1,15 +1,20 @@
 <script lang="ts">
+  import { dateLabel, currency } from '#lib/regional.ts';
+  import DateField from '#lib/components/DateField.svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { onMount, tick } from 'svelte';
   import { api, ApiError, type EntriesPage, type Source, type Transaction } from '#lib/api.ts';
   import { localDate, money } from '#lib/money.ts';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
+  import TransactionEditor from './TransactionEditor.svelte';
   import EntriesList from './EntriesList.svelte';
   import EntryClassificationFilters from './EntryClassificationFilters.svelte';
   let {
+    reportFailed = $bindable(false),
     sources,
     catalog,
     oncatalogchanged,
+    onsourcecreated,
     always,
     refresh,
     onchanged,
@@ -21,17 +26,21 @@
     sources: Source[];
     catalog: ClassificationCatalog;
     oncatalogchanged: () => Promise<void>;
+    onsourcecreated: (source: Source) => void;
     always: boolean;
+    reportFailed?: boolean;
     refresh: number;
     onchanged: (notice: string) => Promise<void>;
   } = $props();
   let period = $state('month');
+  let importBatch = $state('');
   let year = $state<number | undefined>(Number(localDate().slice(0, 4)));
   let start = $state('');
   let end = $state('');
   let search = $state('');
   let appliedSearch = $state('');
   let page = $state(1);
+  let sort = $state('newest');
   let categoryIds = $state<string[]>([]);
   let labelIds = $state<string[]>([]);
   let uncategorized = $state(false);
@@ -44,19 +53,33 @@
   let loading = $state(false);
   let error = $state('');
   let retry = $state(0);
+  let editing = $state<Transaction | null>(null);
   let pendingFocus: string | undefined;
+  function goToPage(nextPage: number) {
+    if (nextPage !== page) {
+      pendingFocus = 'ledger-results';
+      page = nextPage;
+    }
+  }
   async function changed(notice: string, focusId?: string) {
     pendingFocus = focusId;
     await onchanged(notice);
   }
   onMount(() => {
     const params = new SvelteURLSearchParams(window.location.search);
+    importBatch = params.get('import_batch') ?? '';
     selectedMonths = params.get('months')?.split(',').filter(Boolean) ?? [];
     categoryIds = params.get('category_ids')?.split(',').filter(Boolean) ?? [];
     uncategorized = params.get('uncategorized') === 'true';
     const requestedType = params.get('entry_type');
     if (requestedType === 'spending' || requestedType === 'income') entryType = requestedType;
-    if (params.has('all') || params.has('start') || params.has('end') || params.has('months')) {
+    if (
+      importBatch ||
+      params.has('all') ||
+      params.has('start') ||
+      params.has('end') ||
+      params.has('months')
+    ) {
       start = params.get('start') ?? '';
       end = params.get('end') ?? '';
       period = 'custom';
@@ -77,6 +100,7 @@
       if (start) params.set('start', start);
       if (end) params.set('end', end);
     }
+    if (importBatch) params.set('import_batch', importBatch);
     if (appliedSearch) params.set('q', appliedSearch);
     if (categoryIds.length) params.set('category_ids', categoryIds.join(','));
     if (labelIds.length) params.set('label_ids', labelIds.join(','));
@@ -84,6 +108,7 @@
     if (unlabeled) params.set('unlabeled', 'true');
     params.set('label_match', labelMatch);
     params.set('entry_type', entryType);
+    if (sort !== 'newest') params.set('sort', sort);
     if (selectedMonths.length) params.set('months', selectedMonths.join(','));
     return params.toString();
   });
@@ -95,6 +120,7 @@
     let previouslyFocused: Element | null = null;
     loading = path !== loadedQuery;
     error = '';
+    reportFailed = false;
     api<EntriesPage>(`/entries?${path}`)
       .then((result) => {
         if (active) {
@@ -107,7 +133,10 @@
       .catch((cause) => {
         if (active) {
           if (cause instanceof ApiError && cause.status === 401) onunauthorized();
-          else error = cause instanceof Error ? cause.message : 'Could not load entries.';
+          else {
+            reportFailed = true;
+            error = cause instanceof Error ? cause.message : 'Could not load entries.';
+          }
         }
       })
       .finally(async () => {
@@ -131,9 +160,24 @@
 </script>
 
 <h2 id="ledger-heading" tabindex="-1" class="sr-only">Entries workspace</h2>
+{#if importBatch}
+  <p class="notice">
+    Showing entries added by this import.
+    <button
+      class="button quiet"
+      onclick={() => {
+        importBatch = '';
+        page = 1;
+      }}
+    >
+      Clear import filter
+    </button>
+  </p>
+{/if}
 <section class="workspace-filters" aria-label="Entry filters">
-  <fieldset class="period-pills">
+  <fieldset class="period-pills ledger-pills">
     <legend class="sr-only">Period</legend>
+    <span class="filter-group-name" aria-hidden="true">Period</span>
     {#each [['month', 'Current month'], ['year', 'Year'], ['custom', 'Custom']] as [value, label] (value)}
       <label class:chosen={period === value}>
         <input
@@ -161,29 +205,23 @@
         }}
       />
     </label>{/if}
-  {#if period === 'custom'}<label>
-      From<input
-        type="date"
-        min="0001-01-01"
-        max="9999-12-31"
-        bind:value={start}
-        onchange={() => {
-          page = 1;
-          selectedMonths = [];
-        }}
-      />
-    </label><label>
-      Through<input
-        type="date"
-        min="0001-01-01"
-        max="9999-12-31"
-        bind:value={end}
-        onchange={() => {
-          page = 1;
-          selectedMonths = [];
-        }}
-      />
-    </label>{/if}
+  {#if period === 'custom'}<DateField
+      label="From"
+      value={start}
+      onchange={(value) => {
+        start = value;
+        page = 1;
+        selectedMonths = [];
+      }}
+    /><DateField
+      label="Through"
+      value={end}
+      onchange={(value) => {
+        end = value;
+        page = 1;
+        selectedMonths = [];
+      }}
+    />{/if}
   <form
     class="search-form"
     onsubmit={(event) => {
@@ -231,10 +269,11 @@
       ? 'Current calendar month'
       : period === 'year'
         ? `Calendar year ${year}`
-        : `${start || 'Beginning'} – ${end || 'Latest'}`} · EUR · Totals cover every matching entry.
+        : `${dateLabel(start) || 'Beginning'} – ${dateLabel(end) || 'Latest'}`} · {currency.current} ·
+  Totals cover every matching entry.
 </p>
 {#if error}<p class="error" role="alert">
-    {error} <button class="button" onclick={() => retry++}>Retry</button>
+    Could not refresh Ledger. {error} <button class="button" onclick={() => retry++}>Retry</button>
   </p>
 {:else if loading}<p role="status">Finding the paper trail…</p>
 {:else if data}
@@ -255,13 +294,29 @@
   </div>
   <section class="ledger" aria-label="Entries">
     <div class="section-heading">
-      <h2>The entries</h2>
-      <span class="muted">{data.totals.transaction_count} matching</span>
+      <h2 id="ledger-results" tabindex="-1">The entries</h2>
+      <div class="ledger-list-tools">
+        <span class="muted">{data.totals.transaction_count} matching</span>
+        <label>
+          <span class="sr-only">Sort entries</span>
+          <select
+            bind:value={sort}
+            onchange={() => {
+              page = 1;
+              pendingFocus = 'ledger-results';
+            }}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="highest">Highest amount first</option>
+          </select>
+        </label>
+      </div>
     </div>
     {#if data.entries.length}
       {#key query}<EntriesList
           entries={data.entries}
-          {sources}
+          onedit={(entry) => (editing = entry)}
           {catalog}
           {oncreaterule}
           {refresh}
@@ -272,14 +327,52 @@
         />{/key}
     {:else}<div class="empty-state">
         <h3>Nothing recorded for this period.</h3>
-        <p>Your money is maintaining a low profile. Try a wider date range.</p>
+        <p>We found absolutely nothing. Thoroughly. Try another search or a wider date range.</p>
       </div>{/if}
-    <nav class="pagination" aria-label="Entries pages">
-      <button class="button" disabled={page <= 1} onclick={() => page--}>Previous</button><span>
-        Page {data.page} of {data.pages}
-      </span><button class="button" disabled={page >= data.pages} onclick={() => page++}>
-        Next
-      </button>
-    </nav>
+    {#if data.pages > 1}
+      <nav class="pagination" aria-label="Entries pages">
+        <button class="button quiet" disabled={page <= 1} onclick={() => goToPage(1)}>First</button>
+        <button class="button quiet" disabled={page <= 1} onclick={() => goToPage(page - 1)}>
+          Previous
+        </button>
+        <span>Page {data.page} of {data.pages}</span>
+        <button
+          class="button quiet"
+          disabled={page >= data.pages}
+          onclick={() => goToPage(page + 1)}
+        >
+          Next
+        </button>
+        <button
+          class="button quiet"
+          disabled={page >= data.pages}
+          onclick={() => goToPage(data?.pages ?? page)}
+        >
+          Last
+        </button>
+      </nav>
+    {/if}
   </section>
+{/if}
+
+{#if editing}
+  {@const editedEntry = editing}
+  <TransactionEditor
+    entry={editedEntry}
+    {sources}
+    {catalog}
+    {refresh}
+    {onsourcecreated}
+    {oncatalogchanged}
+    {onunauthorized}
+    onclose={async (saved) => {
+      const focusId = `entry-${editedEntry.id}-edit`;
+      editing = null;
+      if (saved) await changed('Transaction updated.', focusId);
+      else {
+        await tick();
+        (document.getElementById(focusId) ?? document.getElementById('ledger-heading'))?.focus();
+      }
+    }}
+  />
 {/if}

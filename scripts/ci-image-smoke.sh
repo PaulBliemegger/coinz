@@ -42,5 +42,34 @@ docker exec "$container" curl --fail --silent \
 printf '%s\n' 'synthetic-ci-password' \
   | docker exec --interactive "$container" /app/coinz \
     create-user synthetic-ci --password-stdin
+# Only loopback inside the isolated container. A separate jar after restart
+# proves a fresh login, independent of the original session or /tmp contents.
+request() {
+  local path=$1
+  shift
+  docker exec "$container" curl --fail --silent --show-error --max-time 10 \
+    --cookie "$jar" --cookie-jar "$jar" "$@" "http://127.0.0.1:3000/api/$path"
+}
+
+login() {
+  local token
+  token=$(request session | jq -er .csrf_token)
+  request login --header "X-CSRF-Token: $token" \
+    --json '{"username":"synthetic-ci","password":"synthetic-ci-password"}' \
+    | jq -er 'select(.user.username == "synthetic-ci") | .csrf_token'
+}
+
+jar=/tmp/before.cookies
+csrf=$(login)
+entry=$(request transactions --header "X-CSRF-Token: $csrf" \
+  --json '{"amount":"12.34","kind":"expense","description":"Synthetic restart","date":"2026-03-07"}' \
+  | jq -er .id)
 docker restart --time 5 "$container" >/dev/null
 wait_for_health
+jar=/tmp/after.cookies
+login >/dev/null
+request 'entries?start=2026-03-07&end=2026-03-07' | jq -e --arg id "$entry" '
+  (.entries | length) == 1 and .entries[0].id == $id and
+  .entries[0].description == "Synthetic restart" and .entries[0].date == "2026-03-07" and
+  .entries[0].amount_cents == "-1234" and .totals.net_cents == "-1234"
+' >/dev/null

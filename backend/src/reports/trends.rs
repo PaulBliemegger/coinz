@@ -29,6 +29,7 @@ pub struct TrendMonth {
     totals: Totals,
     category_spending_cents: String,
     category_entry_count: usize,
+    category_target_cents: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -39,6 +40,7 @@ pub struct Trends {
 
 #[derive(FromRow)]
 struct Amount {
+    is_spending: bool,
     amount_cents: i64,
     category_id: Option<String>,
 }
@@ -89,19 +91,41 @@ pub async fn get(
     } else {
         None
     };
+    let targets: Vec<(String, i64)> = if let Some(id) = &input.category_id {
+        sqlx::query_as(
+            "SELECT month, amount_cents FROM category_budgets
+             WHERE user_id = ? AND category_id = ? AND month BETWEEN ? AND ?",
+        )
+        .bind(&user.id)
+        .bind(id)
+        .bind(window.first())
+        .bind(window.last())
+        .fetch_all(&mut *tx)
+        .await?
+    } else {
+        Vec::new()
+    };
     let mut months = Vec::new();
     for month in window {
         let (start, end) = domain::month_range(&month)?;
         // Only the single category joins: labels cannot multiply either series.
-        let rows: Vec<Amount> = sqlx::query_as("SELECT t.amount_cents,ec.category_id FROM transactions t LEFT JOIN entry_categories ec ON ec.user_id=t.user_id AND ec.transaction_id=t.id WHERE t.user_id=? AND t.date>=? AND t.date<?")
+        let rows: Vec<Amount> = sqlx::query_as("SELECT t.amount_cents,t.is_spending,ec.category_id FROM reportable_transactions t LEFT JOIN entry_categories ec ON ec.user_id=t.user_id AND ec.transaction_id=t.category_entry_id WHERE t.user_id=? AND t.date>=? AND t.date<?")
             .bind(&user.id).bind(start).bind(end).fetch_all(&mut *tx).await?;
-        let all: Vec<i64> = rows.iter().map(|r| r.amount_cents).collect();
-        let selected: Vec<i64> = rows
+        let all: Vec<(i64, bool)> = rows
             .iter()
-            .filter(|r| r.amount_cents < 0 && r.category_id == input.category_id)
-            .map(|r| r.amount_cents)
+            .map(|r| (r.amount_cents, r.is_spending))
             .collect();
+        let selected: Vec<(i64, bool)> = rows
+            .iter()
+            .filter(|r| r.is_spending && r.category_id == input.category_id)
+            .map(|r| (r.amount_cents, r.is_spending))
+            .collect();
+        let category_target_cents = targets
+            .iter()
+            .find(|(period, _)| period == &month)
+            .map(|(_, amount)| amount.to_string());
         months.push(TrendMonth {
+            category_target_cents,
             month,
             totals: totals(&all)?,
             category_spending_cents: totals(&selected)?.spending_cents,

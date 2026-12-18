@@ -1,32 +1,52 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { CategorySpending } from '#lib/api.ts';
+  import BudgetVariance from '../budgets/BudgetVariance.svelte';
+  import type { BudgetCategory } from '../budgets/types.ts';
   import { money, monthLabel } from '#lib/money.ts';
-  import { spendingEntriesPath } from './category-spending.ts';
+  import {
+    type CategoryPreviewSource,
+    categoryChartColor,
+    spendingEntriesPath,
+  } from './category-spending.ts';
 
   let {
     month,
     items,
-    compact = true,
-  }: { month: string; items: CategorySpending[]; compact?: boolean } = $props();
-  let expanded = $state(false);
-  let visible = $derived(!compact || expanded ? items : items.slice(0, 6));
+    categoryTargets,
+    emptyCategoryCount,
+    colorKeys,
+    activeCategory,
+    onpreview,
+  }: {
+    month: string;
+    items: CategorySpending[];
+    categoryTargets: Map<string, BudgetCategory> | null;
+    emptyCategoryCount?: number;
+    colorKeys?: string[];
+    activeCategory?: string | null;
+    onpreview?: (key: string | null, source: CategoryPreviewSource) => void;
+  } = $props();
   let uncategorized = $derived(items.find((item) => item.category === null));
 </script>
 
-<section class="ledger category-spending" aria-labelledby="category-spending-heading">
-  <div class="section-heading">
-    <div>
-      <p class="eyebrow">WHERE IT WENT</p>
-      <h2 id="category-spending-heading">Spending by category</h2>
-    </div>
-    <span class="muted">{monthLabel(month)}</span>
-  </div>
+<div class="category-spending">
   {#if items.length}
-    <ol class="category-bars">
-      {#each visible as item (item.category?.id ?? 'uncategorized')}
+    <ol class="category-bars" class:overview-list={emptyCategoryCount !== undefined}>
+      {#each items as item (item.category?.id ?? 'uncategorized')}
+        {@const key = item.category?.id ?? 'uncategorized'}
+        {@const budget = categoryTargets?.get(key)}
         <li>
-          <a href={resolve(spendingEntriesPath(month, item.category?.id ?? null))}>
+          <a
+            href={resolve(spendingEntriesPath(month, item.category?.id ?? null))}
+            class:highlighted={activeCategory === key}
+            onpointerenter={(event) => {
+              if (event.pointerType !== 'touch') onpreview?.(key, 'pointer');
+            }}
+            onpointerleave={() => onpreview?.(null, 'pointer')}
+            onfocus={() => onpreview?.(key, 'focus')}
+            onblur={() => onpreview?.(null, 'focus')}
+          >
             <span class="category-bar-heading">
               <span class="category-bar-name">
                 {item.category?.name ?? 'Uncategorized'}
@@ -34,16 +54,25 @@
               </span>
               <span class="category-bar-figures">
                 <strong>{money(item.spending_cents)}</strong>
-                <span class="muted">{item.share_percent}%</span>
+                {#if budget?.budget_cents != null && budget.remaining_cents !== null}
+                  <span class="category-budget">
+                    <BudgetVariance remaining={budget.remaining_cents} {month} />
+                    <span class="muted"> · {money(budget.budget_cents)} target</span>
+                  </span>
+                {:else if categoryTargets}
+                  <span class="category-budget muted">No target</span>
+                {/if}
               </span>
             </span>
-            <span class="category-bar-track" aria-hidden="true">
-              <span
-                class="category-bar-fill"
-                class:uncategorized={!item.category}
-                style:width={`${item.share_percent}%`}
-              ></span>
-            </span>
+            {#if item.share_percent !== null}<span class="category-bar-track" aria-hidden="true">
+                <span
+                  class="category-bar-fill"
+                  class:uncategorized={!item.category}
+                  style:width={`${item.share_percent}%`}
+                  style:background={colorKeys &&
+                    categoryChartColor(item.category?.id ?? 'uncategorized', colorKeys)}
+                ></span>
+              </span>{/if}
             <span class="sr-only">
               View {item.entry_count} spending {item.entry_count === 1 ? 'entry' : 'entries'}.
             </span>
@@ -51,15 +80,15 @@
         </li>
       {/each}
     </ol>
+  {:else}
+    <p class="category-spending-empty muted">No spending recorded for {monthLabel(month)} yet.</p>
+  {/if}
+  {#if emptyCategoryCount !== undefined || uncategorized}
     <div class="category-spending-footer">
-      {#if compact && items.length > 6}
-        <button
-          class="button quiet"
-          aria-expanded={expanded}
-          onclick={() => (expanded = !expanded)}
-        >
-          {expanded ? 'Show fewer categories' : `Show all ${items.length} categories`}
-        </button>
+      {#if emptyCategoryCount !== undefined}
+        <p class="muted empty-category-count">
+          {emptyCategoryCount} active {emptyCategoryCount === 1 ? 'category' : 'categories'} without spending
+        </p>
       {/if}
       {#if uncategorized}
         <a class="uncategorized-review" href={resolve(spendingEntriesPath(month, null))}>
@@ -70,14 +99,12 @@
         </a>
       {/if}
     </div>
-  {:else}
-    <p class="category-spending-empty muted">No spending recorded for {monthLabel(month)} yet.</p>
   {/if}
-</section>
+</div>
 
 <style>
   .category-spending {
-    margin-top: 1.5rem;
+    container-type: inline-size;
   }
   .category-bars {
     list-style: none;
@@ -91,8 +118,19 @@
     color: var(--ink);
     text-decoration: none;
   }
-  .category-bars a:hover {
+  .category-bars a:hover,
+  .category-bars a.highlighted {
     background: var(--soft);
+  }
+  .category-bars a.highlighted .category-bar-track {
+    transform: scaleY(1.5);
+  }
+  @container (min-width: 39rem) {
+    .category-bars.overview-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.25rem 1rem;
+    }
   }
   .category-bar-heading {
     display: flex;
@@ -110,21 +148,19 @@
     font-size: 0.875rem;
   }
   .category-bar-figures {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: end;
-    align-items: baseline;
-    gap: 0.3rem 1rem;
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
   .category-bar-figures strong {
-    white-space: nowrap;
-    font-weight: 500;
+    overflow-wrap: anywhere;
+    font-weight: 600;
   }
-  .category-bar-figures > span {
+  .category-budget {
     font-size: 0.875rem;
-    min-width: 4ch;
+    overflow-wrap: anywhere;
   }
   .category-bar-track {
     display: block;
@@ -149,10 +185,16 @@
     gap: 0.5rem 1rem;
     align-items: center;
     margin-top: 0.5rem;
+    align-items: center;
+  }
+  .empty-category-count {
+    margin: 0;
+    font-size: 0.875rem;
   }
   .uncategorized-review {
     display: inline-flex;
     align-items: center;
+    color: var(--accent);
     min-height: 44px;
     font-size: 0.875rem;
   }
@@ -160,11 +202,17 @@
     padding-top: 1rem;
   }
   @media (max-width: 620px) {
-    .category-spending .section-heading {
-      align-items: start;
-    }
     .category-bar-heading {
-      gap: 0.5rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.2rem 0.5rem;
+    }
+    .category-bar-figures {
+      display: contents;
+    }
+    .category-budget {
+      grid-column: 1 / -1;
+      text-align: right;
     }
   }
 </style>

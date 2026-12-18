@@ -18,7 +18,7 @@ With Node installed, install the pinned package manager:
 ```sh
 npm install --global pnpm@11.25.0
 make setup
-cargo run --locked -- create-user wabo
+cargo run --locked -- create-user alex
 make dev
 ```
 
@@ -45,18 +45,11 @@ changes your local Git configuration.
 `--locked` so they use the reviewed dependency resolution. Include lockfile changes
 when intentionally updating Rust dependencies.
 
-## Planned maintenance
-
-The temporary [code cleanup plan](code-cleanup-plan.md) describes the proposed
-behavior-preserving slices from the repository review. It is separate from
-[Pi deployment preparation](deployment.md#first-pi-trial); remove the plan and this
-link when the work is complete or superseded.
-
 ## Tests and checks
 
 ```sh
 make format          # Apply Rust and frontend formatting
-make quickcheck      # Formatting checks and frontend lint
+make quickcheck      # Release version, formatting and frontend lint
 make browser-install # One-time Chromium download for Playwright
 make check           # Lint, tests, type checks, builds, desktop/phone journeys
 ```
@@ -72,6 +65,7 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/absolute/path/to/chromium make check
 Individual checks:
 
 ```sh
+node --test scripts/release.test.mjs
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 pnpm --dir frontend check
@@ -93,8 +87,9 @@ fix and rerun it locally, then run `make check` before pushing. CI verifies the
 result. No Git commit or GitHub run is needed for each debugging attempt.
 See [Playwright's debugging options](https://playwright.dev/docs/test-cli#common-options).
 
-Each invocation creates a fresh synthetic database and removes it when the test
-server exits. Prefer restarting the command between debugging attempts: the current
+Each invocation creates a fresh synthetic database in the OS temporary directory.
+Playwright asks the test server to shut down gracefully so it can remove its run
+directory. Prefer restarting the command between debugging attempts: the current
 journeys share their project user's state within a server lifetime, so repeated
 execution in a long-running UI/watch session can collide with earlier fixture
 names. App changes require rebuilding the artifacts; the Make targets do that.
@@ -130,7 +125,7 @@ then run from the repository root:
 
 ```sh
 rm -f -- data/coinz.sqlite3 data/coinz.sqlite3-wal data/coinz.sqlite3-shm
-cargo run --locked -- create-user wabo
+cargo run --locked -- create-user alex
 make dev
 ```
 
@@ -147,21 +142,22 @@ Do not bypass checksum validation or delete migration metadata.
 
 ## Verification status
 
-Snapshot, 2026-11-24: after the clean schema reset, the owner confirmed the local
-app works and the tests passed. Earlier owner-run checks also covered CSV and
-settings JSON restoration. The agent-run baseline checks passed formatting/lint,
-Clippy, 57 Rust tests, frontend type checks, 9 frontend unit-test files and both
-production builds. Agent-run Playwright reached server startup but the sandbox
-denied sockets; the owner subsequently reported a passing run. Owner-run results
-are reported evidence, separate from checks executed by the agent.
+2026-12-18, v0.2.0 regional preferences working tree. `make quickcheck`
+passed. `make check` passed release checks, Clippy, 82 Rust tests, Svelte
+diagnostics, 12 frontend test files and both production builds. One additional
+[legacy backup regression](../backend/tests/ledger/currency.rs) passed separately,
+bringing the Rust total to 83. Clippy and quickcheck passed again after that edit.
+Node 26 emitted the Node 24 engine warning. Playwright listed 80 desktop and
+phone cases. Its disposable server failed to start and a separate loopback
+listen returned EPERM. No integrated browser assertions, visual checks or
+screen reader review ran. See the [release handoff](handoffs/v0.2.0.md#outstanding-signoff).
 
-The shared synthetic UI was reviewed at desktop/phone widths during portability
-work. Native and browser checks do not establish Pi runtime performance or prove
-that the latest container image has been deployed. The first Pi trial remains to
-be performed; see [deployment](deployment.md#first-pi-trial).
+Three offline release tests cover version increases, interrupted publication,
+conflicts and stale runs. Workflow YAML, embedded shell syntax, smoke script
+syntax and simulated publication order were checked locally. Neither native
+container smoke job nor GitHub/GHCR publication was executed here.
 
-Use the pinned toolchain versions above. Some prior agent checks used Node 26 and
-reported an engine warning; that does not change the supported Node version.
-Future feature work should report its executed checks and limitations when handed
-off. Update this snapshot at a meaningful verification boundary rather than
-copying session status into every feature spec.
+These results cover the source and synthetic test environment. Verify each
+installation separately using the [upgrade checklist](deployment.md#upgrade-checklist).
+Update this snapshot at meaningful verification boundaries. Keep detailed run
+history in CI or the associated change review.

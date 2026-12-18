@@ -1,18 +1,72 @@
 # Data portability
 
-Status: CSV and versioned settings JSON export/restoration implemented in source. See the [development guide](../development.md#verification-status) for current checks.
+Status: Account backup, CSV and versioned settings JSON export/restoration implemented in source. See the [development guide](../development.md#verification-status) for current checks.
+
+## Currency compatibility
+
+Account backup and Settings JSON version 1 exports include a top-level
+`currency` code. Entry CSV includes it on every row. Legacy JSON without the
+field and the original nine-column Entry CSV mean EUR. Preview and commit
+reject a different currency, including mixed CSV rows, before changing data.
+For a new account choose the matching currency before restore. Replacement
+never changes the destination currency or unlocks it. Browser date and number
+preferences stay out of these files.
+
+## Account backup
+
+Use **Settings → Account backup** for a complete recovery copy of the signed-in
+account, including original import evidence. The UTF-8 JSON contains private,
+unencrypted data. Protect it like a bank export. It excludes usernames, passwords,
+sessions, raw uploads, browser-only preferences and unsaved drafts. Only restore
+a file you trust. Validation cannot establish authenticity.
+
+1. Download the current account backup if you want to keep a recovery point.
+   Close other tabs and finish any import. On a new installation create a login.
+2. Choose **Restore an account backup**, select a file and preview it. Review
+   destination and incoming entry counts, sources, classifications, profiles,
+   rules, budget months, receipt links and batch counts. Cancel changes nothing.
+3. Check the replacement confirmation and choose **Replace account data**.
+   This replaces all saved financial data and setup, even for an empty backup.
+   It clears drafts in this tab. The destination login and other users stay intact.
+   A changed account or file requires a new preview. Never retry a disconnected
+   restore without first checking the account.
+
+Authenticated `GET /api/exports/backup.json` returns a no-store attachment with
+`format` equal to `coinz-backup`, version 1 and a `data` object. Each collection
+is required. Fields are strings or null, including exact signed integer-cent
+strings and calendar dates. The [v1 manifest](../../backend/src/backup/store.rs)
+covers entries, transfer marks, refund links and assignments, setup and onboarding, profiles and rules,
+monthly plans and receipts (including outstanding portable references), import
+records, original interpretations, batch memberships and portable aliases.
+Local IDs are relationship keys. Restore assigns fresh destination IDs, keeps
+edit baselines and advances revision guards against stale drafts.
+
+Both POSTs require authentication and CSRF. Send the JSON text as `file` to
+`/api/backup/preview` for validation and counts. Send the identical text, returned
+`token` and `confirm_replace: true` to `/api/backup/restore` for atomic replacement
+(204). Files above 32 MiB are rejected in full. Setup uses the same item limits
+as Settings JSON. Invalid references, versions, duplicate keys and inconsistent
+batch ownership fail without replacing data. A failed write rolls back.
+
+[Recovery tests](../../backend/tests/ledger/backup.rs) exercise two populated
+accounts, stale previews, rollback, large cents, receipt links, corrected source
+evidence, edited batch members and repeat imports. The [browser journey](../../frontend/e2e/backup.spec.ts)
+covers download, cancellation, stale state and explicit confirmation.
 
 ## Workflow and scope
 
-**User menu → Settings → Your data → Export all entries** downloads
+**User menu → Settings → Export and Restore → Download Entry CSV** downloads
 `coinz-entries.csv` containing every
 entry owned by the signed-in user, across all dates, filters and pages, including
 future-dated entries. It is a snapshot of recorded entries, not proof of complete
 bank history. Empty ledgers produce the header only.
 
-Use **Import CSV**, choose the downloaded file, then **Review entries**. The
-complete coinz header is recognized automatically; no bank profile, mapping or
-single import source is needed. Review shows each row's saved category, labels
+Use **Restore Entry CSV** in the same section, choose the downloaded file, then
+**Review entries**. This opens the shared CSV review with an Entry CSV picker.
+It accepts the complete Coinz header and prompts users with a bank file to use
+**Import CSV** in Transactions instead. That general importer still recognizes
+Coinz files. Coinz files skip bank profiles, column mapping and source selection.
+Review shows each row's saved category, labels
 and optional source. Select additions and resolve duplicate candidates using the
 existing import decisions. Confirmation is atomic and creates a new import batch.
 Cancelling preview writes nothing. Sources and classification names are created
@@ -28,10 +82,10 @@ JSON envelope for escaping; parsing still enforces the CSV byte/row bounds.
 UTF-8, comma separated, standard CSV quoting, with this exact header order:
 
 ```csv
-date,amount,description,category,labels,source,entry_ref,source_ref,origin
+date,amount,description,category,labels,source,entry_ref,source_ref,origin,currency
 ```
 
-- `date`: ISO calendar date. `amount`: signed EUR decimal with a dot and two
+- `date`: ISO calendar date. `amount`: signed account-currency decimal with a dot and two
   fractional digits on export. Import uses exact integer cents and rejects zero,
   grouping, excess precision and overflow. No float conversion or rounding.
 - `description`: the saved text, including quoted commas, quotes and line breaks.
@@ -92,6 +146,8 @@ be supplied for a coinz snapshot. Preview creates no persistent data.
 
 ## Entry copies, setup and full recovery
 
+CSV exports signed entries with their effective category. It omits transfer marks and refund links. Restoring to a fresh account treats those entries as ordinary credits and debits. Use [account backup](#account-backup) for recovery.
+
 CSV does not preserve original bank import evidence, duplicate decisions, batch
 history, profiles, rules, budgets, unused classifications, user accounts, password
 hashes or sessions. It is a portable entry copy, not a full application backup.
@@ -110,7 +166,7 @@ use wholly synthetic fixtures for development, following [privacy](../privacy.md
 
 ## Acceptance evidence
 
-Synthetic tests in `backend/tests/ledger.rs` cover a 1,005-entry round trip into
+Synthetic tests in `backend/tests/ledger/portability.rs` cover a 1,005-entry round trip into
 an independent temporary installation, two years, exact large money values,
 quoted/multiline descriptions and label punctuation, identical purchases,
 source-less entries, equally named distinct sources, origin/classification
@@ -122,7 +178,7 @@ and repeat-preview journeys.
 
 ## Settings JSON
 
-**Settings → Your data → Export settings** downloads `coinz-settings.json` for the
+**Settings → Export and Restore → Download Settings JSON** downloads `coinz-settings.json` for the
 signed-in user. Download both this file and the entry CSV before a deliberate
 reset. It is a separate snapshot; avoid editing the ledger/setup between downloads.
 Neither file contains credentials, sessions or original import history.
@@ -150,12 +206,16 @@ not block restoration. Use a new account/installation rather than deleting live
 setup to satisfy this restriction. Merging/replacing existing settings and repeated
 restoration into a populated account are deferred. Nothing is silently overwritten.
 
+The section explains the empty-account requirement before the file picker,
+including that an empty ledger can still contain setup, and gives the restore order.
 Choose **Settings JSON file → Preview settings** to validate the complete file
 and see counts. Cancel writes nothing. **Restore settings** validates again under
 a SQLite write lock and commits all setup together. Setup added after preview
-blocks the commit. Then restore the corresponding CSV through **Import CSV**.
+blocks the commit. Then restore the corresponding CSV through **Restore Entry CSV**.
 The shell refreshes source/classification choices after successful restoration
 and clears the file picker, allowing the same file to be selected again.
+The [account setup walkthrough](onboarding.md#restoring-settings) reuses the same
+preview and empty-account guard and records restore progress with the settings.
 
 Expected-income receipt references wait in owned staging records until the
 corresponding CSV entry is added or explicitly matched. Reconnecting updates
@@ -183,5 +243,6 @@ isolation, settings/CSV source identity, archived vocabulary, paused/actionless
 rules, exact large amounts, explicit zero targets, deferred receipt reconnection,
 preview cancellation, stale destination checks, invalid versions/references and
 atomic rejection. `frontend/e2e/settings-portability.spec.ts` defines desktop/phone
-export, unsupported-version rejection, preview/cancel, restore and populated-account
-rejection.
+both downloads, unsupported-version rejection, preview cancellation, setup-only
+account rejection and a settings-then-entries round trip. The round trip checks
+the archived category assignment, source and exact entry amount.

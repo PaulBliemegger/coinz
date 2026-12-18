@@ -16,6 +16,8 @@ pub struct Row {
     pub date: String,
     pub description: String,
     pub amount_cents: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub csv_category: Option<String>,
     pub external_id: String,
     pub error: Option<String>,
     #[serde(skip)]
@@ -48,6 +50,7 @@ pub fn parse(input: &str) -> Result<Vec<Row>> {
         })?;
         let mut row = Row {
             portable: None,
+            csv_category: None,
             record: i + 2,
             date: record[0].trim().into(),
             description: record[1].trim().into(),
@@ -220,6 +223,11 @@ pub fn mapped(input: &str, layout: &Layout) -> Result<Vec<Row>> {
         .map(|header| column(&headers, header))
         .collect::<Result<Vec<_>>>()?;
     let value = column(&headers, &layout.amount)?;
+    let category = layout
+        .category
+        .as_ref()
+        .map(|h| column(&headers, h))
+        .transpose()?;
     let external = layout
         .external_id
         .as_ref()
@@ -236,6 +244,9 @@ pub fn mapped(input: &str, layout: &Layout) -> Result<Vec<Row>> {
         .map(|(i, record)| {
             let mut row = Row {
                 portable: None,
+                csv_category: category
+                    .map(|i| record[i].trim().to_owned())
+                    .filter(|name| !name.is_empty()),
                 record: i + 2,
                 date: record[date].trim().into(),
                 description: descriptions
@@ -284,6 +295,7 @@ mod tests {
             amount: "Value".into(),
             description: "Name".into(),
             description_extra: Vec::new(),
+            category: None,
             external_id: Some("ID".into()),
             delimiter: ";".into(),
             date_format: "DD.MM.YYYY".into(),

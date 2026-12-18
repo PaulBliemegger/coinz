@@ -18,6 +18,7 @@
     pointer-events: none;
     z-index: 0;
     opacity: 0;
+    overflow: clip;
     perspective: 650px;
   }
   .selection-flip {

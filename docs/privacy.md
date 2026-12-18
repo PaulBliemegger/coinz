@@ -12,6 +12,11 @@ context.
 Code development uses synthetic fixtures only. Never treat replacing names in a
 real export as proof that its financial content has been anonymized.
 
+[Account backups](specs/data-portability.md#account-backup) contain unencrypted
+financial history, including original imported descriptions even after edits.
+Keep downloads outside the checkout, restrict access and encrypt stored copies.
+Use only synthetic backups for testing.
+
 ## Recommended separation
 
 Use a dedicated development VM containing only the source checkout and synthetic

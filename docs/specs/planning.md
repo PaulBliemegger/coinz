@@ -20,16 +20,15 @@ The backend calculates exact integer cents:
 - From recorded income = recorded income − all recorded expenses − reserved savings.
 - Including pending income = recorded income + pending expected income − all recorded
   expenses − reserved savings.
-- Unallocated in plan = named planned income − category targets − savings reservation.
+- Left to allocate = named planned income − category targets − savings reservation.
 - Category remaining = its target − its recorded expenses; Not set has no remaining
   target. Negative amounts mean the limit is exceeded, not that an entry is rejected.
 
 Unbudgeted and Uncategorized expenses still reduce both overall spending-room
 figures and are shown separately. Income is never silently netted against a
 category's expenses. Labels do not multiply actuals. Savings is a planned
-reservation, not a recorded expense or proof of money saved. Transfers between
-one's own accounts must be excluded from ordinary income/expenses; dedicated
-transfer/refund handling remains outside this slice. These monthly calculations
+reservation, not a recorded expense or proof of money saved. The [transfer and refund rules](manual-ledger.md#transfers-and-refunds)
+apply to budget actuals at the same cutoff. Neither transfers nor refunds are eligible receipts. These monthly calculations
 are not bank balances or assurances of available cash.
 
 ## Expected income and matching
@@ -54,12 +53,47 @@ wholly beyond that cutoff have no recorded-expense link.
 
 ## Editing, copying and category lifecycle
 
-The default view is Saved plan vs actual, with planned, actual and remaining
-amounts per category. Edit monthly plan reveals the editor.
-Changes stay in a local draft until Save budget. Financial cards explicitly show
-the saved plan while the draft is dirty. Month/date changes and copying ask before
-discarding a dirty draft. Loading/error states hide old results; expiry returns to
-login. A successful save is reported separately from a failed subsequent reload.
+Budget opens the selected month's saved plan in this order: Expected income,
+Set aside for savings, then category targets and their recorded comparisons.
+Edit income activates income names, amounts, completion flags and receipt links.
+Edit categories or Edit savings activates the allocation fields. Both sections
+contribute to one monthly draft and share Save plan and Cancel. Activating another
+section preserves edits already made in the first. Returning to a retained draft
+opens both editors.
+
+Savings shows expected income minus category targets minus the savings
+reservation as Left to allocate. A negative result reads More allocated than
+expected income. These figures describe saved planning assumptions. The section
+also shows income After recorded spending and savings, and Including income still
+expected, with the recorded-through date and component amounts visible. These
+figures use the existing spending-room calculations. Category rows retain the
+saved target differences while a draft is dirty. Overview and Trends own the
+main reports.
+
+Changes stay local until Save plan. Save returns to the saved view. Cancel restores
+the saved plan, asking before discarding changes. One unsaved month is retained
+in memory while navigating within the same tab, so visiting Overview or Entries
+and returning resumes that month's draft with Save and Cancel available. Returning
+through another month's link resumes the existing draft and names its month.
+Switching months, changing Recorded through, or copying with a dirty draft offers
+Keep editing or Discard changes. Copy uses the shared calendar-month picker and
+names both the source and destination.
+
+Drafts keep their original save revision when recorded figures refresh, so another
+writer's changes still cause the ordinary stale-save error. Logout, session expiry,
+a different user, and reloading or closing the tab clear the in-memory draft.
+Reloading or closing with an open dirty editor invokes the browser's leave warning.
+A failed save keeps the draft available for correction. Loading and read errors
+hide old figures, expiry returns to login, and a successful save is reported
+separately from a failed reload.
+
+Expected-income items show linked receipts by description, date and amount when
+visible through the cutoff. The user can unlink them directly or open the picker
+to choose recorded income. Received and still-expected amounts come from the
+saved plan, with that scope visible when a draft is dirty. A receipt outside the
+cutoff may still be eligible in the month. When a linked entry changes and
+becomes ineligible, the editor flags it and offers unlinking.
+
 Concurrent saves use an owned month revision checked under the write lock; stale
 writers must reload. Validation failures roll back all changes. No entry amounts,
 classifications or import provenance are changed by budgeting. Adding, changing
@@ -75,33 +109,36 @@ category deletion previews the affected monthly target count, removes those
 specific targets and advances affected plan revisions; archival preserves them.
 Deletion review fingerprints include target amounts and plan revisions.
 
-The year overview shows category expenses from January through the selected
-month, cut off at Recorded through. Budget comparison includes only months where
-that category has a target; it exposes the count and actual expenses for those
-same months. Unset months are not treated as zero budgets. Insights provides
-explicitly selected-month averages for irregular-cost context.
+For example, a saved €2,400 Salary item linked to a €1,000 receipt shows €1,000
+received and €1,400 still expected. Changing the amount or unlinking the receipt
+marks the plan as unsaved. Cancel restores both the amount and link. Copying that
+month to a new draft carries the €2,400 assumption without the receipt.
 
 ## API and evidence
 
 - `GET /api/budgets/{YYYY-MM}?as_of=YYYY-MM-DD` returns a saved plan or an empty
   revision-0 draft, category targets/actuals/year comparison, expected-income
   items and eligible receipt choices, and backend-calculated spending-room sums.
-- `PUT /api/budgets/{YYYY-MM}` accepts `revision`, `savings` (EUR input string),
+  The month comparison returns spending in targeted categories, the difference
+  from their targets, and recorded income minus planned income.
+- `PUT /api/budgets/{YYYY-MM}` accepts `revision`, `savings` (account-currency input string),
   `categories: [{category_id, amount}]`, and `income: [{id, name, amount, complete,
   transaction_ids}]`. New expected items use null/omitted IDs. Existing IDs must
-  belong to this user and month. Amounts are exact nonnegative EUR with at most
+  belong to this user and month. Amounts are exact nonnegative amounts with at most
   two decimals; reads return integer-cent strings. At most 500 category targets,
-  100 income items and 500 links per item are accepted.
+  100 income items and 500 links per item are accepted. The monthly plan route
+  accepts up to 4 MiB of JSON, including receipt IDs.
 - Derived differences use exact i128 cents strings; persisted amounts and each
   independently summed amount use checked i64 cents. Ownership and category kind
   also have composite foreign keys. Cookie writes require CSRF/Origin validation.
 
-Integration cases in `backend/tests/ledger.rs` cover unset/zero, savings, partial
+Integration cases in `backend/tests/ledger/budgets.rs` cover unset/zero, savings, partial
 and completed receipts, unbudgeted spending, cutoff dates, year comparisons,
 foreign targets/receipts, duplicate matching, rollback, stale saves and deletion
 reviews, archive behavior and edited receipt lifecycle. The desktop/phone journey
-in `frontend/e2e/budgets.spec.ts` defines editing, matching, savings, copy/reset and
-screenshots.
+in `frontend/e2e/budgets.spec.ts` covers saving and cancelling a draft, keeping or
+discarding changes on month switches and copy, partial receipt matching, correction
+after a linked receipt moves, and light and dark screenshots.
 
 Settings restoration can temporarily leave receipt links waiting for their CSV
 entries. The [portability contract](data-portability.md#settings-json) defines the

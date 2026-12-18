@@ -22,13 +22,13 @@ with no labels.
 
 ## Core management and setup
 
-Home/Entries/Imports offer a nonblocking setup invitation until the user chooses
-defaults or skips. **Organize** provides the same setup plus category and label
-management. Suggested defaults are individually selectable. Start empty/Skip
-records completion without inserting defaults; custom creation works at any time.
-Setup can add missing names to an existing catalog without duplicating items or
-reclassifying history. Choose defaults remains available after skipping/completing setup; existing
-names are preserved. Customization also uses the ordinary management controls.
+The [account setup walkthrough](onboarding.md) offers the starter categories and
+labels on the fresh path. **Organise** keeps **Choose defaults** available beside
+its Categories, Labels, and Rules switch. Starter options are individually
+selectable in both places. Start empty records classification setup without
+inserting defaults. The explicit Organise action can add missing names to an
+existing catalog while preserving names and prior assignments. Custom creation
+works at any time.
 
 Categories and labels have trimmed names of 1–60 characters. Names are unique per
 user within each kind using Unicode lowercase normalization (no Unicode canonical
@@ -49,7 +49,7 @@ hotels/temporary lodging, and Vacation as an optional whole-trip bucket. These
 are selectable alternatives: users may categorize a trip broadly as Vacation or
 keep detailed categories and use a trip label across them. Adding Vacation to
 defaults does not silently add it to existing catalogs; Choose defaults or ordinary
-creation is available in Organize.
+creation is available in Organise.
 
 Delete is available for custom categories and labels, including archived items.
 First load a server preview with the exact number of affected entries and dependent
@@ -219,14 +219,14 @@ Including both named categories and Uncategorized counts €185. Reassigning din
 moves €40 between categories without changing spending. Archiving/renaming Italy
 preserves historic matches; new assignment is rejected until restored.
 
-`backend/tests/ledger.rs` covers these cases, cross-user operations/filter IDs,
+`backend/tests/ledger/classification.rs` covers these cases, cross-user operations/filter IDs,
 atomic rollback, CSRF, reserved/duplicate names, colour validation, setup
 idempotency, import revision protection, repeated imports, and legacy reads.
 `frontend/e2e/classification.spec.ts` defines desktop/phone setup, manual creation,
 inline pickers, quick labels, creation/removal, filters, archives and screenshots.
 `frontend/tests/import-classification.test.ts` covers additive/removal draft edits
 and addition-only commit payloads. Import-classification cases in
-`backend/tests/ledger.rs` cover atomic rollback (including after earlier rows were
+`backend/tests/ledger/classification.rs` cover atomic rollback (including after earlier rows were
 inserted), wrong-kind/foreign/archived items, selected subsets, baseline revisions,
 matching and retry preservation. `frontend/e2e/ledger.spec.ts` defines bulk/per-row
 review editing, cancellation, draft-to-match discard, commit, and screenshots;

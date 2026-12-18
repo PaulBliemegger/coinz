@@ -3,7 +3,7 @@ use serde::Deserialize;
 
 use crate::error::{AppError, Result};
 
-/// Accept plain euros with one optional decimal separator. Never round input.
+/// Accept plain amounts with one optional decimal separator. Never round input.
 pub fn parse_money(input: &str) -> Result<i64> {
     let input = input.trim();
     let (negative, digits) = match input.strip_prefix('-') {
@@ -71,6 +71,12 @@ pub fn text(input: &str, label: &str, max: usize) -> Result<String> {
         )));
     }
     Ok(input.into())
+}
+
+pub fn net(income: i64, spending: i64) -> Result<i64> {
+    income
+        .checked_sub(spending)
+        .ok_or_else(|| AppError::invalid("Net exceeds the supported range."))
 }
 
 pub fn checked_total(values: impl IntoIterator<Item = i64>) -> Result<i64> {

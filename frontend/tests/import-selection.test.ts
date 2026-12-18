@@ -13,6 +13,7 @@ test('selected additions have exact totals, explicit matches, and no permanent s
     external_id: '',
     error: null,
     candidates: [],
+    duplicate_reasons: [],
   });
   const rows = [
     row(2, 'new', '9223372036854775807'),
@@ -45,6 +46,7 @@ test('a missing description blocks additions without blocking an explicit match'
     external_id: '',
     error: null,
     candidates: [],
+    duplicate_reasons: [],
   };
   assert.deepEqual(importSelection([row], [2], {}).records, []);
   const edited = { ...row, description: 'Lunch with Sam', description_error: null };

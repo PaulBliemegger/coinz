@@ -1,0 +1,1116 @@
+{
+  "format": "coinz-settings",
+  "version": 1,
+  "setup_complete": true,
+  "classifications": [
+    {
+      "id": "1d7e02dd-b9d5-5cba-bfba-85849564e150",
+      "kind": "category",
+      "name": "Salary",
+      "color": "sage",
+      "archived": false
+    },
+    {
+      "id": "f9948575-a43e-50fd-943f-27cce9474777",
+      "kind": "category",
+      "name": "Freelance",
+      "color": "clay",
+      "archived": false
+    },
+    {
+      "id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+      "kind": "category",
+      "name": "Housing",
+      "color": "sand",
+      "archived": false
+    },
+    {
+      "id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+      "kind": "category",
+      "name": "Groceries",
+      "color": "lavender",
+      "archived": false
+    },
+    {
+      "id": "eb61da68-82f2-5343-866d-ba90777ae485",
+      "kind": "category",
+      "name": "Eating out",
+      "color": "blue",
+      "archived": false
+    },
+    {
+      "id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+      "kind": "category",
+      "name": "Transport",
+      "color": "sage",
+      "archived": false
+    },
+    {
+      "id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+      "kind": "category",
+      "name": "Utilities",
+      "color": "clay",
+      "archived": false
+    },
+    {
+      "id": "ef2cc346-dc75-546d-98d1-61b72755d447",
+      "kind": "category",
+      "name": "Health",
+      "color": "sand",
+      "archived": false
+    },
+    {
+      "id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+      "kind": "category",
+      "name": "Leisure",
+      "color": "lavender",
+      "archived": false
+    },
+    {
+      "id": "be89fa9a-cd53-5da9-b707-091fec7d3682",
+      "kind": "category",
+      "name": "Travel",
+      "color": "blue",
+      "archived": false
+    },
+    {
+      "id": "d314b53d-9ce8-51da-b79f-1b2d78bfdb6e",
+      "kind": "category",
+      "name": "Shopping",
+      "color": "sage",
+      "archived": false
+    },
+    {
+      "id": "3793a194-74fe-5755-baab-624b28297084",
+      "kind": "category",
+      "name": "Gifts",
+      "color": "clay",
+      "archived": false
+    },
+    {
+      "id": "2c2ed71d-b01d-5171-9977-a2fdea690bcd",
+      "kind": "category",
+      "name": "Education",
+      "color": "sand",
+      "archived": false
+    },
+    {
+      "id": "05d5ff82-51d3-55a0-8d50-d14baec8a975",
+      "kind": "label",
+      "name": "Essential",
+      "color": "sage",
+      "archived": false
+    },
+    {
+      "id": "0e697a41-9bee-5e5f-b86d-1aadcfb53832",
+      "kind": "label",
+      "name": "Discretionary",
+      "color": "clay",
+      "archived": false
+    },
+    {
+      "id": "c9af2663-b7e0-5d7a-b559-23a10278f30e",
+      "kind": "label",
+      "name": "Subscription",
+      "color": "sand",
+      "archived": false
+    },
+    {
+      "id": "4ad4618f-1631-5151-94a0-4c0ee2a018c9",
+      "kind": "label",
+      "name": "Work",
+      "color": "lavender",
+      "archived": false
+    },
+    {
+      "id": "9f97998f-eebc-5f88-a3f6-b0e9eaffe460",
+      "kind": "label",
+      "name": "Weekend",
+      "color": "blue",
+      "archived": false
+    },
+    {
+      "id": "dc7ce15b-0cfd-51fe-baad-0bf38abea5be",
+      "kind": "label",
+      "name": "Trip",
+      "color": "sage",
+      "archived": false
+    },
+    {
+      "id": "2a58ea43-24a1-5306-a475-0e32e53d0a13",
+      "kind": "label",
+      "name": "Home",
+      "color": "clay",
+      "archived": false
+    }
+  ],
+  "sources": [
+    {
+      "id": "8302a1aa-5b18-587d-9273-d85e483473c4",
+      "name": "Demo bank account"
+    },
+    {
+      "id": "1e90da81-e636-581a-81a0-6a30a9d1d536",
+      "name": "Demo credit card"
+    }
+  ],
+  "profiles": [
+    {
+      "name": "Demo CSV",
+      "layout": {
+        "date": "date",
+        "amount": "amount",
+        "description": "description",
+        "external_id": "external_id",
+        "delimiter": ",",
+        "date_format": "YYYY-MM-DD",
+        "decimal": ".",
+        "grouping": ""
+      }
+    },
+    {
+      "name": "Demo composed description",
+      "layout": {
+        "date": "date",
+        "amount": "amount",
+        "description": "merchant",
+        "external_id": "external_id",
+        "delimiter": ",",
+        "date_format": "YYYY-MM-DD",
+        "decimal": ".",
+        "grouping": "",
+        "description_extra": ["detail", "reference"]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "name": "Salary deposits",
+      "operator": "contains",
+      "pattern": "Studio Lark payroll",
+      "source_id": null,
+      "category_id": "1d7e02dd-b9d5-5cba-bfba-85849564e150",
+      "label_ids": ["4ad4618f-1631-5151-94a0-4c0ee2a018c9"],
+      "enabled": true,
+      "pause_reason": null
+    },
+    {
+      "name": "Market groceries",
+      "operator": "contains",
+      "pattern": "Juniper Market",
+      "source_id": null,
+      "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+      "label_ids": ["05d5ff82-51d3-55a0-8d50-d14baec8a975"],
+      "enabled": true,
+      "pause_reason": null
+    },
+    {
+      "name": "Metro tickets",
+      "operator": "contains",
+      "pattern": "Harbor Metro",
+      "source_id": null,
+      "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+      "label_ids": ["05d5ff82-51d3-55a0-8d50-d14baec8a975"],
+      "enabled": true,
+      "pause_reason": null
+    },
+    {
+      "name": "Subscriptions",
+      "operator": "contains",
+      "pattern": "subscription",
+      "source_id": null,
+      "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+      "label_ids": ["c9af2663-b7e0-5d7a-b559-23a10278f30e"],
+      "enabled": true,
+      "pause_reason": null
+    }
+  ],
+  "budgets": [
+    {
+      "month": "2025-01",
+      "savings_cents": "30000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "93000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "34000"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "255000",
+          "complete": false,
+          "entry_refs": ["0a4e2bbf-8fd9-518f-8314-f773243b9b47"]
+        }
+      ]
+    },
+    {
+      "month": "2025-02",
+      "savings_cents": "35000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "93000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "34000"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "255000",
+          "complete": false,
+          "entry_refs": ["db693208-dd6a-520d-9070-dff41b6f18d7"]
+        },
+        {
+          "name": "Freelance invoice",
+          "amount_cents": "45000",
+          "complete": false,
+          "entry_refs": ["63a11260-a387-58ad-94b6-f8189f7969c7"]
+        }
+      ]
+    },
+    {
+      "month": "2025-03",
+      "savings_cents": "40000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "93000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "34000"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "255000",
+          "complete": false,
+          "entry_refs": ["946d3e79-5552-536e-a05e-c023dd1ba0ca"]
+        }
+      ]
+    },
+    {
+      "month": "2025-05",
+      "savings_cents": "30000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "93000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "34000"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "255000",
+          "complete": false,
+          "entry_refs": ["c4f3b7d4-40f1-5a24-8b07-cc3a717cd792"]
+        }
+      ]
+    },
+    {
+      "month": "2025-06",
+      "savings_cents": "35000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "93000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "34000"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "255000",
+          "complete": false,
+          "entry_refs": ["3f2e135b-0c9c-5f65-aa1d-3566c826e3c7"]
+        }
+      ]
+    },
+    {
+      "month": "2025-07",
+      "savings_cents": "40000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "93000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "34000"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        },
+        {
+          "category_id": "be89fa9a-cd53-5da9-b707-091fec7d3682",
+          "amount_cents": "43000"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "255000",
+          "complete": false,
+          "entry_refs": ["67c26993-e8af-5548-bb7b-bcf96cdfc604"]
+        },
+        {
+          "name": "Freelance invoice",
+          "amount_cents": "45000",
+          "complete": false,
+          "entry_refs": ["44ec0e32-2f65-55b8-8684-c50434bb5830"]
+        }
+      ]
+    },
+    {
+      "month": "2025-08",
+      "savings_cents": "25000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "93000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "34000"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "255000",
+          "complete": false,
+          "entry_refs": ["fe7c4eaa-1ed2-57ac-aa95-01d25093bbdc"]
+        }
+      ]
+    },
+    {
+      "month": "2025-09",
+      "savings_cents": "30000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "93000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "34000"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "255000",
+          "complete": false,
+          "entry_refs": ["7e7864d6-949b-5371-93b3-40aff8e688b7"]
+        },
+        {
+          "name": "Freelance invoice",
+          "amount_cents": "45000",
+          "complete": false,
+          "entry_refs": ["900b072a-1b4d-53d5-be28-2a5147048fa2"]
+        }
+      ]
+    },
+    {
+      "month": "2025-10",
+      "savings_cents": "35000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "93000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "34000"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        },
+        {
+          "category_id": "be89fa9a-cd53-5da9-b707-091fec7d3682",
+          "amount_cents": "25500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "255000",
+          "complete": false,
+          "entry_refs": ["febff332-872a-5544-a819-2f9ea3ba8217"]
+        }
+      ]
+    },
+    {
+      "month": "2025-11",
+      "savings_cents": "40000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "93000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "34000"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "255000",
+          "complete": false,
+          "entry_refs": ["a912f310-9983-542b-9e72-381b47eac223"]
+        },
+        {
+          "name": "Freelance invoice",
+          "amount_cents": "45000",
+          "complete": false,
+          "entry_refs": ["cdf42e74-fda5-5c16-8a7b-5c7ddc60226f"]
+        }
+      ]
+    },
+    {
+      "month": "2025-12",
+      "savings_cents": "25000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "93000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "34000"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "255000",
+          "complete": false,
+          "entry_refs": ["ccc9513a-34a7-5851-bb5e-1819f89ce45e"]
+        }
+      ]
+    },
+    {
+      "month": "2026-01",
+      "savings_cents": "30000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "98000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "37500"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "275000",
+          "complete": false,
+          "entry_refs": ["45c617fe-0945-58ab-af06-272541be1123"]
+        }
+      ]
+    },
+    {
+      "month": "2026-02",
+      "savings_cents": "35000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "98000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "37500"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "275000",
+          "complete": false,
+          "entry_refs": ["ac0b98d9-d733-5429-8584-111a52489207"]
+        },
+        {
+          "name": "Freelance invoice",
+          "amount_cents": "45000",
+          "complete": false,
+          "entry_refs": ["0261093b-fca5-54bc-a627-78d9c190708b"]
+        }
+      ]
+    },
+    {
+      "month": "2026-04",
+      "savings_cents": "25000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "98000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "37500"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        },
+        {
+          "category_id": "be89fa9a-cd53-5da9-b707-091fec7d3682",
+          "amount_cents": "25500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "275000",
+          "complete": false,
+          "entry_refs": ["e2bfe317-6476-58cd-9773-723af6bb8964"]
+        },
+        {
+          "name": "Freelance invoice",
+          "amount_cents": "45000",
+          "complete": false,
+          "entry_refs": ["5d474336-41af-5334-9ead-cbc466ce06e0"]
+        }
+      ]
+    },
+    {
+      "month": "2026-05",
+      "savings_cents": "30000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "98000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "37500"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "275000",
+          "complete": false,
+          "entry_refs": ["0af1e15e-67ae-5af3-b951-d5b69b142f48"]
+        }
+      ]
+    },
+    {
+      "month": "2026-06",
+      "savings_cents": "35000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "98000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "37500"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "275000",
+          "complete": false,
+          "entry_refs": ["8be3acaf-ef9c-596e-9058-8a36c8883e6b"]
+        }
+      ]
+    },
+    {
+      "month": "2026-07",
+      "savings_cents": "40000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "98000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "37500"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        },
+        {
+          "category_id": "be89fa9a-cd53-5da9-b707-091fec7d3682",
+          "amount_cents": "43000"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "275000",
+          "complete": false,
+          "entry_refs": ["5345d927-2a52-500d-8467-b5717bf902eb"]
+        },
+        {
+          "name": "Freelance invoice",
+          "amount_cents": "45000",
+          "complete": false,
+          "entry_refs": ["07d2edab-d421-54bc-9e55-00b912514bf2"]
+        }
+      ]
+    },
+    {
+      "month": "2026-08",
+      "savings_cents": "25000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "98000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "37500"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "275000",
+          "complete": false,
+          "entry_refs": ["afa707a4-9757-5f41-b03b-8c40e4da933c"]
+        }
+      ]
+    },
+    {
+      "month": "2026-09",
+      "savings_cents": "30000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "98000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "37500"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "275000",
+          "complete": false,
+          "entry_refs": ["eebb1384-6690-5806-89fb-5ae7edec30a6"]
+        },
+        {
+          "name": "Freelance invoice",
+          "amount_cents": "45000",
+          "complete": false,
+          "entry_refs": ["b581aa34-793c-5618-ba77-35d25b7b9206"]
+        }
+      ]
+    },
+    {
+      "month": "2026-10",
+      "savings_cents": "35000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "98000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "37500"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        },
+        {
+          "category_id": "be89fa9a-cd53-5da9-b707-091fec7d3682",
+          "amount_cents": "25500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "275000",
+          "complete": false,
+          "entry_refs": ["20657030-b740-5ad6-835c-9142953402c0"]
+        }
+      ]
+    },
+    {
+      "month": "2026-11",
+      "savings_cents": "40000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "98000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "37500"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "0"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "275000",
+          "complete": false,
+          "entry_refs": ["fe6a5884-1995-59f2-a2ed-6ae0adc169d0"]
+        },
+        {
+          "name": "Freelance invoice",
+          "amount_cents": "45000",
+          "complete": false,
+          "entry_refs": ["942257f2-3c23-5271-be48-a71c1b3194b2"]
+        }
+      ]
+    },
+    {
+      "month": "2026-12",
+      "savings_cents": "25000",
+      "categories": [
+        {
+          "category_id": "651fa51a-a6a5-5344-b17c-c8bdbf7b5d07",
+          "amount_cents": "98000"
+        },
+        {
+          "category_id": "8046f736-a759-5116-8e57-9a8465cd3e6f",
+          "amount_cents": "37500"
+        },
+        {
+          "category_id": "39285ed6-3b9a-5312-9f23-c5faf44486ca",
+          "amount_cents": "11000"
+        },
+        {
+          "category_id": "1ff608ff-82d9-5f86-9a23-ea8d76f0cd7b",
+          "amount_cents": "6500"
+        },
+        {
+          "category_id": "88e4732b-37dc-5a13-9f6d-1db3d4f4bc48",
+          "amount_cents": "9000"
+        },
+        {
+          "category_id": "eb61da68-82f2-5343-866d-ba90777ae485",
+          "amount_cents": "11500"
+        }
+      ],
+      "income": [
+        {
+          "name": "Studio Lark salary",
+          "amount_cents": "275000",
+          "complete": false,
+          "entry_refs": ["19498987-486d-56bc-b858-8b732f3580a7"]
+        }
+      ]
+    }
+  ]
+}

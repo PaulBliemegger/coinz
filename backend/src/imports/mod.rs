@@ -3,6 +3,7 @@ pub mod history;
 mod parse;
 pub mod portable;
 pub mod profiles;
+mod rule_drafts;
 
 use crate::{
     AppState, auth,
@@ -59,7 +60,7 @@ impl Decision {
     }
 }
 
-#[derive(Serialize, FromRow)]
+#[derive(Clone, Serialize, FromRow)]
 struct Candidate {
     id: String,
     date: String,
@@ -71,10 +72,26 @@ struct Candidate {
 struct PreviewRow {
     #[serde(flatten)]
     row: Row,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    csv_category_id: Option<String>,
     status: &'static str,
     candidates: Vec<Candidate>,
+    more_candidates: bool,
+    duplicate_reasons: Vec<DuplicateReason>,
     description_error: Option<String>,
     rule_suggestions: crate::rules::Suggestions,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum DuplicateReason {
+    SameFileFields { other_record: usize },
+    RecordedEntry,
+    SameFileId { other_record: usize },
+    RecordedIdConflict,
+    SameFileEntryReference,
+    RecordedEntryReferenceConflict,
+    RecordedFileRowConflict,
 }
 
 #[derive(Serialize)]
@@ -117,23 +134,38 @@ async fn classify(
         owned_source(conn, user, source).await?;
     }
     let rules = crate::rules::snapshot(conn, user).await?;
+    let mut categories = HashMap::new();
+    if rows.iter().any(|row| row.csv_category.is_some()) {
+        let active:Vec<(String,String)>=sqlx::query_as("SELECT name_key,id FROM classifications WHERE user_id=? AND kind='category' AND archived=0").bind(user).fetch_all(&mut *conn).await?;
+        categories.extend(active);
+    }
     // Inspect the whole file so ID-less rows also see stable-ID counterparts later on.
-    let fields_with_ids: HashSet<_> = rows
+    let fields_with_ids: HashMap<_, _> = rows
         .iter()
         .filter(|row| row.error.is_none() && !row.external_id.is_empty())
-        .map(|row| (row.date.clone(), row.description.clone(), row.cents))
+        .map(|row| {
+            (
+                (row.date.clone(), row.description.clone(), row.cents),
+                row.record,
+            )
+        })
         .collect();
-    let mut seen_ids = HashSet::new();
-    let mut seen_fields = HashSet::new();
+    let mut seen_ids = HashMap::new();
+    let mut seen_fields = HashMap::new();
     let mut seen_native = HashSet::new();
     let mut result = Vec::new();
     for row in rows {
         let mut status = "new";
         let mut candidates = Vec::new();
-        let repeated_id = !row.external_id.is_empty() && !seen_ids.insert(row.external_id.clone());
+        let mut duplicate_reasons = Vec::new();
+        let repeated_id = if row.external_id.is_empty() {
+            None
+        } else {
+            seen_ids.insert(row.external_id.clone(), row.record)
+        };
         let fields = (row.date.clone(), row.description.clone(), row.cents);
-        let matches_identified_row = fields_with_ids.contains(&fields);
-        let repeated_fields = !seen_fields.insert(fields);
+        let matching_identified_record = fields_with_ids.get(&fields).copied();
+        let matching_previous_record = seen_fields.insert(fields, row.record);
         let repeated_native = row
             .portable
             .as_ref()
@@ -144,8 +176,12 @@ async fn classify(
         if row.error.is_some() {
             status = "invalid";
         } else if repeated_native {
+            duplicate_reasons.push(DuplicateReason::SameFileEntryReference);
             status = "conflict";
         } else if let Some((_, same)) = native_existing {
+            if !same {
+                duplicate_reasons.push(DuplicateReason::RecordedEntryReferenceConflict);
+            }
             status = if same { "known" } else { "conflict" };
         } else if let Some(original) = repeated_file {
             status = if original.date == row.date
@@ -155,9 +191,11 @@ async fn classify(
             {
                 "known"
             } else {
+                duplicate_reasons.push(DuplicateReason::RecordedFileRowConflict);
                 "conflict"
             };
-        } else if repeated_id {
+        } else if let Some(other_record) = repeated_id {
+            duplicate_reasons.push(DuplicateReason::SameFileId { other_record });
             status = if input.source_id.is_some() {
                 "conflict"
             } else {
@@ -177,6 +215,7 @@ async fn classify(
                 {
                     "known"
                 } else {
+                    duplicate_reasons.push(DuplicateReason::RecordedIdConflict);
                     "conflict"
                 };
             } else {
@@ -189,15 +228,21 @@ async fn classify(
                      AND ((t.date=? AND t.description=? AND t.amount_cents=?) OR EXISTS(
                        SELECT 1 FROM import_records r WHERE r.user_id=t.user_id AND r.source_id IS ? AND r.transaction_id=t.id AND r.disposition='accepted' AND r.date=? AND r.description=? AND r.amount_cents=?))
                      AND (?='' OR NOT EXISTS(SELECT 1 FROM import_records r WHERE r.user_id=t.user_id AND r.source_id IS ? AND r.transaction_id=t.id AND r.external_id<>'' AND r.disposition='accepted'))
-                     ORDER BY t.id LIMIT 20")
+                     ORDER BY t.id LIMIT 21")
                     .bind(user).bind(&input.source_id).bind(&input.source_id).bind(&input.source_id).bind(&row.date).bind(&row.description).bind(row.cents)
                     .bind(&input.source_id).bind(&row.date).bind(&row.description).bind(row.cents)
                     .bind(if input.source_id.is_none(){""}else{&row.external_id}).bind(&input.source_id).fetch_all(&mut *conn).await?;
-                if !candidates.is_empty()
-                    || (row.portable.is_none()
-                        && row.external_id.is_empty()
-                        && (repeated_fields || matches_identified_row))
+                if row.portable.is_none()
+                    && row.external_id.is_empty()
+                    && let Some(other_record) =
+                        matching_previous_record.or(matching_identified_record)
                 {
+                    duplicate_reasons.push(DuplicateReason::SameFileFields { other_record });
+                }
+                if !candidates.is_empty() {
+                    duplicate_reasons.push(DuplicateReason::RecordedEntry);
+                }
+                if !duplicate_reasons.is_empty() {
                     status = "review";
                 }
             }
@@ -211,18 +256,29 @@ async fn classify(
                 input
                     .descriptions
                     .get(&row.record)
-                    .unwrap_or(&row.description),
+                    .unwrap_or(&row.description)
+                    .trim(),
                 input.source_id.as_deref(),
             )
         } else {
             crate::rules::Suggestions::default()
         };
+        let csv_category_id = row
+            .csv_category
+            .as_ref()
+            .and_then(|name| categories.get(&name.to_lowercase()))
+            .cloned();
+        let more_candidates = candidates.len() > 20;
+        candidates.truncate(20);
         result.push(PreviewRow {
+            more_candidates,
+            csv_category_id,
             rule_suggestions,
             description_error,
             row,
             status,
             candidates,
+            duplicate_reasons,
         });
     }
     Ok(Preview {
@@ -277,9 +333,9 @@ async fn interpretation(
         )),
     }
 }
-fn interpret(input: &Input, layout: Option<&profiles::Layout>) -> Result<Vec<Row>> {
+fn interpret(currency: &str, input: &Input, layout: Option<&profiles::Layout>) -> Result<Vec<Row>> {
     if portable::recognizes(&input.csv) {
-        return portable::parse(&input.csv);
+        return portable::parse(&input.csv, currency);
     }
     match layout {
         Some(layout) => parse::mapped(&input.csv, layout),
@@ -289,13 +345,15 @@ fn interpret(input: &Input, layout: Option<&profiles::Layout>) -> Result<Vec<Row
 pub async fn preview(
     State(state): State<AppState>,
     session: Session,
+    headers: axum::http::HeaderMap,
     Json(input): Json<Input>,
 ) -> Result<Json<Preview>> {
     let user = auth::user(&session, &state.pool).await?;
     let hash = format!("{:x}", Sha256::digest(input.csv.as_bytes()));
     let mut tx = state.pool.begin().await?;
+    let currency = crate::currency::check(&mut tx, &user.id, &headers).await?;
     let layout = interpretation(&mut tx, &user.id, &input, false).await?;
-    let rows = interpret(&input, layout.as_ref())?;
+    let rows = interpret(&currency, &input, layout.as_ref())?;
     Ok(Json(
         classify(&mut tx, &user.id, &input, &hash, rows).await?,
     ))
@@ -303,6 +361,7 @@ pub async fn preview(
 
 #[derive(Serialize)]
 pub struct Outcome {
+    batch_id: String,
     added: usize,
     matched: usize,
     skipped: usize,
@@ -311,23 +370,26 @@ pub struct Outcome {
     excluded: usize,
     income_cents: String,
     spending_cents: String,
+    rule_drafts: Vec<rule_drafts::RuleDraft>,
 }
 
 pub async fn commit(
     State(state): State<AppState>,
     session: Session,
+    headers: axum::http::HeaderMap,
     Json(input): Json<Input>,
 ) -> Result<Json<Outcome>> {
     let user = auth::user(&session, &state.pool).await?;
     // Resolve and pin the profile under the same lock as duplicate validation and writes.
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let currency = crate::currency::check(&mut tx, &user.id, &headers).await?;
     let layout = interpretation(&mut tx, &user.id, &input, true).await?;
     let snapshot = layout
         .as_ref()
         .map(serde_json::to_string)
         .transpose()
         .map_err(AppError::internal)?;
-    let rows = interpret(&input, layout.as_ref())?;
+    let rows = interpret(&currency, &input, layout.as_ref())?;
     let hash = format!("{:x}", Sha256::digest(input.csv.as_bytes()));
     let mut decisions = HashMap::new();
     for decision in &input.decisions {
@@ -372,7 +434,9 @@ pub async fn commit(
         ));
     }
     classification::validate(&mut tx, &user.id, &input, &preview).await?;
+    let batch = Uuid::new_v4().to_string();
     let mut outcome = Outcome {
+        batch_id: batch.clone(),
         added: 0,
         matched: 0,
         skipped: 0,
@@ -381,8 +445,8 @@ pub async fn commit(
         excluded: 0,
         income_cents: String::new(),
         spending_cents: String::new(),
+        rule_drafts: Vec::new(),
     };
-    let batch = Uuid::new_v4().to_string();
     let filename = history::filename(input.filename.as_deref())?;
     let dates: Vec<_> = preview
         .rows
@@ -394,6 +458,7 @@ pub async fn commit(
         .bind(&batch).bind(&user.id).bind(&input.source_id).bind(filename).bind(dates.iter().min().copied()).bind(dates.iter().max().copied()).bind(&snapshot).execute(&mut *tx).await?;
     let mut income = Vec::new();
     let mut spending = Vec::new();
+    let mut added_entries = Vec::new();
     for item in preview.rows {
         let row = item.row;
         if selected
@@ -492,29 +557,57 @@ pub async fn commit(
                 };
                 let origin = row.portable.as_ref().map_or("csv", |m| m.origin.as_str());
                 sqlx::query("INSERT INTO transactions(id,user_id,source_id,date,description,amount_cents,origin) VALUES(?,?,?,?,?,?,?)")
-                    .bind(&id).bind(&user.id).bind(&source).bind(&row.date).bind(description).bind(row.cents).bind(origin).execute(&mut *tx).await?;
+                    .bind(&id).bind(&user.id).bind(&source).bind(&row.date).bind(&description).bind(row.cents).bind(origin).execute(&mut *tx).await?;
                 if let Some(metadata) = &row.portable {
                     portable::apply(&mut tx, &user.id, &id, metadata).await?;
-                } else if let Some(draft) = input.classifications.get(&row.record) {
-                    classification::apply(&mut tx, &user.id, &id, draft).await?;
-                } else if input.rules_revision.is_some() {
+                } else {
                     let suggestions = &item.rule_suggestions;
-                    if suggestions.conflict {
-                        return Err(AppError::invalid(
-                            "Rules suggest different categories. Choose a category in review.",
-                        ));
-                    }
-                    crate::classification::set_category(
-                        &mut tx,
-                        &user.id,
-                        &id,
-                        suggestions.category_id.as_deref(),
-                    )
-                    .await?;
-                    for label in &suggestions.label_ids {
-                        crate::classification::change_label(&mut tx, &user.id, &id, label, true)
-                            .await?;
-                    }
+                    let classification = input.classifications.get(&row.record);
+                    let (category_id, label_ids) = if row.csv_category.is_some() {
+                        let category = classification::csv_choice(
+                            item.csv_category_id.as_deref(),
+                            classification,
+                        )?;
+                        let labels = classification
+                            .map(|draft| draft.label_ids.as_slice())
+                            .unwrap_or_else(|| {
+                                if input.rules_revision.is_some() {
+                                    suggestions.label_ids.as_slice()
+                                } else {
+                                    &[]
+                                }
+                            });
+                        (category, labels)
+                    } else if let Some(draft) = classification {
+                        (draft.category_id.as_deref(), draft.label_ids.as_slice())
+                    } else if input.rules_revision.is_some() {
+                        if suggestions.conflict {
+                            return Err(AppError::invalid(
+                                "Rules suggest different categories. Choose a category in review.",
+                            ));
+                        }
+                        (
+                            suggestions.category_id.as_deref(),
+                            suggestions.label_ids.as_slice(),
+                        )
+                    } else {
+                        (None, &[][..])
+                    };
+                    classification::apply(&mut tx, &user.id, &id, category_id, label_ids).await?;
+                    added_entries.push(rule_drafts::AddedEntry {
+                        example: Candidate {
+                            id: id.clone(),
+                            date: row.date.clone(),
+                            description,
+                            amount_cents: row.cents.to_string(),
+                        },
+                        category_id: category_id.map(str::to_owned),
+                        label_ids: label_ids.to_vec(),
+                        rule_pattern: classification
+                            .and_then(|draft| draft.rule_pattern.as_deref())
+                            .map(str::trim),
+                        suggestions: item.rule_suggestions,
+                    });
                 }
                 // Initial assignments are part of the import, not subsequent edits.
                 history::link(&mut tx, &batch, &user.id, &id, "added").await?;
@@ -560,6 +653,7 @@ pub async fn commit(
     .bind(&user.id)
     .execute(&mut *tx)
     .await?;
+    outcome.rule_drafts = rule_drafts::build(&added_entries, input.source_id.as_deref());
     tx.commit().await?;
     Ok(Json(outcome))
 }

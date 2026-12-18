@@ -19,6 +19,15 @@ one origin. Rust owns authorization, validation, persistence, and financial
 calculations. The browser owns interaction and exact presentation of cents
 strings. Credentials/CSRF handling stay at the HTTP boundary.
 
+SQLite stores the currency on the user. Migration 0006 defaults existing accounts
+to EUR and locks accounts with entries, budget months or import batches. Insert
+triggers set the same permanent lock for every creation path, including restore.
+Currency changes and financial writes check the displayed currency inside
+`BEGIN IMMEDIATE` so competing first saves cannot change the unit of an amount.
+File snapshots read currency and data together. Account reset retires the owner
+ID and starts again with unlocked EUR. Browser-local [formats](specs/manual-ledger.md#regional-preferences-and-currency)
+affect presentation only. The API keeps calendar dates and integer-cent strings.
+
 Rust is an intentional learning choice, not a response to high throughput needs.
 SQLite avoids a separate service for personal use. Responsive web covers laptop
 and phone use; native packaging and offline synchronization are deferred.
@@ -34,21 +43,24 @@ backend/
     lib.rs                Application/router assembly
     auth.rs               Identity, sessions, CSRF
     ledger.rs             Optional sources, entry writes and legacy monthly reads
+    refunds.rs            Ownership, link limits and deletion protection
     reports.rs            Paginated entry queries and dashboard read snapshots
     reports/category_spending.rs  Exact monthly spending buckets and shares
     reports/trends.rs      Owned annual and rolling income/expense/category series
     reports/split.rs       Selected-month expense distributions and balanced averages
     budgets/              Monthly plans, validated income receipts and exact reports
     classification.rs     Owned categories/labels, setup and atomic assignments
+    onboarding.rs         Account setup progress and step transitions
     classification_deletion.rs  Counted deletion with stale-review protection
     rules/                Deterministic matching, owned rules and history application
     imports/              CSV parsing, preview, matching, commit and batch history
+    backup/               Account recovery, validated replacement and ID remapping
     settings_portability/ Versioned setup snapshots and empty-account restoration
     domain.rs             Pure parsing/calculation rules
     db.rs                 SQLite setup and migrations
     error.rs              Shared safe API errors
   migrations/             Versioned SQL
-  tests/ledger.rs         Temporary SQLite and API integration tests
+  tests/ledger.rs         Shared SQLite/API harness for tests/ledger/ feature modules
 frontend/
   AGENTS.md               Svelte/TypeScript conventions
   src/routes/             Home, Insights, Entries, Imports and Organize routes
@@ -131,18 +143,26 @@ scaffolding directories, generic utility collections, and required layers.
   in the schema. Pure matching is separate from HTTP/storage. Import preview
   carries that revision; commit rechecks it under the existing write lock before
   assigning suggestions. Explicit classification drafts override suggestions;
-  conflicting categories require an explicit choice. Source restrictions are
-  optional and independent of parsing profiles. Manual entry requests suggestions
-  without changing normal entry-creation semantics. History application and
+  conflicting categories require an explicit choice. The import review groups
+  selected rows locally. Commit checks the resulting pattern against the final
+  additions and ruleset in the write transaction before returning any rule draft.
+  Receipt drafts are transient. Source restrictions are optional and independent
+  of parsing profiles. Manual entry requests suggestions without changing normal
+  entry-creation semantics. History application and
   classification deletion use fingerprints rechecked atomically. Archiving/deleting
   a target pauses dependent rules and invalidates stale rule previews. No external
   services, model runtime, or custom rule scripting language is needed.
-- Field-specific PATCH operations preserve unrelated entry edits. Entry origin is
+- Single-field and grouped PATCH operations preserve unrelated entry edits. The
+  editor saves changed fields and classification assignments under one write lock.
+  Entry origin is
   stored independently of editable source metadata. The clean schema contains
   optional sources and no retired account/balance tables; see the
   [ledger spec](specs/manual-ledger.md#schema-baseline).
 - The session shell coordinates shared entry/import actions and refreshes active
-  feature reads after mutations. Feature components ignore superseded responses.
+  feature reads after mutations. The root SvelteKit layout retains the shell and
+  its session, sources, and classification catalog across client-side navigation.
+  Route loads identify the feature view, which fetches its own data. Feature
+  components ignore superseded responses.
   Reporting uses checked integer totals in Rust and one read transaction per
   response, avoiding SQLite integer SUM overflow. It loads matching amounts,
   not all entry metadata; streaming aggregation can follow if volume warrants it.
@@ -170,7 +190,7 @@ scaffolding directories, generic utility collections, and required layers.
   assembly; session loading enforces expiry. Additional cleanup can follow usage.
 - Tests use synthetic data and temporary databases. Full checks run through
   `make check`, including in GitHub Actions for pull requests to `dev`/`main` and
-  pushes to either branch. Only successful `dev` pushes build and smoke-test
+  pushes to either branch. Successful `dev` and `main` pushes build and smoke-test
   native amd64/arm64 container images before publishing their combined manifest
   to GHCR. CI delivers images; the owner explicitly deploys a selected digest to
   the isolated private runtime. [Development](development.md) owns setup/checks;
@@ -183,6 +203,11 @@ an important tradeoff needs a longer durable explanation (for example changing
 storage or adding synchronization). Record context, choice, consequences, and
 supersession; do not duplicate feature specifications or add records for routine
 implementation choices.
+
+The ledger_activity view resolves refund categories through the original
+purchase without rewriting either entry. The reportable_transactions view
+excludes marked transfers. Reports use the spending flag with signed cents
+to distinguish a refund from income, even when monthly spending is negative.
 
 Budget storage uses owned month revisions, optional category target rows and named
 expected income with unique per-owner receipt links. Saves validate
@@ -207,6 +232,26 @@ snapshot. Native restoration resolves/creates names and sources under the import
 write lock, preserves origin and saved assignments, and protects current edits by
 comparing reference matches to live fields. Normal bank import limits and routes
 remain unchanged; bounded native restore endpoints accept larger snapshots.
+
+Account setup progress is stored per user independently of Settings JSON. The
+settings restore and starter setup operations record the corresponding progress
+transition under the same SQLite write lock as their data changes. Existing
+accounts acquire progress lazily without modifying their entries or setup.
+
+[Account backup](specs/data-portability.md#account-backup) uses an explicit
+allowlist, a single read snapshot and a trial restore into migrated in-memory
+SQLite. A fingerprint binds the preview to the user, file and current data.
+Commit rechecks under BEGIN IMMEDIATE and reruns the same replacement and
+validation. Assignment triggers run before restoring edit revisions so batch
+protection survives. Extend the manifest and round-trip tests with persisted
+features. Keep shipped file versions readable when the schema changes.
+
+[Local account administration](deployment.md#local-account-administration)
+shares the backup manifest and its child-first cleanup. The CLI releases the
+read transaction before prompting and checks the owner, session version and
+data fingerprint under a write lock. Reset changes the internal owner ID after
+cleanup so a request authorized before reset cannot repopulate the new ledger.
+Deletion removes the owner in the same transaction.
 
 Settings portability uses typed version-1 JSON and an empty-account restore guard,
 rechecked under `BEGIN IMMEDIATE`, avoiding speculative merge/overwrite semantics.

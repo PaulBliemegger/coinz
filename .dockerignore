@@ -13,3 +13,7 @@ imports
 .env
 .env.*
 *.sqlite*
+
+# Local performance reports can include deployment details.
+/docs/performance-audit.md
+/docs/performance-audit.html
