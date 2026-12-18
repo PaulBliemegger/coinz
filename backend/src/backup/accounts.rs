@@ -90,7 +90,7 @@ impl Preview {
             // Retire the owner ID so even an in-flight request authorized before
             // reset cannot write to the newly empty account.
             Action::Reset => {
-                sqlx::query("UPDATE users SET id=?,session_version=session_version+1 WHERE id=?")
+                sqlx::query("UPDATE users SET id=?,currency='EUR',currency_locked=0,session_version=session_version+1 WHERE id=?")
                     .bind(Uuid::new_v4().to_string())
                     .bind(&self.owner)
             }

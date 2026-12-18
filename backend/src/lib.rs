@@ -4,6 +4,7 @@ pub use backup::accounts;
 pub mod budgets;
 pub mod classification;
 pub mod classification_deletion;
+mod currency;
 pub mod db;
 pub mod domain;
 pub mod error;
@@ -70,6 +71,7 @@ pub async fn app(
     };
     let api = Router::new()
         .route("/health", get(|| async { "ok" }))
+        .route("/currency", axum::routing::put(currency::change))
         .route("/session", get(auth::session_info))
         .route("/login", post(auth::login))
         .route("/logout", post(auth::logout))

@@ -333,9 +333,9 @@ async fn interpretation(
         )),
     }
 }
-fn interpret(input: &Input, layout: Option<&profiles::Layout>) -> Result<Vec<Row>> {
+fn interpret(currency: &str, input: &Input, layout: Option<&profiles::Layout>) -> Result<Vec<Row>> {
     if portable::recognizes(&input.csv) {
-        return portable::parse(&input.csv);
+        return portable::parse(&input.csv, currency);
     }
     match layout {
         Some(layout) => parse::mapped(&input.csv, layout),
@@ -345,13 +345,15 @@ fn interpret(input: &Input, layout: Option<&profiles::Layout>) -> Result<Vec<Row
 pub async fn preview(
     State(state): State<AppState>,
     session: Session,
+    headers: axum::http::HeaderMap,
     Json(input): Json<Input>,
 ) -> Result<Json<Preview>> {
     let user = auth::user(&session, &state.pool).await?;
     let hash = format!("{:x}", Sha256::digest(input.csv.as_bytes()));
     let mut tx = state.pool.begin().await?;
+    let currency = crate::currency::check(&mut tx, &user.id, &headers).await?;
     let layout = interpretation(&mut tx, &user.id, &input, false).await?;
-    let rows = interpret(&input, layout.as_ref())?;
+    let rows = interpret(&currency, &input, layout.as_ref())?;
     Ok(Json(
         classify(&mut tx, &user.id, &input, &hash, rows).await?,
     ))
@@ -374,18 +376,20 @@ pub struct Outcome {
 pub async fn commit(
     State(state): State<AppState>,
     session: Session,
+    headers: axum::http::HeaderMap,
     Json(input): Json<Input>,
 ) -> Result<Json<Outcome>> {
     let user = auth::user(&session, &state.pool).await?;
     // Resolve and pin the profile under the same lock as duplicate validation and writes.
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    let currency = crate::currency::check(&mut tx, &user.id, &headers).await?;
     let layout = interpretation(&mut tx, &user.id, &input, true).await?;
     let snapshot = layout
         .as_ref()
         .map(serde_json::to_string)
         .transpose()
         .map_err(AppError::internal)?;
-    let rows = interpret(&input, layout.as_ref())?;
+    let rows = interpret(&currency, &input, layout.as_ref())?;
     let hash = format!("{:x}", Sha256::digest(input.csv.as_bytes()));
     let mut decisions = HashMap::new();
     for decision in &input.decisions {

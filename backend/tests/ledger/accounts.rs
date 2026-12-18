@@ -31,6 +31,8 @@ fn run(h: &Harness, args: &[&str], input: &str, success: bool) -> String {
 async fn operator_can_reset_then_delete_only_the_confirmed_account() {
     let h = Harness::new().await;
     let mut alice = h.client("alice").await;
+    assert_eq!(alice.currency("CHF").await, StatusCode::NO_CONTENT);
+    let mut alice = alice.displaying("CHF");
     let mut other = h.client("alice").await;
     let mut bob = h.client("bob").await;
     bob.entry(None, "2026-03-01", "21", "expense").await;
@@ -70,6 +72,11 @@ async fn operator_can_reset_then_delete_only_the_confirmed_account() {
     }
     let mut fresh = h.client("alice").await;
     let empty = backup::export(&mut fresh).await;
+    assert_eq!(empty["currency"], "EUR");
+    assert_eq!(
+        fresh.call("GET", "/api/session", None).await.1["user"]["currency_locked"],
+        false
+    );
     assert!(
         empty["data"]
             .as_object()

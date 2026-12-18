@@ -10,7 +10,7 @@ use sqlx::{FromRow, SqliteConnection};
 use tower_sessions::Session;
 use uuid::Uuid;
 
-pub const HEADERS: [&str; 9] = [
+pub const HEADERS: [&str; 10] = [
     "date",
     "amount",
     "description",
@@ -20,6 +20,7 @@ pub const HEADERS: [&str; 9] = [
     "entry_ref",
     "source_ref",
     "origin",
+    "currency",
 ];
 pub const MAX_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_ROWS: usize = 50_000;
@@ -37,23 +38,23 @@ pub struct Metadata {
 pub fn recognizes(input: &str) -> bool {
     csv::Reader::from_reader(input.as_bytes())
         .headers()
-        .is_ok_and(|headers| headers.iter().eq(HEADERS))
+        .is_ok_and(|headers| {
+            headers.iter().eq(HEADERS) || headers.iter().eq(HEADERS[..9].iter().copied())
+        })
 }
 
-pub fn parse(input: &str) -> Result<Vec<Row>> {
+pub fn parse(input: &str, currency: &str) -> Result<Vec<Row>> {
     if input.len() > MAX_BYTES {
         return Err(AppError::invalid("Coinz exports must be at most 16 MiB."));
     }
     let mut reader = csv::Reader::from_reader(input.as_bytes());
-    if !reader
-        .headers()
-        .map_err(AppError::internal)?
-        .iter()
-        .eq(HEADERS)
-    {
+    if !recognizes(input) {
         return Err(AppError::invalid(
             "Use the complete, unchanged coinz export header.",
         ));
+    }
+    if reader.headers().map_err(AppError::internal)?.len() == 9 {
+        crate::currency::matches_file(currency, "EUR")?;
     }
     let mut rows = Vec::new();
     let mut sources = std::collections::HashMap::new();
@@ -62,8 +63,11 @@ pub fn parse(input: &str) -> Result<Vec<Row>> {
             return Err(AppError::invalid("Restore at most 50,000 entries at once."));
         }
         let record = record.map_err(|_| {
-            AppError::invalid("Coinz export rows must have nine correctly quoted fields.")
+            AppError::invalid(
+                "Coinz export rows must have correctly quoted fields matching the header.",
+            )
         })?;
+        crate::currency::matches_file(currency, record.get(9).unwrap_or("EUR"))?;
         let mut row = Row {
             csv_category: None,
             record: rows.len() + 2,
@@ -81,7 +85,7 @@ pub fn parse(input: &str) -> Result<Vec<Row>> {
             row.cents = domain::parse_money(&record[1])?;
             if row.cents == 0 || record[1].contains(',') {
                 return Err(AppError::invalid(
-                    "Use a nonzero, signed EUR amount with a dot decimal separator.",
+                    "Use a nonzero, signed amount with a dot decimal separator.",
                 ));
             }
             row.amount_cents = row.cents.to_string();
@@ -197,6 +201,7 @@ pub async fn export(State(state): State<AppState>, session: Session) -> Result<i
         ));
     }
     let mut csv = csv::Writer::from_writer(Vec::new());
+    let currency = crate::currency::current(&mut tx, &user.id).await?;
     csv.write_record(HEADERS).map_err(AppError::internal)?;
     for entry in rows {
         csv.write_record([
@@ -209,6 +214,7 @@ pub async fn export(State(state): State<AppState>, session: Session) -> Result<i
             entry.entry_ref,
             entry.source_ref,
             entry.origin,
+            currency.clone(),
         ])
         .map_err(AppError::internal)?;
     }
@@ -388,7 +394,7 @@ mod tests {
         source_ref: &str,
     ) -> String {
         let mut writer = csv::Writer::from_writer(Vec::new());
-        writer.write_record(HEADERS).unwrap();
+        writer.write_record(&HEADERS[..9]).unwrap();
         writer
             .write_record([
                 "2026-11-03",
@@ -415,7 +421,7 @@ mod tests {
             "",
         );
         assert!(recognizes(&csv));
-        let rows = parse(&csv).unwrap();
+        let rows = parse(&csv, "EUR").unwrap();
         assert_eq!(rows[0].cents, -1234);
         assert_eq!(rows[0].description, "Merchant, \"Example\"\nA second line");
         assert_eq!(
@@ -424,7 +430,7 @@ mod tests {
         );
         for value in ["0", "1.001", "NaN", "12,34", "92233720368547758.08"] {
             assert!(
-                parse(&fixture(value, "", "[]", "", "")).unwrap()[0]
+                parse(&fixture(value, "", "[]", "", ""), "EUR").unwrap()[0]
                     .error
                     .is_some(),
                 "{value}"
@@ -432,23 +438,23 @@ mod tests {
         }
         for labels in ["not JSON", "[1]", "[\"\"]", "[\"Trip\",\"trip\"]"] {
             assert!(
-                parse(&fixture("1", "", labels, "", "")).unwrap()[0]
+                parse(&fixture("1", "", labels, "", ""), "EUR").unwrap()[0]
                     .error
                     .is_some()
             );
         }
         assert!(
-            parse(&fixture("1", "Uncategorized", "[]", "", "")).unwrap()[0]
+            parse(&fixture("1", "Uncategorized", "[]", "", ""), "EUR").unwrap()[0]
                 .error
                 .is_some()
         );
         assert!(
-            parse(&fixture("1", "", "[]", "Missing reference", "")).unwrap()[0]
+            parse(&fixture("1", "", "[]", "Missing reference", ""), "EUR").unwrap()[0]
                 .error
                 .is_some()
         );
         assert!(
-            parse(&fixture("1", "", "[]", "Stream", "bad-reference")).unwrap()[0]
+            parse(&fixture("1", "", "[]", "Stream", "bad-reference"), "EUR").unwrap()[0]
                 .error
                 .is_some()
         );

@@ -98,6 +98,7 @@ pub async fn preview(
     validate(&backup).await?;
     let mut tx = state.pool.begin().await?;
     let current = snapshot(&mut tx, &owner).await?;
+    crate::currency::matches_file(&current.currency, &backup.currency)?;
     tx.commit().await?;
     Ok(Json(json!({
         "token":fingerprint(&owner,&upload.file,&current)?,
@@ -127,6 +128,7 @@ pub async fn restore(
     let backup = upload.parse()?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let current = snapshot(&mut tx, &owner).await?;
+    crate::currency::matches_file(&current.currency, &backup.currency)?;
     if fingerprint(&owner, &upload.file, &current)? != input.token {
         return Err(AppError::new(
             StatusCode::CONFLICT,

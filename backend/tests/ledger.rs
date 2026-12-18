@@ -315,3 +315,6 @@ mod portability;
 
 #[path = "ledger/accounts.rs"]
 mod accounts;
+
+#[path = "ledger/currency.rs"]
+mod currency;

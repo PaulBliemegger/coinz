@@ -140,6 +140,7 @@ pub async fn save(
     State(state): State<AppState>,
     session: Session,
     Path(month): Path<String>,
+    headers: axum::http::HeaderMap,
     Json(input): Json<PlanInput>,
 ) -> Result<Json<serde_json::Value>> {
     let user = auth::user(&session, &state.pool).await?;
@@ -151,6 +152,7 @@ pub async fn save(
     }
     let savings = nonnegative(&input.savings)?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::currency::check(&mut tx, &user.id, &headers).await?;
     let current: Option<i64> =
         sqlx::query_scalar("SELECT revision FROM budget_months WHERE user_id=? AND month=?")
             .bind(&user.id)

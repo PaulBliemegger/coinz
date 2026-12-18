@@ -14,6 +14,8 @@ pub const MAX_BYTES: usize = 8 * 1024 * 1024;
 pub struct Settings {
     pub format: String,
     pub version: u32,
+    #[serde(default = "crate::currency::euro")]
+    pub currency: String,
     pub setup_complete: bool,
     pub classifications: Vec<Classification>,
     pub sources: Vec<Source>,

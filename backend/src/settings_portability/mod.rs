@@ -107,11 +107,12 @@ pub(crate) async fn snapshot(conn: &mut SqliteConnection, owner: &str) -> Result
     let setup_complete =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM classification_setup WHERE user_id=?)")
             .bind(owner)
-            .fetch_one(conn)
+            .fetch_one(&mut *conn)
             .await?;
     Ok(Settings {
         format: "coinz-settings".into(),
         version: 1,
+        currency: crate::currency::current(conn, owner).await?,
         setup_complete,
         classifications,
         sources,
@@ -152,6 +153,10 @@ pub async fn preview(
     let user = auth::user(&session, &state.pool).await?;
     let summary = settings.validate()?;
     let mut tx = state.pool.begin().await?;
+    crate::currency::matches_file(
+        &crate::currency::current(&mut tx, &user.id).await?,
+        &settings.currency,
+    )?;
     empty(&mut tx, &user.id).await?;
     tx.commit().await?;
     Ok(Json(summary))
@@ -181,6 +186,10 @@ async fn restore_settings(
     let user = auth::user(&session, &state.pool).await?;
     settings.validate()?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::currency::matches_file(
+        &crate::currency::current(&mut tx, &user.id).await?,
+        &settings.currency,
+    )?;
     empty(&mut tx, &user.id).await?;
     if during_onboarding {
         onboarding::settings_restored(&mut tx, &user.id).await?;

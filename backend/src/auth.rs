@@ -24,6 +24,8 @@ use uuid::Uuid;
 pub struct User {
     pub id: String,
     pub username: String,
+    pub currency: String,
+    pub currency_locked: bool,
 }
 
 pub fn hash_password(password: &str) -> std::result::Result<String, String> {
@@ -74,6 +76,8 @@ pub async fn create_user(
     let user = User {
         id: Uuid::new_v4().to_string(),
         username,
+        currency: crate::currency::euro(),
+        currency_locked: false,
     };
     sqlx::query("INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)")
         .bind(&user.id)
@@ -105,7 +109,7 @@ pub async fn user(session: &Session, pool: &SqlitePool) -> Result<User> {
         .await?
         .ok_or_else(AppError::unauthorized)?;
     let version = session.get::<i64>("session_version").await?.unwrap_or(0);
-    sqlx::query_as::<_, User>("SELECT id, username FROM users WHERE id = ? AND session_version=?")
+    sqlx::query_as::<_, User>("SELECT id, username,currency,currency_locked FROM users WHERE id = ? AND session_version=?")
         .bind(id)
         .bind(version)
         .fetch_optional(pool)
@@ -182,7 +186,7 @@ pub async fn login(
     if !valid {
         return Err(invalid());
     }
-    let (id, username, _, version) = record.ok_or_else(invalid)?;
+    let (id, _, _, version) = record.ok_or_else(invalid)?;
     session.cycle_id().await?;
     session.insert("user_id", &id).await?;
     // Use the version read with the verified hash, even if a reset raced login.
@@ -191,7 +195,7 @@ pub async fn login(
         .insert("csrf_token", Uuid::new_v4().to_string())
         .await?;
     Ok(Json(
-        json!({ "user": User { id, username }, "csrf_token": csrf_token(&session).await? }),
+        json!({ "user": user(&session,&state.pool).await?, "csrf_token": csrf_token(&session).await? }),
     ))
 }
 
@@ -239,5 +243,16 @@ pub async fn csrf(
             ));
         }
     }
-    Ok(next.run(request).await)
+    // A different tab may have chosen a currency and saved data during this read.
+    let displayed = (request.method() == axum::http::Method::GET)
+        .then(|| request.headers().get("x-coinz-currency").cloned())
+        .flatten();
+    let response = next.run(request).await;
+    if response.status().is_success()
+        && let Some(expected) = displayed
+        && expected != user(&session, &state.pool).await?.currency.as_str()
+    {
+        return Err(crate::currency::changed());
+    }
+    Ok(response)
 }

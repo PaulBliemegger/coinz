@@ -3,7 +3,7 @@ use serde::Deserialize;
 
 use crate::error::{AppError, Result};
 
-/// Accept plain euros with one optional decimal separator. Never round input.
+/// Accept plain amounts with one optional decimal separator. Never round input.
 pub fn parse_money(input: &str) -> Result<i64> {
     let input = input.trim();
     let (negative, digits) = match input.strip_prefix('-') {

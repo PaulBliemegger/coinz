@@ -131,6 +131,8 @@ type Record = UniqueMap<Option<String>>;
 pub(super) struct Backup {
     format: String,
     version: u32,
+    #[serde(default = "crate::currency::euro")]
+    pub currency: String,
     pub data: UniqueMap<Vec<Record>>,
 }
 
@@ -162,6 +164,7 @@ pub(super) async fn snapshot(conn: &mut SqliteConnection, owner: &str) -> Result
     Ok(Backup {
         format: "coinz-backup".into(),
         version: 1,
+        currency: crate::currency::current(conn, owner).await?,
         data: UniqueMap(data),
     })
 }

@@ -197,12 +197,14 @@ impl NewTransaction {
 pub async fn create_transaction(
     State(state): State<AppState>,
     session: Session,
+    headers: axum::http::HeaderMap,
     Json(input): Json<NewTransaction>,
 ) -> Result<(StatusCode, Json<serde_json::Value>)> {
     let user = auth::user(&session, &state.pool).await?;
     let (description, amount) = input.validate(&state.pool, &user.id).await?;
     let id = Uuid::new_v4().to_string();
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::currency::check(&mut tx, &user.id, &headers).await?;
     sqlx::query("INSERT INTO transactions (id, user_id, source_id, date, description, amount_cents, origin,is_transfer) VALUES (?, ?, ?, ?, ?, ?, 'manual',?)")
         .bind(&id).bind(&user.id).bind(&input.source_id).bind(input.date).bind(description).bind(amount).bind(input.is_transfer.unwrap_or(false)).execute(&mut *tx).await?;
     classification::validate_ids(&input.label_ids, true)?;
@@ -222,6 +224,7 @@ pub async fn update_transaction(
     State(state): State<AppState>,
     session: Session,
     Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
     Json(input): Json<NewTransaction>,
 ) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
@@ -237,6 +240,7 @@ pub async fn update_transaction(
     }
     let (description, amount) = input.validate(&state.pool, &user.id).await?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::currency::check(&mut tx, &user.id, &headers).await?;
     let result = sqlx::query("UPDATE transactions SET source_id = ?, date = ?, description = ?, amount_cents = ? WHERE id = ? AND user_id = ?")
         .bind(&input.source_id).bind(input.date).bind(description).bind(amount).bind(&id).bind(&user.id).execute(&mut *tx).await?;
     if result.rows_affected() == 0 {
@@ -306,11 +310,13 @@ pub async fn change_field(
     State(state): State<AppState>,
     session: Session,
     Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
     Json(input): Json<TransactionPatch>,
 ) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
     let owner = &user.id;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::currency::check(&mut tx, owner, &headers).await?;
     let owned: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM transactions WHERE id=? AND user_id=?)")
             .bind(&id)
