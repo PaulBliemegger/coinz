@@ -213,6 +213,7 @@ pub async fn remove(
                 .is_some_and(|id| selected.contains(id)))
             && let Some(id) = m.transaction_id
         {
+            crate::refunds::ensure_deletable(&mut tx, &user.id, &id).await?;
             removed += sqlx::query("DELETE FROM transactions WHERE user_id=? AND id=?")
                 .bind(&user.id)
                 .bind(id)

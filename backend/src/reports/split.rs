@@ -57,7 +57,7 @@ pub async fn get(
         let month = format!("{year}-{n:02}");
         let (start, end) = domain::month_range(&month)?;
         let entry_count = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM transactions WHERE user_id=? AND date>=? AND date<?",
+            "SELECT COUNT(*) FROM reportable_transactions WHERE user_id=? AND date>=? AND date<?",
         )
         .bind(&user.id)
         .bind(start)
@@ -123,13 +123,15 @@ pub async fn get(
     let average_total = if count == 0 {
         0
     } else {
-        (total + count / 2) / count
+        (total + total.signum() * count / 2) / count
     };
     let mut average = Vec::new();
     if count > 0 {
         let mut values = buckets
             .into_values()
-            .map(|(category, amount)| (category, amount / count, amount % count))
+            .map(|(category, amount)| {
+                (category, amount.div_euclid(count), amount.rem_euclid(count))
+            })
             .collect::<Vec<_>>();
         let base: i128 = values.iter().map(|(_, n, _)| *n).sum();
         values.sort_by_key(|a| std::cmp::Reverse(a.2));
@@ -142,7 +144,7 @@ pub async fn get(
         values.sort_by_key(|a| std::cmp::Reverse(a.1));
         average = values
             .into_iter()
-            .filter(|(_, amount, _)| *amount > 0)
+            .filter(|(_, amount, _)| *amount != 0)
             .map(|(category, amount, _)| Slice {
                 category,
                 amount_cents: amount.to_string(),

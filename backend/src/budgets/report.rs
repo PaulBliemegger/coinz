@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 #[derive(FromRow)]
 struct Actual {
+    is_spending: bool,
     id: String,
     date: String,
     description: String,
@@ -27,13 +28,13 @@ pub async fn load(
     .fetch_optional(&mut *conn)
     .await?;
     let (savings, revision) = saved.unwrap_or((0, 0));
-    let actuals: Vec<Actual> = sqlx::query_as("SELECT t.id,t.date,t.description,t.amount_cents,ec.category_id FROM transactions t LEFT JOIN entry_categories ec ON ec.transaction_id=t.id AND ec.user_id=t.user_id WHERE t.user_id=? AND t.date>=? AND t.date<? AND t.date<=? ORDER BY t.date,t.id").bind(owner).bind(&year_start).bind(&end).bind(as_of).fetch_all(&mut *conn).await?;
+    let actuals: Vec<Actual> = sqlx::query_as("SELECT t.id,t.date,t.description,t.amount_cents,t.is_spending,ec.category_id FROM reportable_transactions t LEFT JOIN entry_categories ec ON ec.transaction_id=t.category_entry_id AND ec.user_id=t.user_id WHERE t.user_id=? AND t.date>=? AND t.date<? AND t.date<=? ORDER BY t.date,t.id").bind(owner).bind(&year_start).bind(&end).bind(as_of).fetch_all(&mut *conn).await?;
     let mut expenses: HashMap<Option<String>, Vec<i64>> = HashMap::new();
     let mut year_expenses: HashMap<String, Vec<i64>> = HashMap::new();
     let mut per_month: HashMap<(String, String), Vec<i64>> = HashMap::new();
     let mut receipts = Vec::new();
     for item in &actuals {
-        if item.amount_cents < 0 {
+        if item.is_spending {
             if item.date >= start {
                 expenses
                     .entry(item.category_id.clone())
@@ -157,7 +158,7 @@ pub async fn load(
     let recorded = domain::checked_total(
         actuals
             .iter()
-            .filter(|a| a.date >= start && a.amount_cents > 0)
+            .filter(|a| a.date >= start && !a.is_spending)
             .map(|a| a.amount_cents),
     )?;
     let spending = domain::checked_total(expenses.values().flatten().copied())?;
@@ -191,13 +192,19 @@ pub async fn load(
         spending_cents: spending.to_string(),
         unbudgeted_spending_cents: unbudgeted.to_string(),
         budget_total_cents: budget_total.to_string(),
-        targeted_spending_cents: diff(&[spending, -unbudgeted]),
-        budget_remaining_cents: diff(&[budget_total, -spending, unbudgeted]),
+        targeted_spending_cents: (i128::from(spending) - i128::from(unbudgeted)).to_string(),
+        budget_remaining_cents: (i128::from(budget_total) - i128::from(spending)
+            + i128::from(unbudgeted))
+        .to_string(),
         planned_income_cents: planned_total.to_string(),
         income_difference_cents: diff(&[recorded, -planned_total]),
         pending_income_cents: pending_total.to_string(),
         unallocated_cents: diff(&[planned_total, -savings, -budget_total]),
-        from_recorded_cents: diff(&[recorded, -spending, -savings]),
-        including_pending_cents: diff(&[recorded, pending_total, -spending, -savings]),
+        from_recorded_cents: (i128::from(recorded) - i128::from(spending) - i128::from(savings))
+            .to_string(),
+        including_pending_cents: (i128::from(recorded) + i128::from(pending_total)
+            - i128::from(spending)
+            - i128::from(savings))
+        .to_string(),
     })
 }

@@ -72,8 +72,11 @@ struct Candidate {
 struct PreviewRow {
     #[serde(flatten)]
     row: Row,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    csv_category_id: Option<String>,
     status: &'static str,
     candidates: Vec<Candidate>,
+    more_candidates: bool,
     duplicate_reasons: Vec<DuplicateReason>,
     description_error: Option<String>,
     rule_suggestions: crate::rules::Suggestions,
@@ -131,6 +134,11 @@ async fn classify(
         owned_source(conn, user, source).await?;
     }
     let rules = crate::rules::snapshot(conn, user).await?;
+    let mut categories = HashMap::new();
+    if rows.iter().any(|row| row.csv_category.is_some()) {
+        let active:Vec<(String,String)>=sqlx::query_as("SELECT name_key,id FROM classifications WHERE user_id=? AND kind='category' AND archived=0").bind(user).fetch_all(&mut *conn).await?;
+        categories.extend(active);
+    }
     // Inspect the whole file so ID-less rows also see stable-ID counterparts later on.
     let fields_with_ids: HashMap<_, _> = rows
         .iter()
@@ -220,7 +228,7 @@ async fn classify(
                      AND ((t.date=? AND t.description=? AND t.amount_cents=?) OR EXISTS(
                        SELECT 1 FROM import_records r WHERE r.user_id=t.user_id AND r.source_id IS ? AND r.transaction_id=t.id AND r.disposition='accepted' AND r.date=? AND r.description=? AND r.amount_cents=?))
                      AND (?='' OR NOT EXISTS(SELECT 1 FROM import_records r WHERE r.user_id=t.user_id AND r.source_id IS ? AND r.transaction_id=t.id AND r.external_id<>'' AND r.disposition='accepted'))
-                     ORDER BY t.id LIMIT 20")
+                     ORDER BY t.id LIMIT 21")
                     .bind(user).bind(&input.source_id).bind(&input.source_id).bind(&input.source_id).bind(&row.date).bind(&row.description).bind(row.cents)
                     .bind(&input.source_id).bind(&row.date).bind(&row.description).bind(row.cents)
                     .bind(if input.source_id.is_none(){""}else{&row.external_id}).bind(&input.source_id).fetch_all(&mut *conn).await?;
@@ -255,7 +263,16 @@ async fn classify(
         } else {
             crate::rules::Suggestions::default()
         };
+        let csv_category_id = row
+            .csv_category
+            .as_ref()
+            .and_then(|name| categories.get(&name.to_lowercase()))
+            .cloned();
+        let more_candidates = candidates.len() > 20;
+        candidates.truncate(20);
         result.push(PreviewRow {
+            more_candidates,
+            csv_category_id,
             rule_suggestions,
             description_error,
             row,
@@ -542,7 +559,22 @@ pub async fn commit(
                 } else {
                     let suggestions = &item.rule_suggestions;
                     let classification = input.classifications.get(&row.record);
-                    let (category_id, label_ids) = if let Some(draft) = classification {
+                    let (category_id, label_ids) = if row.csv_category.is_some() {
+                        let category = classification::csv_choice(
+                            item.csv_category_id.as_deref(),
+                            classification,
+                        )?;
+                        let labels = classification
+                            .map(|draft| draft.label_ids.as_slice())
+                            .unwrap_or_else(|| {
+                                if input.rules_revision.is_some() {
+                                    suggestions.label_ids.as_slice()
+                                } else {
+                                    &[]
+                                }
+                            });
+                        (category, labels)
+                    } else if let Some(draft) = classification {
                         (draft.category_id.as_deref(), draft.label_ids.as_slice())
                     } else if input.rules_revision.is_some() {
                         if suggestions.conflict {

@@ -38,10 +38,10 @@ pub(super) async fn recorded_entries(
     Ok(sqlx::query_as(
         "SELECT t.id,t.date,t.description,CAST(t.amount_cents AS TEXT) AS amount_cents,t.revision,
                 t.source_id,c.category_id,COALESCE(category.archived,0) AS category_archived
-         FROM transactions t
+         FROM ledger_activity t
          LEFT JOIN entry_categories c ON c.transaction_id=t.id AND c.user_id=t.user_id
          LEFT JOIN classifications category ON category.id=c.category_id AND category.user_id=t.user_id
-         WHERE t.user_id=?1 AND (?2 IS NULL OR t.source_id=?2)
+         WHERE t.user_id=?1 AND t.purchase_id IS NULL AND (?2 IS NULL OR t.source_id=?2)
          ORDER BY t.date DESC,t.id",
     )
     .bind(owner)
@@ -50,7 +50,7 @@ pub(super) async fn recorded_entries(
     .await?)
 }
 async fn examples(conn: &mut SqliteConnection, owner: &str) -> Result<Vec<Example>> {
-    Ok(sqlx::query_as("SELECT id,date,description,CAST(amount_cents AS TEXT) AS amount_cents,revision FROM transactions WHERE user_id=? ORDER BY date DESC,id").bind(owner).fetch_all(conn).await?)
+    Ok(sqlx::query_as("SELECT id,date,description,CAST(amount_cents AS TEXT) AS amount_cents,revision FROM ledger_activity WHERE user_id=? AND purchase_id IS NULL ORDER BY date DESC,id").bind(owner).fetch_all(conn).await?)
 }
 #[derive(Serialize)]
 pub struct Preview {

@@ -21,6 +21,8 @@ pub struct Layout {
     pub description: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub description_extra: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
     pub external_id: Option<String>,
     pub delimiter: String,
     pub date_format: String,
@@ -33,7 +35,10 @@ impl Layout {
     }
 
     pub fn validate(&self) -> Result<()> {
-        let count = 3 + self.description_extra.len() + usize::from(self.external_id.is_some());
+        let count = 3
+            + self.description_extra.len()
+            + usize::from(self.external_id.is_some())
+            + usize::from(self.category.is_some());
         if count > MAX_COLUMNS {
             return Err(AppError::invalid("Map at most 100 CSV columns."));
         }
@@ -42,6 +47,7 @@ impl Layout {
             .into_iter()
             .chain(self.description_headers())
             .chain(&self.external_id)
+            .chain(&self.category)
         {
             domain::text(header, "Mapped header", 200)?;
             if !unique.insert(header) {

@@ -31,7 +31,7 @@ async fn empty(conn: &mut SqliteConnection, owner: &str) -> Result<()> {
     }
     Ok(())
 }
-async fn snapshot(conn: &mut SqliteConnection, owner: &str) -> Result<Settings> {
+pub(crate) async fn snapshot(conn: &mut SqliteConnection, owner: &str) -> Result<Settings> {
     let classifications = sqlx::query_as("SELECT id,kind,name,color,archived FROM classifications WHERE user_id=? ORDER BY kind,name,id").bind(owner).fetch_all(&mut *conn).await?;
     let source_rows: Vec<(String,String,String)> = sqlx::query_as("SELECT s.id,s.name,COALESCE((SELECT MIN(reference) FROM portable_source_refs r WHERE r.user_id=s.user_id AND r.source_id=s.id),s.id) FROM transaction_sources s WHERE s.user_id=? ORDER BY s.name,3").bind(owner).fetch_all(&mut *conn).await?;
     let source_refs: HashMap<_, _> = source_rows
@@ -282,6 +282,18 @@ pub async fn reconnect(
     .fetch_optional(&mut *conn)
     .await?;
     if let Some(expected) = expected {
+        if !sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM reportable_transactions WHERE purchase_id IS NULL AND id=? AND user_id=?)",
+        )
+        .bind(entry)
+        .bind(owner)
+        .fetch_one(&mut *conn)
+        .await?
+        {
+            return Err(AppError::invalid(
+                "An internal transfer cannot satisfy expected income.",
+            ));
+        }
         let current: Option<String> = sqlx::query_scalar(
             "SELECT expected_id FROM income_receipts WHERE user_id=? AND transaction_id=?",
         )

@@ -72,9 +72,9 @@ pub async fn load(
 
     let expenses: Vec<(String, Option<String>, i64)> = sqlx::query_as(
         "SELECT substr(t.date, 1, 7), ec.category_id, t.amount_cents
-         FROM transactions t LEFT JOIN entry_categories ec
-         ON ec.user_id = t.user_id AND ec.transaction_id = t.id
-         WHERE t.user_id = ? AND t.date >= ? AND t.date < ? AND t.amount_cents < 0",
+         FROM reportable_transactions t LEFT JOIN entry_categories ec
+         ON ec.user_id = t.user_id AND ec.transaction_id = t.category_entry_id
+         WHERE t.user_id = ? AND t.date >= ? AND t.date < ? AND t.is_spending",
     )
     .bind(owner)
     .bind(start)

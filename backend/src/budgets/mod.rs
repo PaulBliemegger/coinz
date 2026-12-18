@@ -15,6 +15,9 @@ use crate::{
 mod report;
 mod year;
 
+// Allow 50,000 receipt UUIDs plus category rows, names and JSON framing.
+pub const REQUEST_LIMIT: usize = 4 * 1024 * 1024;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AsOf {
@@ -222,7 +225,7 @@ pub async fn save(
                     "Each recorded income entry can fulfill only one expected item.",
                 ));
             }
-            let valid: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM transactions WHERE user_id=? AND id=? AND amount_cents>0 AND date>=? AND date<?)").bind(&user.id).bind(receipt).bind(&start).bind(&end).fetch_one(&mut *tx).await?;
+            let valid: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM reportable_transactions WHERE user_id=? AND id=? AND NOT is_spending AND date>=? AND date<?)").bind(&user.id).bind(receipt).bind(&start).bind(&end).fetch_one(&mut *tx).await?;
             if !valid {
                 return Err(AppError::invalid(
                     "Choose an owned income entry from this calendar month for each receipt.",

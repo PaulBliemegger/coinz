@@ -65,6 +65,7 @@ pub fn parse(input: &str) -> Result<Vec<Row>> {
             AppError::invalid("Coinz export rows must have nine correctly quoted fields.")
         })?;
         let mut row = Row {
+            csv_category: None,
             record: rows.len() + 2,
             date: record[0].to_owned(),
             description: record[2].to_owned(),
@@ -169,7 +170,7 @@ async fn entries(conn: &mut SqliteConnection, owner: &str, id: Option<&str>) -> 
         COALESCE(s.name,'') AS source,
         COALESCE((SELECT MIN(reference) FROM portable_entry_refs r WHERE r.user_id=t.user_id AND r.transaction_id=t.id),t.id) AS entry_ref,
         COALESCE((SELECT MIN(reference) FROM portable_source_refs r WHERE r.user_id=t.user_id AND r.source_id=t.source_id),t.source_id,'') AS source_ref
-        FROM transactions t LEFT JOIN entry_categories ec ON ec.transaction_id=t.id AND ec.user_id=t.user_id
+        FROM ledger_activity t LEFT JOIN entry_categories ec ON ec.transaction_id=t.category_entry_id AND ec.user_id=t.user_id
         LEFT JOIN classifications c ON c.id=ec.category_id AND c.user_id=ec.user_id
         LEFT JOIN transaction_sources s ON s.id=t.source_id AND s.user_id=t.user_id
         WHERE t.user_id=? AND (? IS NULL OR t.id=?) ORDER BY t.date,t.id")

@@ -28,7 +28,7 @@ async fn fresh_schema_reopens_without_losing_data_or_creating_retired_tables() {
             .fetch_one(&pool)
             .await
             .unwrap(),
-        2
+        sqlx::migrate!("./migrations").iter().count() as i64
     );
     pool.close().await;
 
@@ -129,5 +129,41 @@ async fn incompatible_history_is_rejected_without_resetting_existing_data() {
         .await
         .unwrap(),
         0
+    );
+}
+
+#[tokio::test]
+async fn upgrading_onboarding_schema_preserves_history_and_never_infers_treatment() {
+    let directory = tempfile::tempdir().unwrap();
+    let options = SqliteConnectOptions::new()
+        .filename(directory.path().join("coinz.sqlite3"))
+        .create_if_missing(true);
+    let pool = SqlitePool::connect_with(options).await.unwrap();
+    let mut previous = sqlx::migrate!("./migrations");
+    previous.migrations.to_mut().retain(|m| m.version <= 2);
+    previous.run(&pool).await.unwrap();
+    sqlx::raw_sql("INSERT INTO users(id,username,password_hash) VALUES('u','fixture','synthetic');
+        INSERT INTO account_onboarding(user_id,step,deferred) VALUES('u','complete',0);
+        INSERT INTO transactions(id,user_id,date,description,amount_cents,origin,revision) VALUES('t','u','2026-01-10','Transfer refund',12345,'csv',3);
+        INSERT INTO import_batches(id,user_id,filename,added) VALUES('b','u','synthetic.csv',1);
+        INSERT INTO import_batch_entries(batch_id,user_id,transaction_id,role,revision) VALUES('b','u','t','added',1);
+        INSERT INTO budget_months(user_id,month,savings_cents) VALUES('u','2026-01',678);").execute(&pool).await.unwrap();
+    pool.close().await;
+    let upgraded = db::connect(directory.path()).await.unwrap();
+    let row:(i64,bool,Option<String>,i64,i64,i64,i64,String)=sqlx::query_as(
+        "SELECT t.amount_cents,t.is_transfer,t.purchase_id,t.revision,b.revision,m.savings_cents,u.session_version,o.step
+         FROM reportable_transactions t JOIN users u ON u.id=t.user_id
+         JOIN account_onboarding o ON o.user_id=u.id JOIN import_batch_entries b ON b.transaction_id=t.id AND b.user_id=t.user_id
+         JOIN budget_months m ON m.user_id=u.id WHERE t.id='t'").fetch_one(&upgraded).await.unwrap();
+    assert_eq!(
+        row,
+        (12345, false, None, 3, 1, 678, 0, "complete".to_owned())
+    );
+    assert!(
+        sqlx::query("PRAGMA foreign_key_check")
+            .fetch_all(&upgraded)
+            .await
+            .unwrap()
+            .is_empty()
     );
 }

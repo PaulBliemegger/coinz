@@ -266,7 +266,7 @@ pub async fn entry_category(
     owner: &str,
     entry: &str,
 ) -> Result<Option<Item>> {
-    Ok(sqlx::query_as("SELECT c.id,c.name,c.color,c.archived FROM entry_categories e JOIN classifications c ON c.id=e.category_id AND c.user_id=e.user_id WHERE e.user_id=? AND e.transaction_id=?").bind(owner).bind(entry).fetch_optional(conn).await?)
+    Ok(sqlx::query_as("SELECT c.id,c.name,c.color,c.archived FROM entry_categories e JOIN classifications c ON c.id=e.category_id AND c.user_id=e.user_id WHERE e.user_id=?1 AND e.transaction_id=(SELECT category_entry_id FROM ledger_activity WHERE user_id=?1 AND id=?2)").bind(owner).bind(entry).fetch_optional(conn).await?)
 }
 pub async fn entry_labels(
     conn: &mut SqliteConnection,
@@ -281,6 +281,18 @@ pub async fn set_category(
     entry: &str,
     category: Option<&str>,
 ) -> Result<()> {
+    if sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM refund_links WHERE user_id=? AND transaction_id=?)",
+    )
+    .bind(owner)
+    .bind(entry)
+    .fetch_one(&mut *conn)
+    .await?
+    {
+        return Err(AppError::invalid(
+            "Edit the original purchase to change a refund category.",
+        ));
+    }
     if let Some(id) = category {
         let item = owned_item(conn, owner, id, Kind::Category).await?;
         let current = entry_category(conn, owner, entry).await?;

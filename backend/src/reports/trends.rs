@@ -40,6 +40,7 @@ pub struct Trends {
 
 #[derive(FromRow)]
 struct Amount {
+    is_spending: bool,
     amount_cents: i64,
     category_id: Option<String>,
 }
@@ -108,13 +109,16 @@ pub async fn get(
     for month in window {
         let (start, end) = domain::month_range(&month)?;
         // Only the single category joins: labels cannot multiply either series.
-        let rows: Vec<Amount> = sqlx::query_as("SELECT t.amount_cents,ec.category_id FROM transactions t LEFT JOIN entry_categories ec ON ec.user_id=t.user_id AND ec.transaction_id=t.id WHERE t.user_id=? AND t.date>=? AND t.date<?")
+        let rows: Vec<Amount> = sqlx::query_as("SELECT t.amount_cents,t.is_spending,ec.category_id FROM reportable_transactions t LEFT JOIN entry_categories ec ON ec.user_id=t.user_id AND ec.transaction_id=t.category_entry_id WHERE t.user_id=? AND t.date>=? AND t.date<?")
             .bind(&user.id).bind(start).bind(end).fetch_all(&mut *tx).await?;
-        let all: Vec<i64> = rows.iter().map(|r| r.amount_cents).collect();
-        let selected: Vec<i64> = rows
+        let all: Vec<(i64, bool)> = rows
             .iter()
-            .filter(|r| r.amount_cents < 0 && r.category_id == input.category_id)
-            .map(|r| r.amount_cents)
+            .map(|r| (r.amount_cents, r.is_spending))
+            .collect();
+        let selected: Vec<(i64, bool)> = rows
+            .iter()
+            .filter(|r| r.is_spending && r.category_id == input.category_id)
+            .map(|r| (r.amount_cents, r.is_spending))
             .collect();
         let category_target_cents = targets
             .iter()

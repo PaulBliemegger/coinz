@@ -1,4 +1,6 @@
 pub mod auth;
+mod backup;
+pub use backup::accounts;
 pub mod budgets;
 pub mod classification;
 pub mod classification_deletion;
@@ -8,6 +10,7 @@ pub mod error;
 pub mod imports;
 pub mod ledger;
 mod onboarding;
+mod refunds;
 pub mod reports;
 pub mod rules;
 pub mod settings_portability;
@@ -118,8 +121,8 @@ pub async fn app(
         .route("/entries", get(reports::entries))
         .route("/exports/entries.csv", get(imports::portable::export))
         .route("/exports/settings.json", get(settings_portability::export))
+        .route("/exports/backup.json", get(backup::export))
         .route("/dashboard", get(reports::dashboard))
-        .route("/budgets/{month}", get(budgets::get).put(budgets::save))
         .route("/budgets/yearly/{year}", get(budgets::get_year))
         .route("/insights/trends", get(reports::trends::get))
         .route("/insights/split", get(reports::split::get))
@@ -127,6 +130,19 @@ pub async fn app(
         .route("/imports/history/{id}", get(imports::history::detail))
         .fallback(|| async { crate::error::AppError::not_found() })
         .layer(RequestBodyLimitLayer::new(16 * 1024))
+        .merge(
+            Router::new()
+                .route("/budgets/{month}", get(budgets::get).put(budgets::save))
+                .layer(axum::extract::DefaultBodyLimit::max(budgets::REQUEST_LIMIT))
+                .layer(RequestBodyLimitLayer::new(budgets::REQUEST_LIMIT)),
+        )
+        .merge(
+            Router::new()
+                .route("/backup/preview", post(backup::preview))
+                .route("/backup/restore", post(backup::restore))
+                .layer(axum::extract::DefaultBodyLimit::max(backup::REQUEST_LIMIT))
+                .layer(RequestBodyLimitLayer::new(backup::REQUEST_LIMIT)),
+        )
         .merge(
             Router::new()
                 .route(

@@ -44,6 +44,7 @@ enum EntryType {
     All,
     Spending,
     Income,
+    Purchase,
 }
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -150,6 +151,9 @@ pub struct Entry {
     description: String,
     amount_cents: String,
     origin: String,
+    purchase_id: Option<String>,
+    purchase_description: Option<String>,
+    is_transfer: bool,
     csv_linked: bool,
 }
 #[derive(Serialize, Default)]
@@ -159,13 +163,23 @@ pub struct Totals {
     net_cents: String,
     transaction_count: usize,
 }
-fn totals(values: &[i64]) -> Result<Totals> {
-    let income = domain::checked_total(values.iter().copied().filter(|n| *n > 0))?;
-    let spending = domain::checked_total(values.iter().copied().filter(|n| *n < 0).map(|n| -n))?;
+fn totals(values: &[(i64, bool)]) -> Result<Totals> {
+    let income = domain::checked_total(
+        values
+            .iter()
+            .filter(|(_, spending)| !*spending)
+            .map(|(n, _)| *n),
+    )?;
+    let spending = domain::checked_total(
+        values
+            .iter()
+            .filter(|(_, spending)| *spending)
+            .map(|(n, _)| -n),
+    )?;
     Ok(Totals {
         income_cents: income.to_string(),
         spending_cents: spending.to_string(),
-        net_cents: domain::checked_total([income, -spending])?.to_string(),
+        net_cents: domain::net(income, spending)?.to_string(),
         transaction_count: values.len(),
     })
 }
@@ -213,13 +227,17 @@ async fn amounts(
     filter: &Filter,
     owner: &str,
     conn: &mut sqlx::SqliteConnection,
-) -> Result<Vec<i64>> {
-    let mut sql = query(filter, owner, "SELECT t.amount_cents");
-    Ok(sql.build_query_scalar().fetch_all(conn).await?)
+) -> Result<Vec<(i64, bool)>> {
+    let mut sql = query(
+        filter,
+        owner,
+        "SELECT CASE WHEN t.is_transfer THEN 0 ELSE t.amount_cents END,t.is_spending",
+    );
+    Ok(sql.build_query_as().fetch_all(conn).await?)
 }
 fn query<'a>(filter: &'a Filter, owner: &'a str, select: &str) -> QueryBuilder<'a, Sqlite> {
     let mut sql = QueryBuilder::new(select.to_owned());
-    sql.push(" FROM transactions t LEFT JOIN transaction_sources s ON s.id=t.source_id AND s.user_id=t.user_id WHERE t.user_id=").push_bind(owner);
+    sql.push(" FROM ledger_activity t LEFT JOIN transaction_sources s ON s.id=t.source_id AND s.user_id=t.user_id WHERE t.user_id=").push_bind(owner);
     if let Some(batch) = &filter.import_batch {
         sql.push(" AND EXISTS(SELECT 1 FROM import_batch_entries e WHERE e.user_id=t.user_id AND e.transaction_id=t.id AND e.role='added' AND e.batch_id=")
             .push_bind(batch)
@@ -233,11 +251,14 @@ fn query<'a>(filter: &'a Filter, owner: &'a str, select: &str) -> QueryBuilder<'
     }
     match filter.entry_type {
         EntryType::All => {}
+        EntryType::Purchase => {
+            sql.push(" AND NOT t.is_transfer AND t.amount_cents<0");
+        }
         EntryType::Spending => {
-            sql.push(" AND t.amount_cents<0");
+            sql.push(" AND NOT t.is_transfer AND t.is_spending");
         }
         EntryType::Income => {
-            sql.push(" AND t.amount_cents>0");
+            sql.push(" AND NOT t.is_transfer AND NOT t.is_spending");
         }
     }
     if let Some(months) = &filter.months {
@@ -257,7 +278,7 @@ fn query<'a>(filter: &'a Filter, owner: &'a str, select: &str) -> QueryBuilder<'
     if !categories.is_empty() || filter.uncategorized {
         sql.push(" AND (");
         if !categories.is_empty() {
-            sql.push("EXISTS(SELECT 1 FROM entry_categories ec WHERE ec.user_id=t.user_id AND ec.transaction_id=t.id AND ec.category_id IN (");
+            sql.push("EXISTS(SELECT 1 FROM entry_categories ec WHERE ec.user_id=t.user_id AND ec.transaction_id=t.category_entry_id AND ec.category_id IN (");
             let mut list = sql.separated(",");
             for id in categories {
                 list.push_bind(id);
@@ -268,7 +289,7 @@ fn query<'a>(filter: &'a Filter, owner: &'a str, select: &str) -> QueryBuilder<'
             }
         }
         if filter.uncategorized {
-            sql.push("NOT EXISTS(SELECT 1 FROM entry_categories ec WHERE ec.user_id=t.user_id AND ec.transaction_id=t.id)");
+            sql.push("NOT EXISTS(SELECT 1 FROM entry_categories ec WHERE ec.user_id=t.user_id AND ec.transaction_id=t.category_entry_id)");
         }
         sql.push(")");
     }
@@ -300,7 +321,7 @@ async fn page_rows(
     let mut sql = query(
         filter,
         owner,
-        "SELECT t.id,t.source_id,s.name AS source_name,t.date,t.description,CAST(t.amount_cents AS TEXT) AS amount_cents,t.origin,EXISTS(SELECT 1 FROM import_records r WHERE r.user_id=t.user_id AND r.transaction_id=t.id AND r.disposition='accepted') AS csv_linked",
+        "SELECT t.id,t.source_id,s.name AS source_name,t.date,t.description,CAST(t.amount_cents AS TEXT) AS amount_cents,t.origin,t.is_transfer,t.purchase_id,(SELECT p.description FROM transactions p WHERE p.user_id=t.user_id AND p.id=t.purchase_id) AS purchase_description,EXISTS(SELECT 1 FROM import_records r WHERE r.user_id=t.user_id AND r.transaction_id=t.id AND r.disposition='accepted') AS csv_linked",
     );
     let order = match filter.sort {
         EntrySort::Newest => " ORDER BY t.date DESC,t.created_at DESC,t.id DESC LIMIT ",
@@ -357,8 +378,8 @@ pub async fn dashboard(
     for n in 1..=12 {
         let month = format!("{year}-{n:02}");
         let (start, end) = domain::month_range(&month)?;
-        let values: Vec<i64> = sqlx::query_scalar(
-            "SELECT amount_cents FROM transactions WHERE user_id=? AND date>=? AND date<?",
+        let values: Vec<(i64,bool)> = sqlx::query_as(
+            "SELECT amount_cents,is_spending FROM reportable_transactions WHERE user_id=? AND date>=? AND date<?",
         )
         .bind(&user.id)
         .bind(start)

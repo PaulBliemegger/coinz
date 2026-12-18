@@ -94,6 +94,8 @@ struct TransactionRow {
     description: String,
     amount_cents: i64,
     origin: String,
+    purchase_id: Option<String>,
+    is_transfer: bool,
     csv_linked: bool,
 }
 
@@ -108,6 +110,8 @@ pub struct Transaction {
     description: String,
     amount_cents: String,
     origin: String,
+    purchase_id: Option<String>,
+    is_transfer: bool,
     csv_linked: bool,
 }
 
@@ -118,9 +122,9 @@ async fn filtered_rows(
 ) -> Result<(String, Vec<TransactionRow>)> {
     let (month, start, end) = filter.bounds(pool, owner).await?;
     let rows = sqlx::query_as::<_, TransactionRow>(
-        "SELECT t.id, t.source_id, a.name AS source_name, t.date, t.description, t.amount_cents, t.origin,
+        "SELECT t.id, t.source_id, a.name AS source_name, t.date, t.description, t.amount_cents, t.origin,t.is_transfer,t.purchase_id,
          EXISTS(SELECT 1 FROM import_records r WHERE r.user_id=t.user_id AND r.transaction_id=t.id AND r.disposition='accepted') AS csv_linked
-         FROM transactions t LEFT JOIN transaction_sources a ON a.id = t.source_id AND a.user_id = t.user_id
+         FROM ledger_activity t LEFT JOIN transaction_sources a ON a.id = t.source_id AND a.user_id = t.user_id
          WHERE t.user_id = ? AND t.date >= ? AND t.date < ? AND (? IS NULL OR t.source_id = ?)
          ORDER BY t.date DESC, t.created_at DESC, t.id DESC",
     )
@@ -154,6 +158,8 @@ pub async fn transactions(
             description: row.description,
             amount_cents: row.amount_cents.to_string(),
             origin: row.origin,
+            is_transfer: row.is_transfer,
+            purchase_id: row.purchase_id,
             csv_linked: row.csv_linked,
         });
     }
@@ -163,6 +169,8 @@ pub async fn transactions(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NewTransaction {
+    purchase_id: Option<String>,
+    is_transfer: Option<bool>,
     category_id: Option<String>,
     #[serde(default)]
     label_ids: Vec<String>,
@@ -195,12 +203,16 @@ pub async fn create_transaction(
     let (description, amount) = input.validate(&state.pool, &user.id).await?;
     let id = Uuid::new_v4().to_string();
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    sqlx::query("INSERT INTO transactions (id, user_id, source_id, date, description, amount_cents, origin) VALUES (?, ?, ?, ?, ?, ?, 'manual')")
-        .bind(&id).bind(&user.id).bind(&input.source_id).bind(input.date).bind(description).bind(amount).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO transactions (id, user_id, source_id, date, description, amount_cents, origin,is_transfer) VALUES (?, ?, ?, ?, ?, ?, 'manual',?)")
+        .bind(&id).bind(&user.id).bind(&input.source_id).bind(input.date).bind(description).bind(amount).bind(input.is_transfer.unwrap_or(false)).execute(&mut *tx).await?;
     classification::validate_ids(&input.label_ids, true)?;
     classification::set_category(&mut tx, &user.id, &id, input.category_id.as_deref()).await?;
     for label in &input.label_ids {
         classification::change_label(&mut tx, &user.id, &id, label, true).await?;
+    }
+    if input.purchase_id.is_some() {
+        crate::refunds::set(&mut tx, &user.id, &id, input.purchase_id.as_deref()).await?;
+        crate::refunds::validate(&mut tx, &user.id).await?;
     }
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id }))))
@@ -213,6 +225,11 @@ pub async fn update_transaction(
     Json(input): Json<NewTransaction>,
 ) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
+    if input.is_transfer.is_some() || input.purchase_id.is_some() {
+        return Err(AppError::invalid(
+            "Use the transfer edit action to change transfer status.",
+        ));
+    }
     if input.category_id.is_some() || !input.label_ids.is_empty() {
         return Err(AppError::invalid(
             "Use the classification action to update categories or labels on an existing entry.",
@@ -225,6 +242,7 @@ pub async fn update_transaction(
     if result.rows_affected() == 0 {
         return Err(AppError::not_found());
     }
+    crate::refunds::validate(&mut tx, &user.id).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -236,6 +254,7 @@ pub async fn delete_transaction(
 ) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::refunds::ensure_deletable(&mut tx, &user.id, &id).await?;
     let _deleted: String =
         sqlx::query_scalar("DELETE FROM transactions WHERE id = ? AND user_id = ? RETURNING id")
             .bind(id)
@@ -254,6 +273,8 @@ pub enum ChangeField {
     Amount { value: String, kind: domain::Kind },
     Date { value: String },
     Source { value: Option<String> },
+    Transfer { value: bool },
+    Refund { value: Option<String> },
 }
 
 #[derive(Deserialize)]
@@ -327,6 +348,7 @@ pub async fn change_field(
             }
         }
     }
+    crate::refunds::validate(&mut tx, owner).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -338,6 +360,20 @@ async fn apply_field(
     input: ChangeField,
 ) -> Result<()> {
     match input {
+        ChangeField::Refund { value } => {
+            return crate::refunds::set(conn, owner, id, value.as_deref()).await;
+        }
+        ChangeField::Transfer { value } => {
+            if value && sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM income_receipts WHERE user_id=? AND transaction_id=?)").bind(owner).bind(id).fetch_one(&mut *conn).await?{
+                return Err(AppError::invalid("Unlink the expected income receipt in Budget before marking a transfer."));
+            }
+            sqlx::query("UPDATE transactions SET is_transfer=? WHERE id=? AND user_id=?")
+                .bind(value)
+                .bind(id)
+                .bind(owner)
+                .execute(&mut *conn)
+                .await?
+        }
         ChangeField::Description { value } => {
             sqlx::query("UPDATE transactions SET description=? WHERE id=? AND user_id=?")
                 .bind(domain::text(&value, "Description", 200)?)
@@ -398,6 +434,7 @@ pub async fn bulk_delete(
     }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     for id in input.ids {
+        crate::refunds::ensure_deletable(&mut tx, &user.id, &id).await?;
         let result = sqlx::query("DELETE FROM transactions WHERE id=? AND user_id=?")
             .bind(id)
             .bind(&user.id)
@@ -458,15 +495,15 @@ pub async fn summary(
     let (month, rows) = filtered_rows(&state.pool, &user.id, &filter).await?;
     let income = domain::checked_total(
         rows.iter()
-            .filter(|row| row.amount_cents > 0)
+            .filter(|row| !row.is_transfer && row.purchase_id.is_none() && row.amount_cents > 0)
             .map(|row| row.amount_cents),
     )?;
     let spending = domain::checked_total(
         rows.iter()
-            .filter(|row| row.amount_cents < 0)
+            .filter(|row| !row.is_transfer && (row.purchase_id.is_some() || row.amount_cents < 0))
             .map(|row| -row.amount_cents),
     )?;
-    let net = domain::checked_total([income, -spending])?;
+    let net = domain::net(income, spending)?;
     Ok(Json(Summary {
         month,
         income_cents: income.to_string(),

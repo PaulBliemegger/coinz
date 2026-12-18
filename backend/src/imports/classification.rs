@@ -19,6 +19,25 @@ pub(super) struct Draft {
     _labels_confirmed: bool,
 }
 
+pub(super) fn csv_choice<'a>(
+    active: Option<&'a str>,
+    draft: Option<&'a Draft>,
+) -> Result<Option<&'a str>> {
+    if let Some(draft) = draft {
+        if draft.category_confirmed {
+            return Ok(draft.category_id.as_deref());
+        }
+        if draft.category_id.as_deref() != active {
+            return Err(AppError::invalid(
+                "The CSV category changed. Review the file again.",
+            ));
+        }
+    }
+    active.map(Some).ok_or_else(|| {
+        AppError::invalid("Choose a category or Uncategorized for each unmatched CSV category.")
+    })
+}
+
 pub(super) async fn validate(
     conn: &mut SqliteConnection,
     owner: &str,
@@ -66,6 +85,7 @@ pub(super) async fn validate(
             ));
         }
         if input.rules_revision.is_some()
+            && row.row.csv_category.is_none()
             && row.rule_suggestions.conflict
             && !draft.category_confirmed
         {
