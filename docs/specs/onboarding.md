@@ -60,7 +60,7 @@ available in [Organise](classification.md#core-management-and-setup).
 
 Rust integration tests cover independent accounts, CSRF, a fresh session resuming
 progress, invalid starter rollback, the empty snapshot restore and repeated
-attempt, and existing settings. Schema tests cover migration from the previous
-baseline. Desktop and phone Playwright journeys cover palette, empty and selected
+attempt, and existing settings. The [baseline tests](../../backend/tests/schema.rs)
+verify that onboarding alone leaves currency unlocked. Desktop and phone Playwright journeys cover palette, empty and selected
 starters, pause and login, cancel and retry, both restore destinations, immediate
 completion on a populated account, and keyboard focus.

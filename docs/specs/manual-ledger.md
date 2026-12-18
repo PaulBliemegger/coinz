@@ -291,12 +291,14 @@ shape, which the UI handles generically.
 
 ## Schema baseline
 
-`0001_initial.sql` creates the current ledger directly, with nullable transaction
-sources and no account, opening-balance or snapshot tables. The pre-v0.1 migration
-history has been replaced; databases from that history require an explicit reset.
-The [development reset procedure](../development.md#development-schema-baseline-and-reset)
-owns the commands. Startup must reject incompatible histories rather than reset
-or rewrite existing data. All agent verification uses temporary synthetic databases.
+The definitive v0.2.0 `0001_initial.sql` creates the ledger directly with
+optional sources, onboarding, session versions, currency locks, transfers and
+linked refunds. It omits retired account, opening-balance and snapshot tables.
+Server and CLI must reject incompatible histories without rewriting data or
+adopting an untracked schema. A prior six-migration database must fail even
+though it has equivalent application tables. Reopening a compatible database
+preserves entries and ownership. See [schema tests](../../backend/tests/schema.rs)
+and the [operator transition](../deployment.md#upgrades-that-require-a-clean-database).
 
 ## Acceptance evidence
 

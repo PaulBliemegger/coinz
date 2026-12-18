@@ -19,9 +19,10 @@ one origin. Rust owns authorization, validation, persistence, and financial
 calculations. The browser owns interaction and exact presentation of cents
 strings. Credentials/CSRF handling stay at the HTTP boundary.
 
-SQLite stores the currency on the user. Migration 0006 defaults existing accounts
-to EUR and locks accounts with entries, budget months or import batches. Insert
-triggers set the same permanent lock for every creation path, including restore.
+Each user starts with EUR, an unlocked currency and session version zero.
+Insert triggers permanently lock the currency on the first entry, budget month
+or import batch, including through restore. Password reset advances the session
+version so existing sessions fail their next authentication check.
 Currency changes and financial writes check the displayed currency inside
 `BEGIN IMMEDIATE` so competing first saves cannot change the unit of an amount.
 File snapshots read currency and data together. Account reset retires the owner
@@ -180,14 +181,18 @@ scaffolding directories, generic utility collections, and required layers.
   dependency; [reporting](specs/reporting.md) defines navigation and focus behavior.
 - Password hashing uses Argon2id; `tower-sessions` and its SQLx SQLite store manage
   opaque sessions. No custom crypto or session-token implementation.
-- Migration SQL uses LF line endings, pinned by `.gitattributes`, because SQLx
-  checksums the exact file bytes. The pre-v0.1 history was deliberately squashed
-  into `0001_initial.sql`; earlier databases require an explicit owner reset.
-  Applied migrations stay immutable after this baseline; schema changes use a
-  new version. `backend/build.rs` tracks the migration directory so adding
-  a file rebuilds the embedded migrator on stable Rust.
-- Migrations run on connection/startup. Expired session records are cleaned at app
-  assembly; session loading enforces expiry. Additional cleanup can follow usage.
+- **v0.2.0 is the definitive baseline.** The final pre-deployment squash
+  replaces six development migrations with `0001_initial.sql`. It creates
+  the final schema directly. The old SQLx history is incompatible even where
+  the application schema is equivalent. Keep this baseline and every released
+  migration immutable. Append numbered migrations starting at `0002`. SQLx
+  hashes exact bytes, so `.gitattributes` pins LF and `backend/build.rs` tracks
+  migration directory changes for the embedded migrator.
+- Server and CLI startup check the baseline and run SQLx in one immediate
+  transaction before enabling WAL on the pool. This prevents a journal-mode
+  change or committed migration metadata on rejection. See the
+  [transition procedure](deployment.md#upgrades-that-require-a-clean-database).
+  App assembly cleans expired sessions and session loading enforces expiry.
 - Tests use synthetic data and temporary databases. Full checks run through
   `make check`, including in GitHub Actions for pull requests to `dev`/`main` and
   pushes to either branch. Successful `dev` and `main` pushes build and smoke-test

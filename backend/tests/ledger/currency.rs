@@ -19,29 +19,6 @@ impl Client {
 }
 
 #[tokio::test]
-async fn legacy_migration_preserves_entries_and_locks_only_financial_accounts() {
-    let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-    sqlx::raw_sql(include_str!("../../migrations/0001_initial.sql"))
-        .execute(&pool)
-        .await
-        .unwrap();
-    sqlx::raw_sql("INSERT INTO users(id,username,password_hash) VALUES ('a','alice',''),('b','bob','');
-        INSERT INTO transactions(id,user_id,date,description,amount_cents) VALUES('t','a','2024-02-29','Test',-123);").execute(&pool).await.unwrap();
-    sqlx::raw_sql(include_str!("../../migrations/0006_account_currency.sql"))
-        .execute(&pool)
-        .await
-        .unwrap();
-    let rows:Vec<(String,bool,Option<i64>)>=sqlx::query_as("SELECT currency,currency_locked,amount_cents FROM users LEFT JOIN transactions ON users.id=user_id ORDER BY users.id").fetch_all(&pool).await.unwrap();
-    assert_eq!(
-        rows,
-        vec![
-            ("EUR".into(), true, Some(-123)),
-            ("EUR".into(), false, None)
-        ]
-    );
-}
-
-#[tokio::test]
 async fn currency_change_and_first_budget_serialize() {
     let h = Harness::new().await;
     let mut a = h.client("alice").await;

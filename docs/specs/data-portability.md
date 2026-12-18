@@ -158,11 +158,32 @@ Settings JSON preserves setup separately; restore it before entries, as describe
 below. CLI portability and full database backup tooling remain deferred. The existing private SQLite
 recovery procedure is in the [deployment guide](../deployment.md#updates-and-recovery).
 
-After a verified round trip, deliberate development schema resets are acceptable:
-export, explicitly create an empty database, restore settings/entries, then check
-counts and totals. Startup must never silently reset an incompatible database.
-All private exports and runtime data stay outside the repository and agent context;
-use wholly synthetic fixtures for development, following [privacy](../privacy.md).
+## Moving from dev 281dd86
+
+Keep private exports outside the repository and agent context. Use only
+[synthetic fixtures](../privacy.md) for development.
+
+Use [the clean database procedure](../deployment.md#upgrades-that-require-a-clean-database).
+Restore version 1 Settings JSON first and the nine-column Entry CSV second
+into an empty EUR login. Together they preserve the classification catalog
+(including unused items, colours and archive flags), classification setup
+completion, sources, layouts, rules and monthly plans described under
+[Settings JSON](#settings-json). Each added entry keeps its date, exact amount,
+description, origin, source, assigned category and labels. Portable references
+reconnect receipts and distinguish sources with identical names. Check that
+no receipt is outstanding before relying on totals.
+
+The pair excludes credentials, sessions, onboarding progress, browser preferences,
+original import batches, bank identifiers, duplicate evidence, edit history,
+transfer flags and refund links. Local IDs and revisions are regenerated.
+The destination applies its own currency lock when financial data is restored.
+A CSV alone cannot recover catalog metadata, unused items or plans.
+
+The [legacy fixture test](../../backend/tests/ledger/portability.rs) previews
+and commits both exports from `281dd86`. The €42.01 Salary entry retains
+archived Dining and the Trip label. Its rule and budget references resolve to
+the restored items, and the income receipt reconnects. Re-export matches the
+legacy fields after accounting for new classification IDs and explicit EUR.
 
 ## Acceptance evidence
 
@@ -188,12 +209,13 @@ versions, fields and malformed references reject restoration. Names and layouts
 use the same limits as their ordinary editors. Persisted budget amounts are
 nonnegative integer-cent **strings**, preserving exact i64 values.
 
-Included: category/label names, colours and archive state; setup completion;
-all optional sources (including equally named distinct sources); CSV profile
-names and complete layouts; rule conditions, source restrictions, actions,
-enabled/paused state and pause explanations; monthly savings, category targets
-(including explicit zero), expected-income names, amounts, completion flags and
-portable receipt references. Runtime IDs and editor revisions are regenerated.
+Settings JSON preserves category and label names, colours, archive state and
+classification setup completion. It includes all sources (even distinct sources
+with identical names), CSV profile names and complete layouts. Rules retain
+conditions, source restrictions, actions, enabled or paused state and pause
+explanations. Monthly plans retain savings, category targets (including explicit
+zero), expected-income names, amounts, completion flags and portable receipt
+references. Runtime IDs and editor revisions are regenerated.
 References in the file are local relationship keys, never ownership credentials.
 Paused rules left without actions after target deletion are preserved for repair.
 Single-column profiles from earlier version 1 exports still restore. A snapshot

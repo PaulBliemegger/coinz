@@ -299,14 +299,16 @@ can replace one user's data. It omits credentials and cannot recover an installa
 
 ## Updates and recovery
 
-New deployments on the v0.1.0 schema baseline start with an empty data volume.
-Coinz creates and migrates SQLite automatically; create a login with `create-user`
-as shown in [local container setup](#local-container-build). For a compatible
-upgrade, back up the data, then start the new pinned image against the existing
-volume. Coinz applies pending migrations at startup. The earlier development
-migration history predates this baseline and requires a fresh database. Use the
-[development reset procedure](development.md#development-schema-baseline-and-reset)
-only for disposable local data.
+**v0.2.0 requires a new volume for all pre-squash installations.** This includes
+v0.1.0, dev `281dd86` and earlier builds labeled v0.2.0 with six migrations.
+Identify the build by digest and migration history. Follow the
+[clean database procedure](#upgrades-that-require-a-clean-database) below.
+Never edit SQLx checksums, remove migration records or reset the original volume.
+
+For a new installation, start with an empty volume and use
+[create-user](#local-container-build). Once on the definitive baseline, follow
+the [upgrade checklist](#upgrade-checklist) for compatible releases. Server
+and CLI startup apply new incremental migrations to the existing volume.
 
 For a database backup, stop all coinz processes that use the database and
 copy the complete data directory/volume, including any SQLite WAL sidecars. Keep
@@ -316,24 +318,24 @@ then start the matching app version. Test that restore before relying on the bac
 
 ### Upgrades that require a clean database
 
-When a release requires a fresh database, its upgrade notes should identify which
-earlier versions are affected and which Settings JSON and Entry CSV exports the
-target can read. A breaking file format change needs a documented conversion path
-verified on a synthetic round trip before the release recommends export and restore.
-Coinz preserves the existing database if migration validation fails.
-
-1. In the old version, open **Settings → Export and Restore** and download both
-   files without editing the data between downloads. Earlier builds show the
-   downloads under **Settings → Your data**. Keep the database backup and image
-   used to create the exports.
-2. Start the new image with a separate empty data volume. Create a login for each
-   account you are moving. Keep the old volume available for rollback.
-3. Before adding entries or creating setup, restore **Settings JSON** in each
-   new account. Then use **Restore Entry CSV** to review and restore its ledger.
-   The [portability contract](specs/data-portability.md) documents the file limits
-   and what the transfer preserves. Credentials and original import history are
-   outside the two-file transfer.
-4. Before switching over, compare entry counts and totals with the old version.
-   Check representative categories, sources and budget receipt links if present.
-   Keep the old database and matching image available for rollback.
-
+1. Stop other writes. Verify a full backup with the matching old image and
+   retain the original volume. Use that build to export each account privately.
+   If available, prefer a compatible [account backup](specs/data-portability.md#account-backup)
+   for import history, transfer marks and refund links. For `281dd86`, use
+   **Settings → Your data → Export settings** (JSON) and **Export all entries**
+   (CSV) without intervening edits. Check [what survives](specs/data-portability.md#moving-from-dev-281dd86).
+   If a required export is unavailable, keep the old installation until a
+   recovery path has been verified.
+2. Start the new image with a separate empty volume and create each login.
+   Select the matching currency before restoring anything. Use EUR for legacy
+   files without a currency. No conversion takes place.
+3. Preview and restore the account backup if using one. For the two-file path,
+   restore Settings JSON into the empty account first, then review and commit
+   the complete Entry CSV. Do not select starters or enter data beforehand.
+4. Before switching over compare counts and monthly totals, assigned categories
+   and labels (including archived items), source identities, rules, profiles,
+   budgets and receipt links. Resolve any outstanding receipts. For a full
+   account backup also check import history and transfer/refund treatment.
+   If verification fails, stop the new service and return to the matching old
+   image and untouched volume. Changes made only on the new volume will not
+   appear there.

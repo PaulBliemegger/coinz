@@ -113,15 +113,13 @@ are independent of the agent's sandbox policy.
 
 ## Development schema baseline and reset
 
-`backend/migrations/0001_initial.sql` is the clean pre-v0.1 schema baseline.
-The earlier 14-migration development history is no longer supported. New databases
-start directly with the active schema; retired opening-balance/snapshot tables
-are omitted. Future schema changes use new numbered migrations.
+The [v0.2.0 baseline](architecture.md#guardrails) replaces every earlier
+development history, including the six-migration build. Never edit released SQL
+or migration metadata. Put the next schema change in `0002_<description>.sql`.
+For retained data follow the [separate-volume transition](deployment.md#upgrades-that-require-a-clean-database).
 
-An existing database from the earlier history will fail migration validation.
-Startup never deletes data or rewrites migration checksums. For disposable local
-development data using the default `data` directory, stop `make dev` with Ctrl-C,
-then run from the repository root:
+For disposable local development data using the default `data` directory,
+stop `make dev` with Ctrl-C, then run from the repository root:
 
 ```sh
 rm -f -- data/coinz.sqlite3 data/coinz.sqlite3-wal data/coinz.sqlite3-shm
@@ -134,23 +132,41 @@ choose your username when recreating the account. If you set `COINZ_DATA_DIR`,
 use that directory instead of `data`. No export or restoration is needed for
 disposable fixtures; import the synthetic demo again if desired.
 
-When keeping data across a future deliberate development reset, use the
-[settings JSON and entry CSV workflow](specs/data-portability.md).
-A checksum error on a database already using this baseline can also indicate
-modified migration bytes: keep SQL files at LF and rebuild before diagnosing it.
-Do not bypass checksum validation or delete migration metadata.
+Keep SQL files at LF. If a database created with the definitive baseline fails
+checksum validation, verify the binary and migration bytes before proceeding.
+
+### Baseline verification
+
+Run `cargo test --locked --test schema` and
+`cargo test --locked --test ledger restores_281dd86`. The latter uses the
+[synthetic export pair](../backend/tests/fixtures/281dd86) captured from
+`settings_restore_round_trip_relationships_receipts_and_user_isolation` at
+`281dd86` after adding the composed-description profile. To reproduce it, save the
+final Settings response (pretty-printed JSON) and Entry CSV before the
+destination restore. Generated local IDs can differ.
+
+For the squash we applied the six SQL files from `0b8474d` in order and the
+new baseline separately to temporary SQLite databases with foreign keys on.
+Application schema names, owners and SQL (ignoring formatting whitespace)
+matched for 23 tables, 45 indexes including automatic indexes, 13 triggers
+and two views. We compared `table_xinfo`, `foreign_key_list`, `index_list` and
+`index_xinfo`, and both databases passed foreign key and integrity checks.
+SQLx history intentionally differs. The CLI rejected populated synthetic
+six-version histories in WAL and DELETE mode with unchanged database bytes.
 
 ## Verification status
 
-2026-12-18, v0.2.0 regional preferences working tree. `make quickcheck`
-passed. `make check` passed release checks, Clippy, 82 Rust tests, Svelte
-diagnostics, 12 frontend test files and both production builds. One additional
-[legacy backup regression](../backend/tests/ledger/currency.rs) passed separately,
-bringing the Rust total to 83. Clippy and quickcheck passed again after that edit.
-Node 26 emitted the Node 24 engine warning. Playwright listed 80 desktop and
-phone cases. Its disposable server failed to start and a separate loopback
-listen returned EPERM. No integrated browser assertions, visual checks or
-screen reader review ran. See the [release handoff](handoffs/v0.2.0.md#outstanding-signoff).
+2026-12-18, v0.2.0 definitive migration baseline. Focused schema, currency,
+session invalidation and legacy restore tests passed. `make quickcheck` passed.
+`make check` passed release checks, Clippy, all 84 Rust tests, Svelte diagnostics,
+12 frontend test files and both production builds. Node 26.13.1 emitted a warning
+about the pinned Node 24 engine.
+
+`make check` failed at Playwright server startup. The release binary reached
+`listener_bind` on a fresh synthetic database and a separate loopback bind
+returned EPERM. Playwright listed 80 desktop and phone cases. No browser
+assertions, visual checks or screen reader review ran. See the
+[release handoff](handoffs/v0.2.0.md#outstanding-signoff).
 
 Three offline release tests cover version increases, interrupted publication,
 conflicts and stale runs. Workflow YAML, embedded shell syntax, smoke script

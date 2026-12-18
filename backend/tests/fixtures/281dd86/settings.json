@@ -1,0 +1,109 @@
+{
+  "budgets": [
+    {
+      "categories": [
+        {
+          "amount_cents": "0",
+          "category_id": "2aef1e43-b5b3-43e8-b41c-18442d44592a"
+        }
+      ],
+      "income": [
+        {
+          "amount_cents": "9223372036854775807",
+          "complete": false,
+          "entry_refs": [
+            "5d7e0230-fbad-4039-b5e6-183e553b4970"
+          ],
+          "name": "Salary"
+        }
+      ],
+      "month": "2026-11",
+      "savings_cents": "12345"
+    }
+  ],
+  "classifications": [
+    {
+      "archived": true,
+      "color": "clay",
+      "id": "2aef1e43-b5b3-43e8-b41c-18442d44592a",
+      "kind": "category",
+      "name": "Dining"
+    },
+    {
+      "archived": false,
+      "color": "blue",
+      "id": "3456880f-b629-43fe-89ae-644149240973",
+      "kind": "label",
+      "name": "Trip"
+    }
+  ],
+  "format": "coinz-settings",
+  "profiles": [
+    {
+      "layout": {
+        "amount": "Value",
+        "date": "Booking date",
+        "date_format": "DD.MM.YYYY",
+        "decimal": ",",
+        "delimiter": ";",
+        "description": "Name",
+        "description_extra": [
+          "Detail",
+          "Reference"
+        ],
+        "external_id": "ID",
+        "grouping": "."
+      },
+      "name": "Composed description"
+    },
+    {
+      "layout": {
+        "amount": "Amount",
+        "date": "Date",
+        "date_format": "DD.MM.YYYY",
+        "decimal": ",",
+        "delimiter": ";",
+        "description": "Text",
+        "external_id": null,
+        "grouping": "."
+      },
+      "name": "Synthetic bank"
+    }
+  ],
+  "rules": [
+    {
+      "category_id": null,
+      "enabled": false,
+      "label_ids": [],
+      "name": "No remaining actions",
+      "operator": "equals",
+      "pattern": "Old target",
+      "pause_reason": "Target deleted.",
+      "source_id": null
+    },
+    {
+      "category_id": "2aef1e43-b5b3-43e8-b41c-18442d44592a",
+      "enabled": false,
+      "label_ids": [
+        "3456880f-b629-43fe-89ae-644149240973"
+      ],
+      "name": "Paused dining",
+      "operator": "contains",
+      "pattern": "Coffee",
+      "pause_reason": "Target archived.",
+      "source_id": "3d7e0230-fbad-4039-b5e6-183e553b4970"
+    }
+  ],
+  "setup_complete": true,
+  "sources": [
+    {
+      "id": "3d7e0230-fbad-4039-b5e6-183e553b4970",
+      "name": "Same source name"
+    },
+    {
+      "id": "4d7e0230-fbad-4039-b5e6-183e553b4970",
+      "name": "Same source name"
+    }
+  ],
+  "version": 1
+}

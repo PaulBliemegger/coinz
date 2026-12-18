@@ -760,3 +760,68 @@ async fn two_year_demo_restores_category_plans_and_annual_performance() {
         StatusCode::UNPROCESSABLE_ENTITY
     );
 }
+
+// Captured from the synthetic settings round trip at 281dd86, after adding
+// the composed-description profile. Neither export had a currency field.
+#[tokio::test]
+async fn restores_281dd86_settings_and_entry_assignments_into_fresh_eur_account() {
+    let mut settings: Value =
+        serde_json::from_str(include_str!("../fixtures/281dd86/settings.json")).unwrap();
+    let csv = include_str!("../fixtures/281dd86/entries.csv");
+    let destination = Harness::new().await;
+    let mut client = destination.client("alice").await;
+    for (path, body, expected) in [
+        (
+            "/api/settings/restore/preview",
+            settings.clone(),
+            StatusCode::OK,
+        ),
+        (
+            "/api/settings/restore/commit",
+            settings.clone(),
+            StatusCode::NO_CONTENT,
+        ),
+        (
+            "/api/imports/restore/preview",
+            json!({"csv":csv}),
+            StatusCode::OK,
+        ),
+        (
+            "/api/imports/restore/commit",
+            json!({"csv":csv}),
+            StatusCode::OK,
+        ),
+    ] {
+        let (status, result) = client.call("POST", path, Some(body)).await;
+        assert_eq!(status, expected, "{path}: {result}");
+    }
+
+    // Reconcile only the newly allocated classification IDs. Rule and budget
+    // targets must point to the same items that the entry actually uses.
+    let entries = client.call("GET", "/api/entries", None).await.1;
+    let entry = &entries["entries"][0];
+    let category = &entry["category"]["id"];
+    let label = &entry["labels"][0]["id"];
+    settings["currency"] = json!("EUR");
+    settings["classifications"][0]["id"] = category.clone();
+    settings["classifications"][1]["id"] = label.clone();
+    settings["rules"][1]["category_id"] = category.clone();
+    settings["rules"][1]["label_ids"][0] = label.clone();
+    settings["budgets"][0]["categories"][0]["category_id"] = category.clone();
+    assert_eq!(
+        client
+            .call("GET", "/api/exports/settings.json", None)
+            .await
+            .1,
+        settings
+    );
+    let mut expected = csv_records(csv);
+    expected[0].push("EUR".into());
+    assert_eq!(csv_records(&client.export_csv().await.1), expected);
+    let plan = client
+        .call("GET", "/api/budgets/2026-11?as_of=2026-11-30", None)
+        .await
+        .1;
+    assert_eq!(plan["income"][0]["received_cents"], "4201");
+    assert_eq!(plan["income"][0]["unrestored_receipt_count"], 0);
+}

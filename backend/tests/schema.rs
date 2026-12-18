@@ -57,40 +57,6 @@ async fn fresh_schema_reopens_without_losing_data_or_creating_retired_tables() {
 }
 
 #[tokio::test]
-async fn onboarding_migration_preserves_existing_accounts_and_historical_entries() {
-    let directory = tempfile::tempdir().unwrap();
-    let options = SqliteConnectOptions::new()
-        .filename(directory.path().join("coinz.sqlite3"))
-        .create_if_missing(true);
-    let pool = SqlitePool::connect_with(options).await.unwrap();
-    let mut baseline = sqlx::migrate!("./migrations");
-    baseline
-        .migrations
-        .to_mut()
-        .retain(|migration| migration.version == 1);
-    baseline.run(&pool).await.unwrap();
-    sqlx::query("INSERT INTO users(id,username,password_hash) VALUES('u','synthetic','unused-synthetic-hash')").execute(&pool).await.unwrap();
-    sqlx::query("INSERT INTO transactions(id,user_id,date,description,amount_cents) VALUES('t','u','2026-03-01','Synthetic existing entry',-1200)").execute(&pool).await.unwrap();
-    pool.close().await;
-
-    let upgraded = db::connect(directory.path()).await.unwrap();
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT amount_cents FROM transactions WHERE user_id='u'")
-            .fetch_one(&upgraded)
-            .await
-            .unwrap(),
-        -1200
-    );
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM account_onboarding WHERE user_id='u'")
-            .fetch_one(&upgraded)
-            .await
-            .unwrap(),
-        0
-    );
-}
-
-#[tokio::test]
 async fn incompatible_history_is_rejected_without_resetting_existing_data() {
     let directory = tempfile::tempdir().unwrap();
     let options = SqliteConnectOptions::new()
@@ -108,11 +74,14 @@ async fn incompatible_history_is_rejected_without_resetting_existing_data() {
     old.run(&pool).await.unwrap();
     pool.close().await;
 
+    let file = directory.path().join("coinz.sqlite3");
+    let before = std::fs::read(&file).unwrap();
     let error = db::connect(directory.path()).await.unwrap_err();
     assert!(matches!(
         error.downcast_ref::<MigrateError>(),
         Some(MigrateError::VersionMismatch(1))
     ));
+    assert_eq!(std::fs::read(&file).unwrap(), before);
     let unchanged = SqlitePool::connect_with(options).await.unwrap();
     assert_eq!(
         sqlx::query_scalar::<_, String>("SELECT value FROM synthetic_marker")
@@ -130,40 +99,134 @@ async fn incompatible_history_is_rejected_without_resetting_existing_data() {
         .unwrap(),
         0
     );
+
+    // A longer development history also has versions absent from the binary.
+    sqlx::query(
+        "INSERT INTO _sqlx_migrations(version,description,success,checksum,execution_time)
+         SELECT 6,'later development migration',1,checksum,0 FROM _sqlx_migrations WHERE version=1",
+    )
+    .execute(&unchanged)
+    .await
+    .unwrap();
+    unchanged.close().await;
+    let before = std::fs::read(&file).unwrap();
+    let error = db::connect(directory.path()).await.unwrap_err();
+    assert!(matches!(
+        error.downcast_ref::<MigrateError>(),
+        Some(MigrateError::VersionMissing(6))
+    ));
+    assert_eq!(std::fs::read(file).unwrap(), before);
 }
 
 #[tokio::test]
-async fn upgrading_onboarding_schema_preserves_history_and_never_infers_treatment() {
+async fn untracked_database_is_never_adopted() {
     let directory = tempfile::tempdir().unwrap();
-    let options = SqliteConnectOptions::new()
-        .filename(directory.path().join("coinz.sqlite3"))
-        .create_if_missing(true);
-    let pool = SqlitePool::connect_with(options).await.unwrap();
-    let mut previous = sqlx::migrate!("./migrations");
-    previous.migrations.to_mut().retain(|m| m.version <= 2);
-    previous.run(&pool).await.unwrap();
-    sqlx::raw_sql("INSERT INTO users(id,username,password_hash) VALUES('u','fixture','synthetic');
-        INSERT INTO account_onboarding(user_id,step,deferred) VALUES('u','complete',0);
-        INSERT INTO transactions(id,user_id,date,description,amount_cents,origin,revision) VALUES('t','u','2026-01-10','Transfer refund',12345,'csv',3);
-        INSERT INTO import_batches(id,user_id,filename,added) VALUES('b','u','synthetic.csv',1);
-        INSERT INTO import_batch_entries(batch_id,user_id,transaction_id,role,revision) VALUES('b','u','t','added',1);
-        INSERT INTO budget_months(user_id,month,savings_cents) VALUES('u','2026-01',678);").execute(&pool).await.unwrap();
+    let file = directory.path().join("coinz.sqlite3");
+    let pool = SqlitePool::connect_with(
+        SqliteConnectOptions::new()
+            .filename(&file)
+            .create_if_missing(true),
+    )
+    .await
+    .unwrap();
+    sqlx::raw_sql("CREATE TABLE unrelated(value TEXT); INSERT INTO unrelated VALUES('keep');")
+        .execute(&pool)
+        .await
+        .unwrap();
     pool.close().await;
-    let upgraded = db::connect(directory.path()).await.unwrap();
-    let row:(i64,bool,Option<String>,i64,i64,i64,i64,String)=sqlx::query_as(
-        "SELECT t.amount_cents,t.is_transfer,t.purchase_id,t.revision,b.revision,m.savings_cents,u.session_version,o.step
-         FROM reportable_transactions t JOIN users u ON u.id=t.user_id
-         JOIN account_onboarding o ON o.user_id=u.id JOIN import_batch_entries b ON b.transaction_id=t.id AND b.user_id=t.user_id
-         JOIN budget_months m ON m.user_id=u.id WHERE t.id='t'").fetch_one(&upgraded).await.unwrap();
-    assert_eq!(
-        row,
-        (12345, false, None, 3, 1, 678, 0, "complete".to_owned())
-    );
-    assert!(
-        sqlx::query("PRAGMA foreign_key_check")
-            .fetch_all(&upgraded)
+    let before = std::fs::read(&file).unwrap();
+    db::connect(directory.path()).await.unwrap_err();
+    assert_eq!(std::fs::read(file).unwrap(), before);
+}
+
+#[tokio::test]
+async fn baseline_locks_each_financial_write_path_only_for_its_owner() {
+    let directory = tempfile::tempdir().unwrap();
+    let pool = db::connect(directory.path()).await.unwrap();
+    sqlx::raw_sql(
+        "
+        INSERT INTO users(id,username,password_hash) VALUES
+            ('a','alice',''),('b','bob',''),('c','cam',''),('d','dan','');
+        INSERT INTO account_onboarding(user_id,step,deferred) VALUES('d','complete',0);
+        INSERT INTO transactions(id,user_id,date,description,amount_cents)
+            VALUES('t','a','2026-01-10','Entry',12345);
+        INSERT INTO budget_months(user_id,month,savings_cents) VALUES('b','2026-01',678);
+        INSERT INTO import_batches(id,user_id,filename,added) VALUES('i','c','synthetic.csv',0);
+        DELETE FROM import_batches;
+        DELETE FROM budget_months;
+        DELETE FROM transactions;
+    ",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let users: Vec<(String, String, bool, i64)> =
+        sqlx::query_as("SELECT id,currency,currency_locked,session_version FROM users ORDER BY id")
+            .fetch_all(&pool)
             .await
+            .unwrap();
+    assert_eq!(users.len(), 4);
+    for (id, currency, locked, version) in users {
+        assert_eq!(currency, "EUR");
+        assert_eq!(locked, id != "d");
+        assert_eq!(version, 0);
+    }
+}
+
+#[tokio::test]
+async fn refund_links_enforce_ownership_and_track_both_revisions() {
+    let directory = tempfile::tempdir().unwrap();
+    let pool = db::connect(directory.path()).await.unwrap();
+    sqlx::raw_sql(
+        "
+        INSERT INTO users(id,username,password_hash) VALUES ('a','alice',''),('b','bob','');
+        INSERT INTO transactions(id,user_id,date,description,amount_cents) VALUES
+            ('p','a','2026-01-10','Purchase',-500),
+            ('r','a','2026-01-11','Refund',100),
+            ('x','b','2026-01-10','Other',-500);
+    ",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let error = sqlx::query("INSERT INTO refund_links VALUES('a','r','x')")
+        .execute(&pool)
+        .await
+        .unwrap_err();
+    assert!(
+        error
+            .as_database_error()
             .unwrap()
-            .is_empty()
+            .is_foreign_key_violation()
+    );
+    sqlx::query("INSERT INTO refund_links VALUES('a','r','p')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let rows: Vec<(String, i64, bool)> = sqlx::query_as(
+        "SELECT category_entry_id,revision,is_spending
+         FROM reportable_transactions WHERE user_id='a'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rows, vec![("p".into(), 1, true); 2]);
+    sqlx::raw_sql("DELETE FROM refund_links; UPDATE transactions SET is_transfer=1 WHERE id='r';")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT revision FROM ledger_activity WHERE id='r'")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        3
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, String>("SELECT id FROM reportable_transactions WHERE user_id='a'")
+            .fetch_all(&pool)
+            .await
+            .unwrap(),
+        ["p"]
     );
 }
