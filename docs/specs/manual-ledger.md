@@ -3,7 +3,7 @@
 Status: implemented; current verification limits are in the
 [development guide](../development.md#verification-status).
 Manual tracking is independent of accounts and balances. Sources are optional metadata.
-Purpose: record personal EUR finances accurately while making incomplete history
+Purpose: record personal finances accurately while making incomplete history
 visible. [Product scope](../product.md) owns the general recorded-figure semantics.
 
 ## Identity
@@ -61,12 +61,42 @@ while editing. All provided IDs must belong to the authenticated user. Source/en
 unknown fields, including the retired `account_id`, rather than silently discarding
 provenance from an outdated client.
 
-Euro inputs are strings such as `12`, `12.3`, `12.34`, or `12,34`, with no grouping,
+Monetary inputs are strings such as `12`, `12.3`, `12.34`, or `12,34`, with no grouping,
 exponent, or currency symbol. Ignore surrounding whitespace; reject precision
 beyond two decimal places instead of rounding. Transaction inputs are strictly
 positive, with `income` or `expense` determining the stored sign. Stored amounts
 are i64 cents. Return cents as decimal strings and display them exactly with BigInt.
 Derived period totals outside the supported i64 range produce a validation error.
+
+## Regional preferences and currency
+
+Implemented in v0.2.0. Each login owns one currency, EUR (default), USD, GBP
+or CHF. All have two decimal places. Choose it on the first setup screen or
+in Settings → Regional preferences. Changing it in Settings confirms a reload
+that discards unsaved drafts. The first saved entry, budget month or import
+batch locks the currency, including after deletion or backup replacement.
+Classifications, sources and profiles alone leave it editable. Only an operator
+account reset clears this lock and returns the account to EUR. No conversion.
+
+Login and session responses include `user.currency` and `user.currency_locked`.
+`PUT /api/currency` accepts e.g. `{"currency":"USD"}` with normal CSRF protection.
+The UI sends `X-Coinz-Currency` with data requests. An absent unit on entry,
+budget or import writes means EUR for legacy clients. A stale unit or a locked
+change returns 409. [File checks](data-portability.md#currency-compatibility)
+apply independently.
+
+Date and number preferences belong to this browser across logins. Dates default
+to `DD.MM.YYYY`. Other orders are `DD/MM/YYYY`, `MM/DD/YYYY` and `YYYY-MM-DD`.
+Type the displayed format or eight digits in that order. Up and Down step one
+day. A calendar button offers native selection. Invalid dates block submission.
+For example, `29022024` in the default format saves `2024-02-29` and carries
+forward on Save and add another. The same day in 2025 is invalid. Calendar
+dates never pass through a time zone.
+
+Numbers default to `1,234.56` with `1.234,56` also available. A USD expense of
+123456 cents can display as −$1.234,56 and opens for editing as `1234,56`.
+Both decimal separators remain valid for ungrouped amounts. Bank import
+profiles and portable files keep their own parsing rules.
 
 ## Categories and labels
 
@@ -226,7 +256,7 @@ for older evidence.
 
 ## API
 
-All routes use `/api` and snake_case JSON. Input euro amounts are strings; output
+All routes use `/api` and snake_case JSON. Input monetary amounts are strings; output
 `*_cents` fields are decimal integer strings. CSRF-protected writes use the token
 from `/session`.
 

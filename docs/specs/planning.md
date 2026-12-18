@@ -121,10 +121,10 @@ month to a new draft carries the €2,400 assumption without the receipt.
   items and eligible receipt choices, and backend-calculated spending-room sums.
   The month comparison returns spending in targeted categories, the difference
   from their targets, and recorded income minus planned income.
-- `PUT /api/budgets/{YYYY-MM}` accepts `revision`, `savings` (EUR input string),
+- `PUT /api/budgets/{YYYY-MM}` accepts `revision`, `savings` (account-currency input string),
   `categories: [{category_id, amount}]`, and `income: [{id, name, amount, complete,
   transaction_ids}]`. New expected items use null/omitted IDs. Existing IDs must
-  belong to this user and month. Amounts are exact nonnegative EUR with at most
+  belong to this user and month. Amounts are exact nonnegative amounts with at most
   two decimals; reads return integer-cent strings. At most 500 category targets,
   100 income items and 500 links per item are accepted. The monthly plan route
   accepts up to 4 MiB of JSON, including receipt IDs.

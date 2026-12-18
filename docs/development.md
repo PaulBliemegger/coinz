@@ -142,16 +142,15 @@ Do not bypass checksum validation or delete migration metadata.
 
 ## Verification status
 
-2026-12-18, v0.2.0 working tree. `make quickcheck` passed. `make check`
-passed release checks, Clippy, 79 Rust tests, Svelte diagnostics, 11 frontend
-tests and both production builds. The ledger split preserved all 61 discovered
-cases. Two more [operator tests](../backend/tests/ledger/accounts.rs) cover
-account listing, reset, deletion, session revocation, stale previews and rollback. Node 26 emitted the Node 24 engine warning. Playwright discovered 78
-desktop and phone cases but its disposable server could not start. An isolated
-loopback listen returned EPERM. No integrated browser assertions, visual checks
-or screen reader review ran. The previous December 17 isolated run passed
-66 of 72 cases, followed by all eight onboarding cases after selector fixes.
-That evidence predates the current changes.
+2026-12-18, v0.2.0 regional preferences working tree. `make quickcheck`
+passed. `make check` passed release checks, Clippy, 82 Rust tests, Svelte
+diagnostics, 12 frontend test files and both production builds. One additional
+[legacy backup regression](../backend/tests/ledger/currency.rs) passed separately,
+bringing the Rust total to 83. Clippy and quickcheck passed again after that edit.
+Node 26 emitted the Node 24 engine warning. Playwright listed 80 desktop and
+phone cases. Its disposable server failed to start and a separate loopback
+listen returned EPERM. No integrated browser assertions, visual checks or
+screen reader review ran. See the [release handoff](handoffs/v0.2.0.md#outstanding-signoff).
 
 Three offline release tests cover version increases, interrupted publication,
 conflicts and stale runs. Workflow YAML, embedded shell syntax, smoke script

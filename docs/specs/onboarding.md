@@ -15,6 +15,10 @@ the new step heading for keyboard users.
 
 ## Appearance
 
+Select the [account currency](manual-ledger.md#regional-preferences-and-currency)
+before restoring settings or recording entries. The selection saves immediately
+and survives deferring setup. Locked accounts show their existing currency.
+
 Preview and confirm a palette, or continue with the current palette. Sage / Chalk
 and System mode are the defaults without a browser preference. A saved browser
 preference stays in effect, and a fresh browser can use the completed onboarding

@@ -32,7 +32,7 @@ date,description,amount,external_id
 
 - `date`: a valid `YYYY-MM-DD` calendar date.
 - `description`: nonempty text within the manual-entry limit.
-- `amount`: signed EUR decimal, dot separator, at most two fractional digits;
+- `amount`: signed decimal in the displayed account currency, dot separator, at most two fractional digits;
   negative means expense and positive means income. Reject zero, grouping,
   currency symbols, excess precision, and values outside supported integer cents.
   Parse exactly, without floating point or rounding.

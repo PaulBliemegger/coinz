@@ -262,7 +262,7 @@ for a forgotten password. The following commands are separate operations.
 | Command | Effect |
 | --- | --- |
 | `docker compose run --rm coinz list-users` | List local usernames alphabetically. |
-| `docker compose run --rm coinz reset-user alex` | Permanently clear Alex’s data and setup. The existing password still works. |
+| `docker compose run --rm coinz reset-user alex` | Permanently clear Alex’s data and setup, including currency selection. The existing password still works. Setup starts with unlocked EUR. |
 | `docker compose run --rm coinz delete-user alex` | Permanently remove Alex’s login and data. |
 
 For a native installation use `coinz --data-dir /path/to/data` in place of

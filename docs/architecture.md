@@ -19,6 +19,15 @@ one origin. Rust owns authorization, validation, persistence, and financial
 calculations. The browser owns interaction and exact presentation of cents
 strings. Credentials/CSRF handling stay at the HTTP boundary.
 
+SQLite stores the currency on the user. Migration 0006 defaults existing accounts
+to EUR and locks accounts with entries, budget months or import batches. Insert
+triggers set the same permanent lock for every creation path, including restore.
+Currency changes and financial writes check the displayed currency inside
+`BEGIN IMMEDIATE` so competing first saves cannot change the unit of an amount.
+File snapshots read currency and data together. Account reset retires the owner
+ID and starts again with unlocked EUR. Browser-local [formats](specs/manual-ledger.md#regional-preferences-and-currency)
+affect presentation only. The API keeps calendar dates and integer-cent strings.
+
 Rust is an intentional learning choice, not a response to high throughput needs.
 SQLite avoids a separate service for personal use. Responsive web covers laptop
 and phone use; native packaging and offline synchronization are deferred.

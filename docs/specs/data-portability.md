@@ -2,6 +2,16 @@
 
 Status: Account backup, CSV and versioned settings JSON export/restoration implemented in source. See the [development guide](../development.md#verification-status) for current checks.
 
+## Currency compatibility
+
+Account backup and Settings JSON version 1 exports include a top-level
+`currency` code. Entry CSV includes it on every row. Legacy JSON without the
+field and the original nine-column Entry CSV mean EUR. Preview and commit
+reject a different currency, including mixed CSV rows, before changing data.
+For a new account choose the matching currency before restore. Replacement
+never changes the destination currency or unlocks it. Browser date and number
+preferences stay out of these files.
+
 ## Account backup
 
 Use **Settings → Account backup** for a complete recovery copy of the signed-in
@@ -72,10 +82,10 @@ JSON envelope for escaping; parsing still enforces the CSV byte/row bounds.
 UTF-8, comma separated, standard CSV quoting, with this exact header order:
 
 ```csv
-date,amount,description,category,labels,source,entry_ref,source_ref,origin
+date,amount,description,category,labels,source,entry_ref,source_ref,origin,currency
 ```
 
-- `date`: ISO calendar date. `amount`: signed EUR decimal with a dot and two
+- `date`: ISO calendar date. `amount`: signed account-currency decimal with a dot and two
   fractional digits on export. Import uses exact integer cents and rejects zero,
   grouping, excess precision and overflow. No float conversion or rounding.
 - `description`: the saved text, including quoted commas, quotes and line breaks.

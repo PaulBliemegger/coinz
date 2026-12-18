@@ -136,8 +136,8 @@ Implemented parsing scope:
 
 No custom scripts, arbitrary formulas, or bank-specific code are needed for this
 first mapping flow. Automatic format detection may suggest settings later, but
-explicit confirmed settings define interpretation. EUR remains the only currency;
-profiles do not add currency conversion or make mixed-currency exports valid.
+explicit confirmed settings define interpretation. Bank amounts use the displayed account currency independently of browser formats.
+Profiles do not add currency conversion or make mixed-currency exports valid.
 
 ## Profile editor in Imports
 
@@ -235,7 +235,7 @@ profile editor is available in the Import profiles card in Imports.
 - Allow direct remapping by activating any of the three field controls. Show
   when the mapping is complete and keep Description active for further selection.
 - Place date, decimal/grouping, and delimiter settings in an expandable **Reading
-  the values** section. Keep sign conventions and EUR interpretation visible when
+  the values** section. Keep sign conventions and account currency visible when
   those settings are open. Interpretation remains explicit, not guessed per row.
 - Show a separate **Entry preview** with interpreted descriptions, dates, and exact
   amounts; the original CSV table stays unchanged. Surface row problems without

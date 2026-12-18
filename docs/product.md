@@ -3,7 +3,7 @@
 ## Purpose
 
 Coinz is a private, self-hosted notebook for one person to understand recorded
-income and spending and make realistic monthly plans in EUR. It should be quick
+income and spending and make realistic monthly plans in [one account currency](specs/manual-ledger.md#regional-preferences-and-currency). It should be quick
 to use on a phone or laptop and reliable on modest hardware.
 The bank remains authoritative for balances.
 
@@ -147,7 +147,7 @@ These are ideas to evaluate separately if a real need emerges.
 ## Boundaries and maintenance
 
 The supported setup is a browser and a private Docker Compose deployment.
-Logins and user ownership remain required. Bank API sync, multi-currency, investments,
+Logins and user ownership remain required. Bank API sync, mixed-currency accounts, currency conversion, investments,
 net worth, native apps, offline sync, household sharing, and public signup are
 deferred. GitHub checks and multi-platform development and [stable image delivery](deployment.md#stable-release-procedure) are defined; private
 deployment remains an explicit owner action. See [deployment](deployment.md) for image delivery/runtime operations and

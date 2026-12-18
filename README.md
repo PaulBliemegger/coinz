@@ -26,9 +26,9 @@ The repository contains:
 - Monthly budgets, savings reservations and expected-income receipt matching.
 - Per-user account backup and restore, Entry CSV and versioned Settings JSON.
 - Light/dark appearance and responsive desktop/phone workflows.
+- [One currency per account](docs/specs/manual-ledger.md#regional-preferences-and-currency), browser-local date and number formats, transfers and linked refunds.
 
-Reports describe recorded entries, not live bank balances. EUR is the only
-currency. Transfer and refund support is planned for v0.2.0. Bank sync, recurring plans
+Reports describe recorded entries, not live bank balances. Bank sync, recurring plans
 and file-managed YAML profiles remain deferred. See [product scope](docs/product.md) and the
 [feature specifications](docs/specs/README.md) for boundaries and behavior.
 

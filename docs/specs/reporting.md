@@ -117,10 +117,10 @@ Range selectors have been removed from the UI; the earlier rolling API remains
 available for compatibility.
 
 Income and expenses use paired bars on a common scale; category expenses use a
-separate scale. Y axes expose euro ticks and horizontal grid lines. Steps start
-at €50 and increase to keep at most five readable intervals. Exact-figures tables
+separate scale. Y axes expose account-currency ticks and horizontal grid lines. Steps start
+at 50 currency units and increase to keep at most five readable intervals. Exact-figures tables
 retain their headings on phones and scroll within their containers, as do charts.
-The category chart labels recorded spending with its exact euro amount. A short
+The category chart labels recorded spending with its exact amount. A short
 horizontal line marks the selected category’s monthly target on the same scale,
 even in months without spending. An explicit €0 target sits on the baseline.
 Unset targets and Uncategorized have no marker. The income and expenses chart
@@ -165,7 +165,7 @@ averages, not forecasts, completeness guarantees or bank balances.
 Implemented.
 Below the monthly totals, Home shows spending for that selected calendar month
 as ranked horizontal bars. Each row shows the category name and exact recorded
-EUR amount. Once the month's plan data loads, a targeted row shows the difference
+account-currency amount. Once the month's plan data loads, a targeted row shows the difference
 and target, and other rows show No target. For example, €320 recorded against a
 €400 target shows €80 left during the current month. Every category with recorded
 spending appears immediately. Overview shows the
@@ -317,4 +317,4 @@ phone overflow in the expanded panel.
 
 Year/split integration evidence includes full-year bounds, explicit gapped month
 sets, empty selections, completed-month validation, two-user isolation and balanced
-cent rounding. Frontend axis tests verify readable bounded euro ticks.
+cent rounding. Frontend axis tests verify readable bounded account-currency ticks.
