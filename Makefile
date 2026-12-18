@@ -15,11 +15,13 @@ frontend:
 	pnpm --dir frontend dev
 
 quickcheck:
+	node scripts/version.mjs
 	cargo fmt --all --check
 	pnpm --dir frontend format:check
 	pnpm --dir frontend lint
 
 check: quickcheck
+	node --test scripts/release.test.mjs
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 	cargo test --workspace --locked
 	pnpm --dir frontend check

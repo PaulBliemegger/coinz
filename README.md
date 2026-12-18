@@ -14,7 +14,7 @@ The repository contains:
 - `frontend/`: Svelte/TypeScript interface, unit tests and browser journeys.
 - `docs/`: product scope, feature contracts and development/deployment guides.
 - `examples/`: synthetic import files and a walkthrough.
-- `scripts/`: development launcher and CI container smoke test.
+- `scripts/`: development launcher, container smoke test and release checks.
 
 ## What works
 
@@ -24,12 +24,12 @@ The repository contains:
 - CSV import profiles, guided mapping, duplicate review and protected batch removal.
 - Monthly/yearly reporting, category spending and Insights charts.
 - Monthly budgets, savings reservations and expected-income receipt matching.
-- Per-user entries CSV and versioned settings JSON export/restoration.
+- Per-user account backup and restore, Entry CSV and versioned Settings JSON.
 - Light/dark appearance and responsive desktop/phone workflows.
 
 Reports describe recorded entries, not live bank balances. EUR is the only
-currency. Bank sync, transfer/refund semantics, recurring plans and file-managed
-YAML profiles remain deferred. See [product scope](docs/product.md) and the
+currency. Transfer and refund support is planned for v0.2.0. Bank sync, recurring plans
+and file-managed YAML profiles remain deferred. See [product scope](docs/product.md) and the
 [feature specifications](docs/specs/README.md) for boundaries and behavior.
 
 ## Review a CSV import
@@ -56,11 +56,11 @@ repository root:
 
 ```sh
 docker compose build
-docker compose run --rm coinz create-user wabo
+docker compose run --rm coinz create-user alex
 docker compose up -d
 ```
 
-Choose your own username and password when prompted, then open
+Replace `alex` with your username. Enter a password when prompted, then open
 [http://localhost:3000](http://localhost:3000) using that exact hostname. The
 supplied Compose configuration builds from source and binds to loopback.
 SQLite data persists in the `coinz-data` named volume mounted at `/data`.
@@ -68,9 +68,13 @@ SQLite data persists in the `coinz-data` named volume mounted at `/data`.
 Stop the app with `docker compose down`; the volume is retained. Update a local
 source build with `docker compose up -d --build`.
 
-For published images, Pi configuration, HTTPS and updates/recovery, see
-[deployment](docs/deployment.md). Read [privacy](docs/privacy.md) before using real
+See the [changelog](CHANGELOG.md) and [stable release procedure](docs/deployment.md#stable-release-procedure)
+for pinned images, upgrades and recovery. Read [privacy](docs/privacy.md) before using real
 data; the development agent must stay separate from the private runtime.
+
+For forgotten passwords use [password reset](docs/deployment.md#local-password-reset).
+[Account administration](docs/deployment.md#local-account-administration) covers
+listing users, clearing a ledger and removing a login.
 
 ## Local development
 
@@ -80,12 +84,12 @@ pnpm **11.25.0**. Rust is pinned by [rust-toolchain.toml](rust-toolchain.toml).
 ```sh
 npm install --global pnpm@11.25.0
 make setup
-cargo run --locked -- create-user wabo
+cargo run --locked -- create-user alex
 make dev
 ```
 
-Choose your own username and password when prompted; there are no default
-credentials. Open [http://localhost:5173](http://localhost:5173) using that exact
+Use a synthetic username and enter a test password when prompted. There are no
+default credentials. Open [http://localhost:5173](http://localhost:5173) using that exact
 hostname. Native development stores its database under `data/` by default.
 
 Try **Import CSV** with the checked-in [synthetic demo](examples/imports/README.md).
@@ -99,18 +103,20 @@ see [deployment](docs/deployment.md).
 ## Checks
 
 ```sh
-make quickcheck      # Formatting and frontend lint
+make quickcheck      # Release version, formatting and frontend lint
 make browser-install # One-time Chromium download
 make check           # Lint, tests, type checks, production builds and browser journeys
 ```
 
-The owner has reported passing local checks after the clean schema reset.
-Detailed evidence and environment limits live in
-[verification status](docs/development.md#verification-status). Pi deployment and
-performance are still unverified; the [first Pi trial](docs/deployment.md#first-pi-trial)
-is the next deployment step.
+See [verification status](docs/development.md#verification-status) for check results
+and limitations. Before upgrading an existing installation, follow the
+[upgrade checklist](docs/deployment.md#upgrade-checklist).
 
 ## Keeping your data
+
+Use **Settings → Account backup** for [complete account recovery](docs/specs/data-portability.md#account-backup).
+The unencrypted file includes import history. Restoring replaces the signed-in
+user’s saved financial data while keeping their login.
 
 **Settings → Export and Restore** offers Entry CSV and Settings JSON downloads.
 For a fresh installation, create a login, restore Settings JSON into the empty

@@ -18,7 +18,7 @@ With Node installed, install the pinned package manager:
 ```sh
 npm install --global pnpm@11.25.0
 make setup
-cargo run --locked -- create-user wabo
+cargo run --locked -- create-user alex
 make dev
 ```
 
@@ -45,18 +45,11 @@ changes your local Git configuration.
 `--locked` so they use the reviewed dependency resolution. Include lockfile changes
 when intentionally updating Rust dependencies.
 
-## Planned maintenance
-
-The temporary [code cleanup plan](code-cleanup-plan.md) describes the proposed
-behavior-preserving slices from the repository review. It is separate from
-[Pi deployment preparation](deployment.md#first-pi-trial); remove the plan and this
-link when the work is complete or superseded.
-
 ## Tests and checks
 
 ```sh
 make format          # Apply Rust and frontend formatting
-make quickcheck      # Formatting checks and frontend lint
+make quickcheck      # Release version, formatting and frontend lint
 make browser-install # One-time Chromium download for Playwright
 make check           # Lint, tests, type checks, builds, desktop/phone journeys
 ```
@@ -72,6 +65,7 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/absolute/path/to/chromium make check
 Individual checks:
 
 ```sh
+node --test scripts/release.test.mjs
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 pnpm --dir frontend check
@@ -131,7 +125,7 @@ then run from the repository root:
 
 ```sh
 rm -f -- data/coinz.sqlite3 data/coinz.sqlite3-wal data/coinz.sqlite3-shm
-cargo run --locked -- create-user wabo
+cargo run --locked -- create-user alex
 make dev
 ```
 
@@ -148,159 +142,23 @@ Do not bypass checksum validation or delete migration metadata.
 
 ## Verification status
 
-2026-12-17, account setup, history rule suggestions, and CSV duplicate reasons.
-Formatting, lint, 68 Rust tests, frontend type and unit checks, and both
-production builds passed. The managed sandbox blocked Playwright server startup
-during `make check`. A separate, network-isolated Playwright run with a temporary
-synthetic database passed 66 of 72 desktop and phone journeys. After correcting
-the onboarding test selectors, all eight onboarding journeys passed in a focused
-rerun, including the six that initially failed. Visual review covered onboarding,
-rule suggestions, and same-file duplicate review on desktop and phone. Frontend
-checks used Node 26 and emitted the engine warning.
+2026-12-18, v0.2.0 working tree. `make quickcheck` passed. `make check`
+passed release checks, Clippy, 79 Rust tests, Svelte diagnostics, 11 frontend
+tests and both production builds. The ledger split preserved all 61 discovered
+cases. Two more [operator tests](../backend/tests/ledger/accounts.rs) cover
+account listing, reset, deletion, session revocation, stale previews and rollback. Node 26 emitted the Node 24 engine warning. Playwright discovered 78
+desktop and phone cases but its disposable server could not start. An isolated
+loopback listen returned EPERM. No integrated browser assertions, visual checks
+or screen reader review ran. The previous December 17 isolated run passed
+66 of 72 cases, followed by all eight onboarding cases after selector fixes.
+That evidence predates the current changes.
 
-2026-12-16, Transactions heading and Budget surfaces. Formatting, lint, Rust
-and frontend checks and tests, and both production builds passed. The sandbox
-blocked the Playwright server during `make check`. The separate synthetic
-localhost suite passed 58 journeys. The desktop and phone Budget journeys
-passed on retry with a longer timeout. The browser checks and visual review
-covered heading placement and dark-mode Budget surfaces at both widths.
+Three offline release tests cover version increases, interrupted publication,
+conflicts and stale runs. Workflow YAML, embedded shell syntax, smoke script
+syntax and simulated publication order were checked locally. Neither native
+container smoke job nor GitHub/GHCR publication was executed here.
 
-2026-12-13, Transactions refinements. Formatting, lint, Rust and frontend
-checks and tests, and both production builds passed. The full synthetic
-Playwright run passed 59 journeys and found a Ledger pill hit-area issue.
-After the fix, the affected desktop and phone journeys were rerun. Visual
-review covered the stable Transactions toolbar, the Imports and Organise
-cards, 320-pixel layout, and the 16- and 32-pixel favicon.
-
-2026-12-13, visual refresh for issue 29. Formatting, lint, Rust and frontend
-checks and tests, and both production builds passed. The sandbox blocked the
-Playwright server during `make check`. A separate synthetic localhost run
-passed all 60 desktop and phone journeys. Focused retests covered the compact
-bulk bar, selection animation, and phone header. Synthetic visual review
-covered desktop and phone in light and dark, plus overflow and reduced-motion
-checks at 320 pixels. Frontend checks used Node 26 and emitted the engine warning.
-
-2026-12-13, Overview and Trends loading stability. Formatting, lint, Rust and
-frontend checks and tests, and both production builds passed. The sandbox blocked
-the Playwright server during `make check`. All 60 browser journeys passed in
-separate desktop and phone localhost runs with temporary synthetic data. Delayed
-requests verified the reserved category panel and annual total, continued annual
-chart visibility during a category change, and split picker focus and position
-across a year change. Loading views were visually reviewed at both widths.
-Frontend checks used Node 26 and emitted the engine warning.
-
-2026-12-12, Overview activity loading. Formatting, lint, Rust and frontend
-checks and tests, and both production builds passed. The sandbox blocked the
-Playwright server during `make check`. All 60 browser journeys passed across
-two localhost runs with temporary synthetic data. The first run ended after
-49 passing journeys, and the remaining 11 passed on a fresh synthetic server
-on an alternate port. The delayed Overview test verifies the activity card’s
-position and height and confirms that reduced motion disables the fade. Loading
-and populated states were visually reviewed at desktop and phone widths.
-Frontend checks used Node 26 and emitted the engine warning.
-
-2026-12-12, persistent navigation shell. Formatting, lint, Rust and frontend
-checks and tests, and both production builds passed. The sandbox blocked the
-Playwright server during `make check`. With a temporary synthetic database on
-localhost, 54 of 58 journeys passed in the full browser run. The four affected
-journeys passed on rerun after fixing the paused request in the navigation test
-and opening a fresh page after seeding the entry filter fixture. The navigation
-test covers loading with the same header and navigation, Back and Forward, and
-no repeat session, sources, or classification requests. The loading view was
-visually reviewed at desktop and phone widths. Frontend checks used Node 26
-and emitted the engine warning.
-
-2026-12-12, Trends month and category controls. Formatting, lint, Rust and
-frontend tests, frontend type checks, and both production builds passed.
-The sandbox blocked Playwright server startup during `make check`. A separate
-localhost run passed all 56 desktop and phone journeys with temporary synthetic
-data. Trends was visually reviewed at both widths. The browser journey verifies
-native keyboard category selection and choosing a split month in another year
-while retaining the annual charts' year. Frontend checks used Node 26 and emitted
-the engine warning.
-
-2026-12-12, Budget hierarchy and Trends monthly comparisons. Formatting, lint,
-Rust tests, all 11 frontend unit-test files, frontend type checks, and both
-production builds passed. The sandbox blocked Playwright server startup during
-`make check`. Separate localhost runs verified all 56 desktop and phone journeys
-with temporary synthetic data. The full run passed 55 journeys and exposed a
-reload-timing issue in the Budget test helper. After making that helper wait for
-the Edit controls, both desktop and phone Budget journeys passed on rerun.
-Expected-income and allocation editing, visible allocation/spending figures,
-year/month controls, expandable comparisons, missing plans, zero targets,
-retry and edit navigation were checked. Budget and Trends were visually reviewed
-on desktop and phone, including the expanded comparison's phone layout.
-Frontend checks used Node 26 and emitted the engine warning.
-
-2026-12-12, Budget editing in place and resumable monthly drafts. Formatting,
-lint, Rust tests, all 11 frontend unit-test files, frontend type checks, and both
-production builds passed. The sandbox blocked Playwright server startup during
-`make check`; a separate localhost run passed all 56 desktop and phone journeys
-with temporary synthetic data. Budget journeys cover leaving for Overview or
-Entries and returning to save or cancel the same draft, plus month changes,
-copying with the month picker, and invalid receipt correction. Saved, editing,
-and resumed-draft views were visually reviewed at desktop and phone widths,
-including dark mode. Frontend checks used Node 26 and emitted the engine warning.
-
-2026-12-12, Monthly plan editing and budget comparisons. Formatting, lint,
-Rust and frontend tests, frontend type checks, and both production builds
-passed. The sandbox blocked Playwright server startup during `make check`.
-A separate localhost run passed all 56 desktop and phone journeys with a
-temporary synthetic database. The monthly editor, receipt linking, discard
-dialog, category comparisons and Trends table were visually reviewed at both
-widths. Frontend checks used Node 26 and emitted the engine warning.
-
-2026-12-12, Settings export and restore. Formatting, lint, Rust and frontend
-tests, frontend type checks and both production builds passed. The sandbox
-blocked Playwright startup during `make check`; a separate localhost run
-passed all 56 browser journeys with temporary synthetic data. Export, settings
-preview and entry review were visually checked at desktop and phone widths.
-Frontend checks used Node 26 and emitted the engine warning.
-
-2026-12-10, Overview and Trends. Formatting, lint, Rust and frontend tests,
-frontend type checks and both production builds passed. The sandbox blocked
-Playwright server startup during `make check`. All 56 desktop and phone
-journeys passed across separate localhost runs with temporary synthetic data.
-Overview and Trends, including the category doughnuts, were visually reviewed
-at both widths. The synthetic settings fixture restored its two monthly plans.
-Frontend checks used Node 26 and emitted the engine warning.
-
-2026-12-10, color palettes and first-launch picker. Formatting, lint, Rust and
-frontend tests, frontend type checks, and both production builds passed. The
-sandbox blocked Playwright server startup during `make check`. A separate
-localhost run passed all 56 desktop and phone journeys with temporary synthetic
-databases. The Ledger, picker, and Settings were visually reviewed at both
-widths, and contrast was checked across all five palettes in both modes.
-Frontend checks used Node 26 and emitted the engine warning.
-
-2026-12-10, import confirmation and batch removal. Formatting, lint, Rust and
-frontend tests, frontend type checks, and both production builds passed. The
-sandbox prevented Playwright from starting its server during `make check`. A
-separate run with localhost access passed all 50 desktop and phone journeys
-using temporary synthetic databases. The import confirmation was visually
-reviewed at both widths. Frontend checks used Node 26 and emitted the engine warning.
-
-2026-12-08, CSV review groups and rule drafts. Formatting, lint, Rust and
-frontend tests, frontend type checks, and both production builds passed.
-Playwright ran separately with localhost access and passed all 48 desktop and
-phone journeys using temporary synthetic databases. The group review and
-category picker were visually reviewed at both widths.
-
-Snapshot, 2026-11-24: after the clean schema reset, the owner confirmed the local
-app works and the tests passed. Earlier owner-run checks also covered CSV and
-settings JSON restoration. The agent-run baseline checks passed formatting/lint,
-Clippy, 57 Rust tests, frontend type checks, 9 frontend unit-test files and both
-production builds. Agent-run Playwright reached server startup but the sandbox
-denied sockets; the owner subsequently reported a passing run. Owner-run results
-are reported evidence, separate from checks executed by the agent.
-
-The shared synthetic UI was reviewed at desktop/phone widths during portability
-work. Native and browser checks do not establish Pi runtime performance or prove
-that the latest container image has been deployed. The first Pi trial remains to
-be performed; see [deployment](deployment.md#first-pi-trial).
-
-Use the pinned toolchain versions above. Some prior agent checks used Node 26 and
-reported an engine warning; that does not change the supported Node version.
-Future feature work should report its executed checks and limitations when handed
-off. Update this snapshot at a meaningful verification boundary rather than
-copying session status into every feature spec.
+These results cover the source and synthetic test environment. Verify each
+installation separately using the [upgrade checklist](deployment.md#upgrade-checklist).
+Update this snapshot at meaningful verification boundaries. Keep detailed run
+history in CI or the associated change review.

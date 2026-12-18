@@ -34,6 +34,7 @@ backend/
     lib.rs                Application/router assembly
     auth.rs               Identity, sessions, CSRF
     ledger.rs             Optional sources, entry writes and legacy monthly reads
+    refunds.rs            Ownership, link limits and deletion protection
     reports.rs            Paginated entry queries and dashboard read snapshots
     reports/category_spending.rs  Exact monthly spending buckets and shares
     reports/trends.rs      Owned annual and rolling income/expense/category series
@@ -44,12 +45,13 @@ backend/
     classification_deletion.rs  Counted deletion with stale-review protection
     rules/                Deterministic matching, owned rules and history application
     imports/              CSV parsing, preview, matching, commit and batch history
+    backup/               Account recovery, validated replacement and ID remapping
     settings_portability/ Versioned setup snapshots and empty-account restoration
     domain.rs             Pure parsing/calculation rules
     db.rs                 SQLite setup and migrations
     error.rs              Shared safe API errors
   migrations/             Versioned SQL
-  tests/ledger.rs         Temporary SQLite and API integration tests
+  tests/ledger.rs         Shared SQLite/API harness for tests/ledger/ feature modules
 frontend/
   AGENTS.md               Svelte/TypeScript conventions
   src/routes/             Home, Insights, Entries, Imports and Organize routes
@@ -179,7 +181,7 @@ scaffolding directories, generic utility collections, and required layers.
   assembly; session loading enforces expiry. Additional cleanup can follow usage.
 - Tests use synthetic data and temporary databases. Full checks run through
   `make check`, including in GitHub Actions for pull requests to `dev`/`main` and
-  pushes to either branch. Only successful `dev` pushes build and smoke-test
+  pushes to either branch. Successful `dev` and `main` pushes build and smoke-test
   native amd64/arm64 container images before publishing their combined manifest
   to GHCR. CI delivers images; the owner explicitly deploys a selected digest to
   the isolated private runtime. [Development](development.md) owns setup/checks;
@@ -192,6 +194,11 @@ an important tradeoff needs a longer durable explanation (for example changing
 storage or adding synchronization). Record context, choice, consequences, and
 supersession; do not duplicate feature specifications or add records for routine
 implementation choices.
+
+The ledger_activity view resolves refund categories through the original
+purchase without rewriting either entry. The reportable_transactions view
+excludes marked transfers. Reports use the spending flag with signed cents
+to distinguish a refund from income, even when monthly spending is negative.
 
 Budget storage uses owned month revisions, optional category target rows and named
 expected income with unique per-owner receipt links. Saves validate
@@ -221,6 +228,21 @@ Account setup progress is stored per user independently of Settings JSON. The
 settings restore and starter setup operations record the corresponding progress
 transition under the same SQLite write lock as their data changes. Existing
 accounts acquire progress lazily without modifying their entries or setup.
+
+[Account backup](specs/data-portability.md#account-backup) uses an explicit
+allowlist, a single read snapshot and a trial restore into migrated in-memory
+SQLite. A fingerprint binds the preview to the user, file and current data.
+Commit rechecks under BEGIN IMMEDIATE and reruns the same replacement and
+validation. Assignment triggers run before restoring edit revisions so batch
+protection survives. Extend the manifest and round-trip tests with persisted
+features. Keep shipped file versions readable when the schema changes.
+
+[Local account administration](deployment.md#local-account-administration)
+shares the backup manifest and its child-first cleanup. The CLI releases the
+read transaction before prompting and checks the owner, session version and
+data fingerprint under a write lock. Reset changes the internal owner ID after
+cleanup so a request authorized before reset cannot repopulate the new ledger.
+Deletion removes the owner in the same transaction.
 
 Settings portability uses typed version-1 JSON and an empty-account restore guard,
 rechecked under `BEGIN IMMEDIATE`, avoiding speculative merge/overwrite semantics.
