@@ -87,7 +87,7 @@ test('budget plans reserve savings, fulfill income once and copy only planning a
   await expect(foodTarget).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit categories', exact: true }).click();
   await expect(save).toBeDisabled();
-  await page.getByLabel('Recorded through', { exact: true }).fill('2026-11-24');
+  await page.getByLabel('Recorded through', { exact: true }).fill('24.11.2026');
   await page.getByLabel('Recorded through', { exact: true }).press('Tab');
   await editPlan(page);
   await expect(page.getByLabel('Budget food fixture budget (€)', { exact: true })).toHaveValue('');

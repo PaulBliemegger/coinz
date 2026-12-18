@@ -488,8 +488,8 @@ test('monthly category spending links to its records, including archived and unc
   await expect(page.getByRole('radio', { name: 'Income', exact: true })).toBeChecked();
   await expect(page.getByTestId('income')).toHaveText('€200.00');
   await expect(page.getByTestId('spending')).toHaveText('€0.00');
-  await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-01');
-  await expect(page.getByLabel('Through', { exact: true })).toHaveValue('2026-11-30');
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('01.11.2026');
+  await expect(page.getByLabel('Through', { exact: true })).toHaveValue('30.11.2026');
   await page.goto('/insights?month=2026-11');
   await trends.getByRole('radio', { name: 'Insights fixture 0 · Archived', exact: true }).check();
   await categoryTrend
@@ -497,7 +497,7 @@ test('monthly category spending links to its records, including archived and unc
     .click();
   await expect(page.getByRole('radio', { name: 'Expenses', exact: true })).toBeChecked();
   await expect(page.getByTestId('spending')).toHaveText('€60.00');
-  await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-01');
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('01.11.2026');
   await page.goto('/insights?month=2026-11');
   await performance.getByRole('button', { name: 'November 2026', exact: true }).click();
   await performance.getByRole('link', { name: 'Edit November 2026 plan' }).click();

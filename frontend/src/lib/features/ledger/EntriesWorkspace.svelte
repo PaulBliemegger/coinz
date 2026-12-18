@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { dateLabel, currency } from '#lib/regional.ts';
+  import DateField from '#lib/components/DateField.svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { onMount, tick } from 'svelte';
   import { api, ApiError, type EntriesPage, type Source, type Transaction } from '#lib/api.ts';
@@ -203,29 +205,23 @@
         }}
       />
     </label>{/if}
-  {#if period === 'custom'}<label>
-      From<input
-        type="date"
-        min="0001-01-01"
-        max="9999-12-31"
-        bind:value={start}
-        onchange={() => {
-          page = 1;
-          selectedMonths = [];
-        }}
-      />
-    </label><label>
-      Through<input
-        type="date"
-        min="0001-01-01"
-        max="9999-12-31"
-        bind:value={end}
-        onchange={() => {
-          page = 1;
-          selectedMonths = [];
-        }}
-      />
-    </label>{/if}
+  {#if period === 'custom'}<DateField
+      label="From"
+      value={start}
+      onchange={(value) => {
+        start = value;
+        page = 1;
+        selectedMonths = [];
+      }}
+    /><DateField
+      label="Through"
+      value={end}
+      onchange={(value) => {
+        end = value;
+        page = 1;
+        selectedMonths = [];
+      }}
+    />{/if}
   <form
     class="search-form"
     onsubmit={(event) => {
@@ -273,7 +269,8 @@
       ? 'Current calendar month'
       : period === 'year'
         ? `Calendar year ${year}`
-        : `${start || 'Beginning'} – ${end || 'Latest'}`} · EUR · Totals cover every matching entry.
+        : `${dateLabel(start) || 'Beginning'} – ${dateLabel(end) || 'Latest'}`} · {currency.current} ·
+  Totals cover every matching entry.
 </p>
 {#if error}<p class="error" role="alert">
     Could not refresh Ledger. {error} <button class="button" onclick={() => retry++}>Retry</button>

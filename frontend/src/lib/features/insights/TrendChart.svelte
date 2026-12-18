@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { symbol } from '#lib/regional.ts';
   import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import type { TrendMonth } from '#lib/api.ts';
@@ -95,7 +96,7 @@
     {#if showTargets}
       <span><span class="target-key" aria-hidden="true"></span>Monthly target</span>
     {/if}
-    <span class="muted">Scale: €0–{money(scale.top.toString())}</span>
+    <span class="muted">Scale: {symbol()}0–{money(scale.top.toString())}</span>
   </div>
   {#if mode === 'income_expenses'}
     <p class="muted chart-instruction">Select a bar to see that month’s budget comparison.</p>

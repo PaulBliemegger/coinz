@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { currency, dates, dateFormat, numbers, numberFormat } from './regional.ts';
+  import CurrencyChoice from './components/CurrencyChoice.svelte';
   import { onMount, tick } from 'svelte';
   import PaletteSelect from '#lib/features/settings/PaletteSelect.svelte';
   import CoinMark from '#lib/components/CoinMark.svelte';
@@ -263,6 +265,7 @@
       const session = await api<Session>('/session');
       setCsrf(session.csrf_token);
       user = session.user;
+      currency.current = user?.currency ?? 'EUR';
       setBudgetDraftOwner(user?.id ?? null);
       if (user) await Promise.all([loadData(), loadOnboarding()]);
     } catch (cause) {
@@ -346,6 +349,7 @@
       });
       setCsrf(session.csrf_token);
       user = session.user;
+      currency.current = user?.currency ?? 'EUR';
       setBudgetDraftOwner(user?.id ?? null);
       if (user) await Promise.all([loadData(), loadOnboarding()]);
     } catch (cause) {
@@ -885,6 +889,27 @@
     </button>
   </div>
   <p class="muted">{import.meta.env.VITE_COINZ_BUILD}</p>
+  <h3>Regional preferences</h3>
+  <label>
+    Date format<select
+      value={dateFormat.current}
+      onchange={(event) => dateFormat.select(event.currentTarget.value)}
+    >
+      {#each dates as format (format)}<option>{format}</option>{/each}
+    </select>
+  </label>
+  <label>
+    Number format<select
+      value={numberFormat.current}
+      onchange={(event) => numberFormat.select(event.currentTarget.value)}
+    >
+      {#each numbers as format (format)}<option>{format}</option>{/each}
+    </select>
+  </label>
+  <p class="muted">
+    Date and number formats apply in this browser. Bank files use their import profile.
+  </p>
+  {#if user && settingsOpen}<CurrencyChoice />{/if}
   <h3>Appearance</h3>
   <div class="palette-setting">
     <PaletteSelect value={palette} onchange={choosePalette} />

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { symbol } from '#lib/regional.ts';
+  import DateField from '#lib/components/DateField.svelte';
   import { api, ApiError } from '#lib/api.ts';
   import { money, amountInput, localDate, monthLabel, dateLabel } from '#lib/money.ts';
   import { onMount, onDestroy, tick } from 'svelte';
@@ -245,27 +247,22 @@
       });
     }}
   />
-  <label>
-    Recorded through<input
-      type="date"
-      min="0001-01-01"
-      max="9999-12-31"
-      value={asOf}
-      onchange={(event) => {
-        const value = event.currentTarget.value;
-        event.currentTarget.value = asOf;
-        if (!value || value === asOf) return;
-        confirmDiscard('change the recorded-through date', () => {
-          dirty = false;
-          closeEditors();
-          retainBudgetDraft(owner, null);
-          asOf = value;
-          notice = '';
-          copyNotice = '';
-        });
-      }}
-    />
-  </label>
+  <DateField
+    label="Recorded through"
+    required
+    value={asOf}
+    onchange={(value) => {
+      if (!value || value === asOf) return;
+      confirmDiscard('change the recorded-through date', () => {
+        dirty = false;
+        closeEditors();
+        retainBudgetDraft(owner, null);
+        asOf = value;
+        notice = '';
+        copyNotice = '';
+      });
+    }}
+  />
 </fieldset>
 {#if notice}<p role="status" class="notice">{notice}</p>{/if}
 {#if error}<p class="error" role="alert">
@@ -390,7 +387,7 @@
                   />
                 </label>
                 <label>
-                  Expected amount (€)<input
+                  Expected amount ({symbol()})<input
                     required
                     inputmode="decimal"
                     bind:value={item.amount}
@@ -478,7 +475,9 @@
                         bind:group={item.transaction_ids}
                         disabled={receiptUsed(receipt.id, item.key)}
                         onchange={() => (dirty = true)}
-                      />{receipt.date} · {receipt.description} · {money(receipt.amount_cents)}
+                      />{dateLabel(receipt.date)} · {receipt.description} · {money(
+                        receipt.amount_cents,
+                      )}
                     </label>{:else}<p class="muted">
                       No recorded income in this month through the selected date.
                     </p>{/each}
@@ -508,7 +507,7 @@
         </p>
         {#if editingAllocation}
           <label class="savings-input">
-            Savings amount (€)<input
+            Savings amount ({symbol()})<input
               inputmode="decimal"
               bind:value={savings}
               oninput={() => (dirty = true)}
@@ -583,8 +582,8 @@
             </button>{/if}
         </div>
         <p class="muted">
-          Leave a target blank to leave it unset. Enter €0 to set a zero budget. Spending without a
-          target still reduces spending room ({money(plan.unbudgeted_spending_cents)} recorded).
+          Leave a target blank to leave it unset. Enter {symbol()}0 to set a zero budget. Spending
+          without a target still reduces spending room ({money(plan.unbudgeted_spending_cents)} recorded).
         </p>
         <div class="budget-category-list">
           {#each plan.categories.filter((c) => !c.category.archived || c.budget_cents !== null || c.spending_cents !== '0') as row (row.category.id)}
@@ -594,8 +593,8 @@
                 <div>
                   {#if editingAllocation}
                     <label>
-                      Target (€)<input
-                        aria-label={`${row.category.name} budget (€)`}
+                      Target ({symbol()})<input
+                        aria-label={`${row.category.name} budget (${symbol()})`}
                         inputmode="decimal"
                         placeholder="Not set"
                         bind:value={entry.amount}
@@ -719,9 +718,6 @@
     margin-block: 1rem;
   }
   .budget-period :global(.overview-picker) {
-    margin: 0;
-  }
-  .budget-period > label {
     margin: 0;
   }
   .savings-input {

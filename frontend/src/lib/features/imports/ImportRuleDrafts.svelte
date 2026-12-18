@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLabel } from '#lib/regional.ts';
   import type { Source } from '#lib/api.ts';
   import { money } from '#lib/money.ts';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
@@ -48,7 +49,7 @@
             <summary>{draft.entry_count} matching imported entries</summary>
             {#each draft.examples as entry (entry.id)}
               <div class="rule-example">
-                <span>{entry.description} · {entry.date}</span>
+                <span>{entry.description} · {dateLabel(entry.date)}</span>
                 <span>{money(entry.amount_cents, true)}</span>
               </div>
             {/each}

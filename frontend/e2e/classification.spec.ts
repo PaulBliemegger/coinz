@@ -42,7 +42,7 @@ test('categories and labels stay distinct through editing, filtering and archivi
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   await dialog.getByLabel('Description', { exact: true }).fill('Synthetic holiday dinner');
   await dialog.getByLabel('Amount (€)', { exact: true }).fill('40');
-  await dialog.getByLabel('Date', { exact: true }).fill('2026-11-07');
+  await dialog.getByLabel('Date', { exact: true }).fill('07.11.2026');
   await dialog.getByRole('button', { name: /Change category for this entry/ }).click();
   await dialog.getByRole('button', { name: 'Dining fixture', exact: true }).click();
   await dialog.getByRole('button', { name: 'Add labels to this entry', exact: true }).click();

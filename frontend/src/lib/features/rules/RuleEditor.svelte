@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLabel } from '#lib/regional.ts';
   import { onMount } from 'svelte';
   import { api, ApiError, type Source } from '#lib/api.ts';
   import { money } from '#lib/money.ts';
@@ -223,7 +224,7 @@
         {/if}
         {#each previewExamples as entry (entry.id)}
           <div class="rule-example">
-            <span>{entry.description}<small class="muted"> · {entry.date}</small></span>
+            <span>{entry.description}<small class="muted"> · {dateLabel(entry.date)}</small></span>
             <span>{money(entry.amount_cents, true)}</span>
           </div>
         {/each}

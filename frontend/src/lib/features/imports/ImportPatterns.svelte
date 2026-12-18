@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLabel } from '#lib/regional.ts';
   import ClassificationEditor from '#lib/features/classification/ClassificationEditor.svelte';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
   import { money } from '#lib/money.ts';
@@ -32,7 +33,7 @@
       <ul class="rule-list">
         {#each pattern.rows as row (row.record)}
           <li class="rule-example">
-            <span>{row.description} · {row.date}</span>
+            <span>{row.description} · {dateLabel(row.date)}</span>
             <span>{money(row.amount_cents, true)}</span>
           </li>
         {/each}

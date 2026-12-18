@@ -18,7 +18,7 @@ const regularUsers = projects.flatMap((project) =>
   ),
 );
 const firstRunUsers = projects.flatMap((project) =>
-  ['palette', 'empty', 'starters', 'restore-entry', 'restore-overview', 'existing'].map(
+  ['regional', 'palette', 'empty', 'starters', 'restore-entry', 'restore-overview', 'existing'].map(
     (suffix) => `${project}-setup-${suffix}`,
   ),
 );

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { currency } from '#lib/regional.ts';
   import { onMount, tick } from 'svelte';
   import { resolve } from '$app/paths';
   import {
@@ -459,7 +460,9 @@
       const header = (await chosen.slice(0, 512).text()).split(/\r?\n/, 1)[0];
       if (
         file === chosen &&
-        header === 'date,amount,description,category,labels,source,entry_ref,source_ref,origin'
+        /^date,amount,description,category,labels,source,entry_ref,source_ref,origin(,currency)?$/.test(
+          header,
+        )
       ) {
         nativeFile = true;
         profileId = '';
@@ -552,6 +555,9 @@
     <div>
       <p class="eyebrow">TRANSACTIONS</p>
       <h1 id="import-title">{restoreEntries ? 'Restore Entry CSV' : 'Import CSV'}</h1>
+      <p class="muted">
+        Bank amounts are assumed to be in {currency.current}. Coinz files must match.
+      </p>
     </div>
     <button
       type="button"

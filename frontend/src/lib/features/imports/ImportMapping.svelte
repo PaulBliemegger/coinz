@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLabel, currency } from '#lib/regional.ts';
   import { untrack } from 'svelte';
   import {
     api,
@@ -308,8 +309,8 @@
     <details class="reading-panel">
       <summary>Reading the values</summary>
       <p class="muted">
-        EUR only. Positive amounts are income; negative amounts are expenses. Dates and numbers use
-        these explicit settings; values are never rounded.
+        {currency.current} only. Positive amounts are income; negative amounts are expenses. Dates and
+        numbers use these explicit settings; values are never rounded.
       </p>
       <div class="settings">
         <label>
@@ -365,7 +366,7 @@
                 <strong>{row.description || 'Add description in review'}</strong><span
                   class="muted"
                 >
-                  {row.date}
+                  {dateLabel(row.date)}
                 </span>{#if row.error || row.description_error}<span class="error">
                     {row.error || row.description_error}
                   </span>{/if}

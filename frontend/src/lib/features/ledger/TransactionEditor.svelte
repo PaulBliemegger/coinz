@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { symbol } from '#lib/regional.ts';
+  import DateField from '#lib/components/DateField.svelte';
   import RefundPicker from './RefundPicker.svelte';
   import { beforeNavigate } from '$app/navigation';
   import { onMount, tick, untrack } from 'svelte';
@@ -338,11 +340,11 @@
       </p>{/if}
     <fieldset class="transaction-fields" disabled={saving || confirming || creatingBusy}>
       <label>
-        Amount (€)<input
+        Amount ({symbol()})<input
           bind:this={amountInputElement}
           bind:value={draft.amount}
           inputmode="decimal"
-          placeholder="0.00"
+          placeholder={amountInput('0')}
           maxlength="30"
           required
         />
@@ -364,9 +366,12 @@
             <input type="radio" name="kind" value="income" bind:group={draft.kind} />Income
           </label>
         </div>{/if}
-      <label>
-        Date<input type="date" bind:value={draft.date} min="0001-01-01" max="9999-12-31" required />
-      </label>
+      <DateField
+        label="Date"
+        value={draft.date}
+        onchange={(date) => (draft.date = date)}
+        required
+      />
 
       {#if suggestions?.matched_rules.length}
         <section class="rule-suggestions" aria-label="Rule suggestions">

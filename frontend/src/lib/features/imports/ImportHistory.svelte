@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { api, ApiError, type ImportHistoryPage, type ImportReview } from '#lib/api.ts';
-  import { dateLabel } from '#lib/money.ts';
+  import { dateLabel, localDate } from '#lib/money.ts';
   import ImportProfiles from './ImportProfiles.svelte';
   import ImportRemovalEntries from './ImportRemovalEntries.svelte';
   import { escapeToCancel } from '#lib/features/ledger/escape.ts';
@@ -103,6 +103,10 @@
       busy = false;
     }
   }
+  function importedAt(timestamp: string) {
+    const instant = new Date(timestamp);
+    return dateLabel(localDate(instant)) + ' ' + instant.toLocaleTimeString();
+  }
 </script>
 
 {#if !selected}
@@ -135,7 +139,7 @@
       <h2>Review imported entries</h2>
       <p class="import-filename">{review.batch.filename}</p>
       <p class="muted import-meta">
-        {review.batch.source_name} · Imported {new Date(review.batch.created_at).toLocaleString()}
+        {review.batch.source_name} · Imported {importedAt(review.batch.created_at)}
       </p>
       <p class="muted import-meta">
         {review.batch.start_date ? dateLabel(review.batch.start_date) : 'No valid dates'} – {review
@@ -243,7 +247,7 @@
             <div>
               <h3>{batch.filename}</h3>
               <p class="muted">
-                {batch.source_name} · {new Date(batch.created_at).toLocaleString()}
+                {batch.source_name} · {importedAt(batch.created_at)}
               </p>
               <p>
                 {batch.start_date ? dateLabel(batch.start_date) : 'No valid dates'} – {batch.end_date

@@ -1,6 +1,9 @@
 import type { ImportRuleDraft, RuleSuggestions } from '#lib/features/rules/types.ts';
 import type { ClassificationItem } from '#lib/features/classification/types.ts';
+import { currency, type Currency } from './regional.ts';
 export interface User {
+  currency: Currency;
+  currency_locked: boolean;
   id: string;
   username: string;
 }
@@ -119,6 +122,9 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
       method,
       credentials: 'same-origin',
       headers: {
+        ...(!['/session', '/login', '/logout'].includes(path)
+          ? { 'X-Coinz-Currency': currency.current }
+          : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(method !== 'GET' ? { 'X-CSRF-Token': csrf } : {}),
       },

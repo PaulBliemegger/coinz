@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { currency } from '#lib/regional.ts';
   import { tick } from 'svelte';
   import { api, ApiError, type ImportProfile } from '#lib/api.ts';
   import ImportProfileForm from './ImportProfileForm.svelte';
@@ -144,7 +145,7 @@
               <p class="muted">
                 {profile.layout.date_format} · {profile.layout.delimiter === ','
                   ? 'Comma'
-                  : 'Semicolon'} separated · EUR
+                  : 'Semicolon'} separated · {currency.current}
               </p>
             </div>
             <div class="row-actions">

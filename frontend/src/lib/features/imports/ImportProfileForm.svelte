@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { currency } from '#lib/regional.ts';
   import { onMount, tick, untrack } from 'svelte';
   import { api, ApiError, type ImportLayout, type ImportProfile } from '#lib/api.ts';
   import { escapeToCancel } from '#lib/features/ledger/escape.ts';
@@ -163,8 +164,8 @@
   <fieldset disabled={busy}>
     <legend>Reading the values</legend>
     <p class="muted">
-      EUR only, with one signed amount column: positive is income, negative is spending. No rounding
-      or format guessing.
+      {currency.current} only, with one signed amount column: positive is income, negative is spending.
+      No rounding or format guessing.
     </p>
     <div class="profile-fields">
       <label>

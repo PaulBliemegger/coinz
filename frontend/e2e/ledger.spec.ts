@@ -35,7 +35,7 @@ async function add(
   await dialog.getByRole('radio', { name: kind, exact: true }).check();
   await dialog.getByLabel('Amount').fill(amount);
   await dialog.getByLabel('Description').fill(description);
-  await dialog.getByLabel('Date', { exact: true }).fill(date);
+  await dialog.getByLabel('Date', { exact: true }).fill(date.split('-').reverse().join('.'));
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).not.toBeVisible();
 }
@@ -228,16 +228,16 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   ).toBeCloseTo(positionBeforeEditing);
   await page.screenshot({ path: info.outputPath('transaction-editor.png') });
   await editor.getByLabel('Amount (€)', { exact: true }).fill('13.345');
-  await editor.getByLabel('Date', { exact: true }).fill('2026-11-04');
+  await editor.getByLabel('Date', { exact: true }).fill('04.11.2026');
   await editor.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(editor.getByRole('alert')).toBeFocused();
-  await expect(editor.getByLabel('Date', { exact: true })).toHaveValue('2026-11-04');
+  await expect(editor.getByLabel('Date', { exact: true })).toHaveValue('04.11.2026');
   await editor.getByLabel('Amount (€)', { exact: true }).fill('13.34');
   await editor.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByTestId('spending')).toHaveText('€13.34');
   await expect(lunch).toBeFocused();
   await lunch.click();
-  await expect(editor.getByLabel('Date', { exact: true })).toHaveValue('2026-11-04');
+  await expect(editor.getByLabel('Date', { exact: true })).toHaveValue('04.11.2026');
   await editor.getByLabel('Amount (€)', { exact: true }).fill('14.00');
   await page.keyboard.press('Escape');
   await expect(editor.getByRole('button', { name: 'Keep editing' })).toBeFocused();
@@ -275,11 +275,11 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await page.getByLabel('Search descriptions').fill('lunch');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByTestId('income')).toHaveText('€0.00');
-  await page.getByLabel('From', { exact: true }).fill('2026-12-01');
+  await page.getByLabel('From', { exact: true }).fill('01.12.2026');
   await expect(
     page.getByRole('heading', { name: 'Nothing recorded for this period.' }),
   ).toBeVisible();
-  await page.getByLabel('From', { exact: true }).fill('2026-11-01');
+  await page.getByLabel('From', { exact: true }).fill('01.11.2026');
   await page.locator('.user-menu > summary').click();
   await page.getByLabel('Appearance', { exact: true }).selectOption('dark');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -419,17 +419,17 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
   await expect(page.getByRole('button', { name: 'Delete selected entries' })).toHaveCount(0);
   const pagination = page.getByRole('navigation', { name: 'Entries pages' });
   await pagination.getByRole('button', { name: 'First', exact: true }).click();
-  await expect(page.locator('.entry-row').first()).toContainText('5 Nov 2026');
+  await expect(page.locator('.entry-row').first()).toContainText('05.11.2026');
   await pagination.getByRole('button', { name: 'Last', exact: true }).click();
   await expect(page.locator('.entry-row')).toHaveCount(7);
   const sort = page.getByRole('combobox', { name: 'Sort entries' });
   await sort.selectOption('oldest');
-  await expect(page.locator('.entry-row').first()).toContainText('5 Oct 2026');
+  await expect(page.locator('.entry-row').first()).toContainText('05.10.2026');
   await expect(page.getByTestId('spending')).toHaveText('€32.00');
   await sort.selectOption('highest');
-  await expect(page.locator('.entry-row').first()).toContainText('5 Nov 2026');
+  await expect(page.locator('.entry-row').first()).toContainText('05.11.2026');
   await sort.selectOption('newest');
-  await expect(page.locator('.entry-row').first()).toContainText('5 Nov 2026');
+  await expect(page.locator('.entry-row').first()).toContainText('05.11.2026');
   await page.getByRole('radio', { name: 'Year', exact: true }).check();
   await page.getByRole('spinbutton', { name: 'Year', exact: true }).fill('2026');
   await expect(page.getByText('32 matching', { exact: true })).toBeVisible();

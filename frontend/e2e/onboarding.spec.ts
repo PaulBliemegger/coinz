@@ -173,3 +173,39 @@ test('an existing populated account can finish immediately and retain its entrie
     page.getByRole('heading', { name: 'Choose your appearance', exact: true }),
   ).toHaveCount(0);
 });
+
+test('USD setup and European display persist independently', async ({ page }, info) => {
+  const username = info.project.name + '-setup-regional';
+  await login(page, username);
+  const unit = page.getByLabel('Account currency');
+  await unit.selectOption('USD');
+  await expect(unit).toHaveValue('USD');
+  await page.getByRole('button', { name: 'Finish later', exact: true }).click();
+  async function settings() {
+    await page.getByLabel(username, { exact: true }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  }
+  await settings();
+  await page.getByLabel('Number format', { exact: true }).selectOption('1.234,56');
+  await page.getByLabel('Date format', { exact: true }).selectOption('DD/MM/YYYY');
+  await page.reload();
+  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Add a transaction' });
+  await form.getByLabel('Amount ($)').fill('1234.56');
+  await form.getByLabel('Description').fill('Synthetic regional entry');
+  const date = form.getByLabel('Date', { exact: true });
+  await date.fill('31/02/2026');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(date).toBeFocused();
+  await date.fill('04/03/2026');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).toBeHidden();
+  await page.goto('/entries?start=2026-03-01&end=2026-03-31');
+  const row = page.locator('.entry-row').filter({ hasText: 'Synthetic regional entry' });
+  await expect(row).toContainText('04/03/2026');
+  await expect(row).toContainText('$1.234,56');
+  await settings();
+  await expect(unit).toHaveValue('USD');
+  await expect(unit).toBeDisabled();
+  await page.screenshot({ path: info.outputPath('regional.png') });
+});

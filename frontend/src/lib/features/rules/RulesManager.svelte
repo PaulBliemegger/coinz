@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLabel } from '#lib/regional.ts';
   import { onDestroy, tick } from 'svelte';
   import { api, ApiError, type Source } from '#lib/api.ts';
   import { money } from '#lib/money.ts';
@@ -354,7 +355,7 @@
       </p>
       {#each review.data.examples as change (change.entry.id)}<div class="rule-example">
           <div>
-            <span>{change.entry.description} · {change.entry.date}</span>
+            <span>{change.entry.description} · {dateLabel(change.entry.date)}</span>
             <p class="muted">
               {change.category_id
                 ? `Category → ${catalog.categories.find((c) => c.id === change.category_id)?.name ?? 'Unavailable'}`

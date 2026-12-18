@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLabel } from '#lib/regional.ts';
   import RuleExplanation from '#lib/features/rules/RuleExplanation.svelte';
   import ClassificationEditor from '#lib/features/classification/ClassificationEditor.svelte';
   import type {
@@ -182,7 +183,7 @@
             </button>
           </h4>
         {:else}<h4>{row.description || 'Original description empty'}</h4>{/if}
-        <p class="muted">{row.date}</p>
+        <p class="muted">{dateLabel(row.date)}</p>
         {#if row.status === 'known'}<span class="badge">Already imported</span>
         {:else if row.status === 'invalid'}<span class="badge warning">
             Couldn’t read this entry
@@ -206,7 +207,7 @@
       <dl class="comparison" data-entry-controls>
         <dt>Existing entry</dt>
         <dd>{comparison.description || 'Blank description'}</dd>
-        <dd class="muted">{comparison.date} · {money(comparison.amount_cents, true)}</dd>
+        <dd class="muted">{dateLabel(comparison.date)} · {money(comparison.amount_cents, true)}</dd>
       </dl>
     {/if}
   </div>
@@ -324,7 +325,7 @@
             Keep as a separate purchase
           </option>
           {#each row.candidates as candidate (candidate.id)}<option value={`match:${candidate.id}`}>
-              Already recorded: {candidate.date} · {candidate.description} · {money(
+              Already recorded: {dateLabel(candidate.date)} · {candidate.description} · {money(
                 candidate.amount_cents,
               )}
             </option>{/each}

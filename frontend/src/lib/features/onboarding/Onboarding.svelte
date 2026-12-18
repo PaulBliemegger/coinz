@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CurrencyChoice from '#lib/components/CurrencyChoice.svelte';
   import { untrack } from 'svelte';
   import { api, ApiError } from '#lib/api.ts';
   import CoinMark from '#lib/components/CoinMark.svelte';
@@ -27,7 +28,8 @@
   let busy = $state(false);
   let restoring = $state(false);
   let error = $state('');
-  const blocked = $derived(busy || restoring);
+  let changingCurrency = $state(false);
+  const blocked = $derived(busy || restoring || changingCurrency);
   const steps = {
     appearance: { number: 1, title: 'Choose your appearance' },
     settings: { number: 2, title: 'Restore settings' },
@@ -78,6 +80,7 @@
           applyPalette(value);
         }}
       />
+      <CurrencyChoice onboarding bind:saving={changingCurrency} disabled={busy} />
       <div class="actions">
         <button
           class="button primary"

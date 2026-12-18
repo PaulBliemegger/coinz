@@ -40,10 +40,13 @@ test('keyboard entry retains only the date and separates saves from refresh fail
   await key('Control+a');
   await page.keyboard.type('12,34');
   await tabTo(date);
+  await key('Control+a');
+  await page.keyboard.type('28022024');
   const today = await date.inputValue();
+  expect(today).toEqual('28.02.2024');
   await key('ArrowUp');
   const chosen = await date.inputValue();
-  expect(chosen).not.toEqual(today);
+  expect(chosen).toEqual('29.02.2024');
   const category = dialog.getByRole('button', { name: /Change category/ });
   await tabTo(category);
   await key('Enter');
@@ -89,7 +92,7 @@ test('keyboard entry retains only the date and separates saves from refresh fail
     expect.arrayContaining([
       expect.objectContaining({
         description: 'Market',
-        date: chosen,
+        date: '2024-02-29',
         amount_cents: '-1234',
         source_name: 'Wallet',
         category: expect.objectContaining({ name: 'Food' }),
@@ -97,7 +100,7 @@ test('keyboard entry retains only the date and separates saves from refresh fail
       }),
       expect.objectContaining({
         description: 'Tea',
-        date: chosen,
+        date: '2024-02-29',
         amount_cents: '-500',
         source_id: null,
         category: null,

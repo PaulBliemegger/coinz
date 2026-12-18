@@ -8,7 +8,7 @@ export function monthStatus(month: string, today: string): string {
   return month === current ? 'In progress' : month > current ? 'Future' : '';
 }
 
-/** Aim for five readable grid intervals, with €50 as the minimum step. */
+/** Aim for five readable grid intervals, with 50 whole units as the minimum step. */
 export function chartScale(maximum: bigint): { top: bigint; ticks: bigint[] } {
   let step = 5000n;
   const multipliers = [1n, 2n, 5n];

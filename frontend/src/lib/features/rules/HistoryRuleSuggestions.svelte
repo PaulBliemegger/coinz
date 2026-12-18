@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateLabel } from '#lib/regional.ts';
   import { money } from '#lib/money.ts';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
   import { operatorNames, type HistoryRuleSuggestion, type RuleLink } from './types.ts';
@@ -53,7 +54,9 @@
             <ul class="history-samples" aria-label="Example uncategorized entries">
               {#each suggestion.examples as entry (entry.id)}
                 <li class="rule-example">
-                  <span>{entry.description}<small class="muted"> · {entry.date}</small></span>
+                  <span>
+                    {entry.description}<small class="muted"> · {dateLabel(entry.date)}</small>
+                  </span>
                   <span>{money(entry.amount_cents, true)}</span>
                 </li>
               {/each}

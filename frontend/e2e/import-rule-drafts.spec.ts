@@ -68,7 +68,7 @@ test('CSV import classifies suggested groups and offers editable rule drafts', a
   const cafe = drafts.getByRole('listitem').filter({ hasText: 'Draft journey cafe' });
   await expect(cafe).toContainText('Set category to Draft journey dining');
   await cafe.getByText('2 matching imported entries', { exact: true }).click();
-  await expect(cafe.getByText('Draft journey cafe · 2026-11-02')).toBeVisible();
+  await expect(cafe.getByText('Draft journey cafe · 02.11.2026')).toBeVisible();
   await page.screenshot({ path: info.outputPath('import-rule-drafts.png'), fullPage: true });
 
   const previousRules = await (await page.request.get('/api/rules')).json();
@@ -126,7 +126,7 @@ test('CSV import classifies suggested groups and offers editable rule drafts', a
   await upload.getByRole('button', { name: 'Review entries', exact: true }).click();
   const patterns = upload.getByRole('region', { name: 'Suggested groups' });
   await patterns.getByText('“MARKET NORTH” · 3 entries', { exact: true }).click();
-  await expect(patterns.getByText('POS MARKET NORTH · 2026-11-09')).toBeVisible();
+  await expect(patterns.getByText('POS MARKET NORTH · 09.11.2026')).toBeVisible();
   await patterns.getByRole('button', { name: /Change category for entries matching/ }).click();
   await patterns.getByLabel('Find or create a category').fill('Pattern journey groceries');
   await page.screenshot({ path: info.outputPath('import-patterns.png'), fullPage: true });
