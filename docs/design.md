@@ -21,11 +21,29 @@ interaction rules and implementation status; the
   Keep essential amounts, scope, errors, and duplicate state visible.
 - Show contextual controls when they are useful. One primary action per step;
   bulk controls appear after selection. Avoid permanent dashboard toolbars.
-- Humor is occasional and low stakes. Keep confirmations, errors, duplicate
-  decisions, and financial assumptions literal. No streak pressure or rewards
-  tied to income/spending amounts.
+- Use the [Coinz voice](#coinz-voice) for low-stakes moments. No streak
+  pressure or rewards tied to income or spending amounts.
 - Support keyboard and phone use with labeled controls, visible focus, adequate
   contrast, touch targets, and layouts that reflow instead of shrinking text.
+
+## Coinz voice
+
+Coinz is energetic, dry and a little sarcastic. Aim the joke at paperwork,
+software or Coinz itself. Never judge a person's spending or assume how they
+feel about their finances. Keep it short and give each area one punchline.
+
+The login headline, main page subtitles and Settings introduction draw from
+[short alternatives](../frontend/src/lib/voice.ts) on entry. A line can repeat.
+Keep it steady through typing, filtering, loading and saves. Page names, button
+labels and field labels stay predictable. Placeholders are examples only.
+
+Empty states still say what happened and how to proceed. For example, a Ledger
+search with no results can mention checking under the couch, then suggest
+another search or a wider date range. A finished rule scan or CSV mapping
+can get a small acknowledgment. Keep errors, security instructions, duplicate
+decisions, confirmations, save receipts and financial explanations literal.
+Budget subtitles are independent of the figures. Commentary on spending against
+a plan is deferred.
 
 ## Import and entry interactions
 
@@ -118,5 +136,4 @@ surface with a tinted selected row.
 The editor slides in from the side on desktop and rises on phones. Selected
 rows change their background and outline without moving their contents.
 Saving plays a short, silent coin animation. Reduced motion disables these
-effects. An empty Ledger result or empty import history gives room to dry
-humor. Save receipts, financial copy, and confirmations stay literal.
+effects.

@@ -208,8 +208,14 @@ select {
   align-items: center;
   padding: 4rem 3rem;
 }
+.welcome .coin-mark {
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.2em;
+}
 .welcome .wordmark {
-  display: block;
+  display: flex;
+  align-items: center;
   font-size: 3rem;
   margin-bottom: 5rem;
 }
@@ -217,6 +223,8 @@ select {
   margin-bottom: 1rem;
 }
 .welcome h1 {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   font-size: clamp(2.5rem, 4.5vw, 4rem);
   margin-bottom: 1.5rem;
 }
@@ -646,7 +654,7 @@ dialog form {
     margin-bottom: 2.5rem;
   }
   .welcome h1 {
-    font-size: 2.5rem;
+    font-size: min(2.5rem, 10vw);
   }
   .welcome > p:not(.eyebrow),
   .welcome-note {
@@ -861,9 +869,6 @@ dialog form {
   gap: 0.65rem;
   margin-inline-start: auto;
   justify-content: flex-end;
-}
-.transaction-description {
-  flex-basis: 100%;
 }
 .view-switch,
 .ledger-pills {

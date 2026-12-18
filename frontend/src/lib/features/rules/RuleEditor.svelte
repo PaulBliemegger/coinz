@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy } from '#lib/voice.ts';
   import { dateLabel } from '#lib/regional.ts';
   import { onMount } from 'svelte';
   import { api, ApiError, type Source } from '#lib/api.ts';
@@ -135,7 +136,15 @@
   {#if initial?.pause_reason}<p class="rule-conflict">{initial.pause_reason}</p>{/if}
   <form onsubmit={save}>
     <div class="rule-identity">
-      <label>Rule name<input bind:value={name} required maxlength="60" disabled={locked} /></label>
+      <label>
+        Rule name<input
+          placeholder={copy.rule}
+          bind:value={name}
+          required
+          maxlength="60"
+          disabled={locked}
+        />
+      </label>
       <div>
         <label>
           Rule status<select

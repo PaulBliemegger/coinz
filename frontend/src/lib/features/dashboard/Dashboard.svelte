@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy } from '#lib/voice.ts';
   import LabelChip from '#lib/features/classification/LabelChip.svelte';
   import { resolve } from '$app/paths';
   import { api, ApiError, type DashboardData } from '#lib/api.ts';
@@ -205,8 +206,8 @@
       <span class="muted">Across all dates</span>
     </div>
     {#if !report.latest.length}<div class="empty-state">
-        <h3>A fresh page.</h3>
-        <p>Add an entry or import a CSV. The plot starts there.</p>
+        <h3>{copy.firstEntry}</h3>
+        <p>Add an entry or import a CSV.</p>
       </div>
     {:else}<ul class="latest-entries">
         {#each report.latest as entry (entry.id)}<li>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy } from '#lib/voice.ts';
   import { symbol } from '#lib/regional.ts';
   import DateField from '#lib/components/DateField.svelte';
   import RefundPicker from './RefundPicker.svelte';
@@ -352,7 +353,7 @@
       <label>
         Description<input
           bind:value={draft.description}
-          placeholder="What was it for?"
+          placeholder={copy.description}
           maxlength="200"
           required
         />

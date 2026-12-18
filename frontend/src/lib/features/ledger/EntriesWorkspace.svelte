@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy } from '#lib/voice.ts';
   import { dateLabel, currency } from '#lib/regional.ts';
   import DateField from '#lib/components/DateField.svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -235,7 +236,7 @@
         type="search"
         bind:value={search}
         maxlength="200"
-        placeholder="Find that suspicious coffee…"
+        placeholder={copy.search}
       />
     </label><button class="button">Search</button>
   </form>
@@ -326,8 +327,10 @@
           onchanged={changed}
         />{/key}
     {:else}<div class="empty-state">
-        <h3>Nothing recorded for this period.</h3>
-        <p>We found absolutely nothing. Thoroughly. Try another search or a wider date range.</p>
+        <h3>{appliedSearch ? 'No matching descriptions.' : 'Nothing recorded for this period.'}</h3>
+        <p>
+          {appliedSearch ? copy.noMatches : copy.emptyLedger} Try another search or a wider date range.
+        </p>
       </div>{/if}
     {#if data.pages > 1}
       <nav class="pagination" aria-label="Entries pages">

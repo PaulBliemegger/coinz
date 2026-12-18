@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy } from '#lib/voice.ts';
   import { dateLabel } from '#lib/regional.ts';
   import { money } from '#lib/money.ts';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
@@ -21,11 +22,13 @@
 
 <section class="rule-suggestions" aria-label="Rule suggestions from history">
   {#if !suggestions.length}
-    <p role="status">No repeated descriptions or shared phrases found in uncategorized entries.</p>
+    <p role="status">
+      No repeated descriptions or shared phrases found in uncategorized entries. {copy.noPatterns}
+    </p>
   {:else}
     <p class="muted" role="status">
       {suggestions.length}
-      {suggestions.length === 1 ? 'suggestion' : 'suggestions'} from recorded history
+      {suggestions.length === 1 ? 'suggestion' : 'suggestions'} from recorded history. {copy.patternsFound}
     </p>
     <ul class="rule-list">
       {#each suggestions as suggestion (`${suggestion.operator}:${suggestion.pattern}`)}

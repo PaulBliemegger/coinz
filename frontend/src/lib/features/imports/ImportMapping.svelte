@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy } from '#lib/voice.ts';
   import { dateLabel, currency } from '#lib/regional.ts';
   import { untrack } from 'svelte';
   import {
@@ -189,13 +190,13 @@
   <p class="mapping-prompt" data-field={active} role="status">
     {count} of 3 mapped ·
     {#if active === 'description'}
-      {#if count === 3}All three fields mapped.{/if}
+      {#if count === 3}All three fields mapped. {copy.mapped}{/if}
       Choose Description columns in display order. Select a mapped Description column again to remove
       it.
     {:else if active}
       Choose the {labels[active]} column
     {:else}
-      All three fields mapped. Select a field above to change it.
+      All three fields mapped. {copy.mapped} Select a field above to change it.
     {/if}
   </p>
   {#if sample}

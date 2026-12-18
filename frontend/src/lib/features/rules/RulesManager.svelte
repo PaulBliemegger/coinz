@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy } from '#lib/voice.ts';
   import { dateLabel } from '#lib/regional.ts';
   import { onDestroy, tick } from 'svelte';
   import { api, ApiError, type Source } from '#lib/api.ts';
@@ -277,7 +278,8 @@
   {/if}
   {#if loading}<p role="status">Loading rules…</p>{:else if snapshot}
     {#if !snapshot.rules.length}<p class="muted">
-        No rules yet. Start with a description you recognize.
+        No rules yet. {#if !suggestions && !scanning && !scanError}{copy.noRules}{/if} Start with a description
+        you recognize.
       </p>{/if}
     <ul class="rule-list">
       {#each snapshot.rules as rule (rule.id)}<li>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy, tagline } from '#lib/voice.ts';
   import { currency, dates, dateFormat, numbers, numberFormat } from './regional.ts';
   import CurrencyChoice from './components/CurrencyChoice.svelte';
   import { onMount, tick } from 'svelte';
@@ -58,11 +59,13 @@
   }: {
     view: 'home' | 'insights' | 'budgets' | 'entries' | 'imports' | 'organize' | 'new-import';
   } = $props();
+  const subtitle = $derived(view === 'new-import' ? '' : tagline(view));
   let refresh = $state(0);
   const transactionView = $derived(view === 'entries' || view === 'imports' || view === 'organize');
   let importRemovalBusy = $state(false);
 
   let user = $state<User | null>(null);
+  const welcome = $derived(user ? '' : tagline('login'));
   let ready = $state(false);
   let busy = $state(false);
   let loading = $state(false);
@@ -165,6 +168,7 @@
   let alwaysSelection = $state(false);
   let settingsDialog: HTMLDialogElement;
   let settingsOpen = $state(false);
+  const settingsSubtitle = $derived(settingsOpen ? tagline('settings') : '');
   let backupBusy = $state(false);
   let settingsBusy = $state(false);
 
@@ -449,15 +453,15 @@
 {#if !ready || (user && checkingOnboarding && !onboarding)}
   <main class="loading-page">
     <span class="wordmark">coinz<span>.</span></span>
-    <p>Counting our coinz…</p>
+    <p>{copy.loading}</p>
   </main>
 {:else if !user}
   <main class="login-page">
     <section class="welcome" aria-labelledby="welcome-heading">
-      <span class="wordmark">coinz<span>.</span></span>
+      <span class="wordmark"><CoinMark />coinz<span>.</span></span>
       <p class="eyebrow">A PERSONAL FINANCE NOTEBOOK</p>
-      <h1 id="welcome-heading">A little clarity.<br />A little less guessing.</h1>
-      <p>Make sense of what comes in, what goes out, and where it all wanders off to.</p>
+      <h1 id="welcome-heading">{welcome}</h1>
+      <p>Track income and spending, organise transactions and plan your month.</p>
       <span class="welcome-note">Your numbers. At your pace.</span>
     </section>
     <section class="login-panel" aria-labelledby="login-heading">
@@ -657,13 +661,7 @@
                         ? 'Organise'
                         : 'Imports'}
             </h1>
-            {#if !transactionView}<p class="muted">
-                {view === 'home'
-                  ? 'A few numbers. Considerably less guessing.'
-                  : view === 'insights'
-                    ? 'A closer look at where your money goes.'
-                    : 'A monthly plan, with savings kept aside.'}
-              </p>{/if}
+            <p class="muted page-subtitle">{subtitle}</p>
           </div>
           {#if transactionView}
             <div class="transaction-toolbar">
@@ -718,13 +716,6 @@
                 Trends
               </a>
             </nav>
-          {/if}
-          {#if view === 'imports' || view === 'organize'}
-            <p class="muted transaction-description">
-              {view === 'imports'
-                ? 'Reusable CSV profiles and past imports.'
-                : 'Categories for the totals. Labels for the connections.'}
-            </p>
           {/if}
         </div>
         {#if error}<div class="error banner" role="alert">
@@ -888,6 +879,7 @@
       Close
     </button>
   </div>
+  <p class="muted">{settingsSubtitle}</p>
   <p class="muted">{import.meta.env.VITE_COINZ_BUILD}</p>
   <h3>Regional preferences</h3>
   <label>

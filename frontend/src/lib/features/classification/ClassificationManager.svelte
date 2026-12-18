@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy } from '#lib/voice.ts';
   import { tick } from 'svelte';
   import { api, ApiError, type Source } from '#lib/api.ts';
   import RulesManager from '#lib/features/rules/RulesManager.svelte';
@@ -261,6 +262,7 @@
           {editId ? 'Rename' : 'New'}
           {kind}<input
             bind:this={nameInput}
+            placeholder={editId ? undefined : kind === 'category' ? copy.category : copy.label}
             bind:value={name}
             maxlength="60"
             required

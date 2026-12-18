@@ -81,6 +81,24 @@ async function importFile(page: Page, name: string, csv: string, sourceName: str
   return dialog;
 }
 
+test('the login headline stays put while entering credentials', async ({ page }, info) => {
+  await page.goto('/');
+  const headline = page.getByRole('heading', { level: 1 });
+  await expect(headline).toHaveText(/\S/);
+  const logo = page.locator('.welcome .coin-mark');
+  await expect(logo).toBeVisible();
+  await expect
+    .poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  const initial = await headline.innerText();
+  await page.getByLabel('Username', { exact: true }).fill('sample');
+  await expect(headline).toHaveText(initial);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.screenshot({ path: info.outputPath('login.png'), fullPage: true });
+});
+
 test('navigation keeps the signed-in shell mounted while destination data loads', async ({
   page,
 }, info) => {
@@ -272,13 +290,16 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await expect(bulkConfirmation).not.toBeVisible();
   await expect(deleteBin).toBeFocused();
   await expect(page.getByText('2 selected', { exact: true })).toBeVisible();
+  const subtitle = page.locator('.page-subtitle');
+  const beforeSearch = await subtitle.innerText();
   await page.getByLabel('Search descriptions').fill('lunch');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByTestId('income')).toHaveText('€0.00');
   await page.getByLabel('From', { exact: true }).fill('01.12.2026');
-  await expect(
-    page.getByRole('heading', { name: 'Nothing recorded for this period.' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No matching descriptions.' })).toBeVisible();
+  await expect(subtitle).toHaveText(beforeSearch);
+  await expect(page.getByText(/Try another search or a wider date range/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('empty-search.png') });
   await page.getByLabel('From', { exact: true }).fill('01.11.2026');
   await page.locator('.user-menu > summary').click();
   await page.getByLabel('Appearance', { exact: true }).selectOption('dark');

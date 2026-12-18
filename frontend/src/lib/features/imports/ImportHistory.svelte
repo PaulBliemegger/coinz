@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copy } from '#lib/voice.ts';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { api, ApiError, type ImportHistoryPage, type ImportReview } from '#lib/api.ts';
@@ -239,7 +240,7 @@
   {:else if !selected && history}
     {#if !history.batches.length}<div class="empty-state">
         <h3>No imports recorded yet.</h3>
-        <p>Maybe money <em>does</em> grow on trees. We still need the CSV.</p>
+        <p>{copy.noImports}</p>
         <p class="muted">New imports appear here. Older imports have no batch history.</p>
       </div>
     {:else}<ul class="batch-list">
