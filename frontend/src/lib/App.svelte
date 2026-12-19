@@ -32,6 +32,7 @@
   import {
     api,
     ApiError,
+    checkSession,
     setCsrf,
     type Source,
     type Session,
@@ -293,9 +294,26 @@
     palette = loadPalette().choice ?? defaultPalette;
     applyPalette(palette);
     void bootstrap();
+    function revalidate() {
+      if (user && !document.hidden)
+        void checkSession().catch((cause) => {
+          if (user) error = message(cause);
+        });
+    }
+    window.addEventListener('coinz-session-ended', sessionExpired);
+    document.addEventListener('visibilitychange', revalidate);
+    window.addEventListener('focus', revalidate);
+    return () => {
+      window.removeEventListener('coinz-session-ended', sessionExpired);
+      document.removeEventListener('visibilitychange', revalidate);
+      window.removeEventListener('focus', revalidate);
+    };
   });
 
   function sessionExpired() {
+    setCsrf('');
+    settingsDialog?.close();
+    settingsBusy = backupBusy = importRemovalBusy = ruleBusy = false;
     ++loadVersion;
     setBudgetDraftOwner(null);
     user = null;

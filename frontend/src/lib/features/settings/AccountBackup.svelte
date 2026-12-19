@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ExportButton from './ExportButton.svelte';
   import { tick } from 'svelte';
   import { api, ApiError } from '#lib/api.ts';
 
@@ -99,8 +100,7 @@
   <p>
     <strong>This file contains private financial data.</strong> Coinz does not encrypt it. Store it securely.
   </p>
-  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Axum serves the attachment. -->
-  <a class="button" href="/api/exports/backup.json" download>Download account backup</a>
+  <ExportButton filename="backup.json" label="Download account backup" />
   <details>
     <summary>Restore an account backup</summary>
     <p>

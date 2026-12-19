@@ -115,13 +115,21 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+async function request(
+  path: string,
+  method: string,
+  body?: unknown,
+  bound = true,
+): Promise<Response> {
+  const token = csrf;
+  if (bound && !token) throw new ApiError('Please log in again.', 401);
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
       headers: {
+        ...(bound ? { 'X-Coinz-Session': token } : {}),
         ...(!['/session', '/login', '/logout'].includes(path)
           ? { 'X-Coinz-Currency': currency.current }
           : {}),
@@ -133,6 +141,8 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   } catch {
     throw new ApiError('Could not reach coinz. Check the connection and try again.', 0);
   }
+  if (bound && token !== csrf) throw new ApiError('Session changed.', 0);
+  if (bound && response.status === 401) window.dispatchEvent(new Event('coinz-session-ended'));
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     throw new ApiError(
@@ -140,6 +150,27 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
       response.status,
     );
   }
+  return response;
+}
+
+export async function checkSession() {
+  return (await request('/session', 'GET')).json() as Promise<Session>;
+}
+
+export async function downloadExport(filename: string) {
+  const token = csrf;
+  const response = await request(`/exports/${filename}`, 'GET');
+  const blob = await response.blob();
+  if (token !== csrf) return;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `coinz-${filename}`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const response = await request(path, method, body, !['/session', '/login'].includes(path));
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

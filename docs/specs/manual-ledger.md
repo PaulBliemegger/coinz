@@ -23,6 +23,13 @@ Sessions are stored in SQLite and use an opaque HttpOnly, SameSite=Strict cookie
 with seven-day inactivity expiry. Login rotates the session ID and CSRF token;
 logout invalidates the session. Unauthorized feature reads return the interface to
 login, including after logout in another tab; logging in refreshes the CSRF token. Failed login uses a generic credential error.
+
+The browser sends the login's in-memory token in `X-Coinz-Session` with private
+requests, including all three downloads. A different cookie session or revoked
+login returns 401 before private data is read. Returning to a tab checks the
+session again. A mismatch closes private dialogs, clears drafts and returns to
+login even when both accounts use EUR. Initial session discovery and login
+do not require an existing identity. Write CSRF and origin checks still apply.
 HTTPS deployments enable the Secure cookie flag.
 
 Private reads and writes require a valid user. Source or transaction IDs owned

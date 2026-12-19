@@ -742,15 +742,7 @@ for (const view of ['dashboard', 'insights', 'entries', 'imports']) {
     });
     expect(response.ok()).toBeTruthy();
     await otherTab.close();
-    if (view === 'dashboard' || view === 'insights')
-      await page.getByRole('button', { name: 'Next month', exact: true }).click();
-    if (view === 'entries') {
-      await page.getByLabel('Search descriptions').fill('expired session');
-      await page.getByRole('button', { name: 'Search', exact: true }).click();
-    }
-    if (view === 'imports') {
-      await page.getByRole('button', { name: 'Reload', exact: true }).click();
-    }
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
     await page.getByLabel('Username', { exact: true }).fill(`${info.project.name}-user`);
     await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
@@ -1389,6 +1381,22 @@ test('a later partial refund produces negative spending without percentage share
   await expect(split).toContainText('Percentage shares are unavailable');
   await split.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('signed-spending.png') });
+});
+
+test('same-currency login in another tab ends the old session', async ({ page }, info) => {
+  await login(page, `${info.project.name}-user`);
+  const other = await page.context().newPage();
+  await other.goto('/');
+  expect(
+    (
+      await other.request.post('/api/logout', { headers: { 'X-CSRF-Token': await csrf(other) } })
+    ).ok(),
+  ).toBeTruthy();
+  await login(other, `${info.project.name}-backup`);
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0);
 });
 
 test('one manual purchase can be chosen for only one stable bank ID', async ({ page }, info) => {

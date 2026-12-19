@@ -75,7 +75,7 @@ test('Settings exports both files and restores settings before entries into a fr
   const portability = settings.getByRole('region', { name: 'Export and Restore' });
   async function downloadFile(label: string, filename: string) {
     const downloading = page.waitForEvent('download');
-    await portability.getByRole('link', { name: label, exact: true }).click();
+    await portability.getByRole('button', { name: label, exact: true }).click();
     const download = await downloading;
     expect(download.suggestedFilename()).toBe(filename);
     const path = info.outputPath(filename);

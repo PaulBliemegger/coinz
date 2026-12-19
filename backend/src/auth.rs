@@ -210,6 +210,14 @@ pub async fn csrf(
     request: Request<Body>,
     next: Next,
 ) -> Result<Response> {
+    // A tab keeps its login token even when another tab replaces the shared cookie.
+    if let Some(token) = request.headers().get("x-coinz-session") {
+        let expected = session.get::<String>("csrf_token").await?;
+        if expected.as_deref().is_none_or(|value| token != value) {
+            return Err(AppError::unauthorized());
+        }
+        user(&session, &state.pool).await?;
+    }
     if !matches!(
         *request.method(),
         axum::http::Method::GET | axum::http::Method::HEAD | axum::http::Method::OPTIONS

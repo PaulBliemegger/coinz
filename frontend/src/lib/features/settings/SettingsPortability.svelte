@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ExportButton from './ExportButton.svelte';
   import RestoreSettings from './RestoreSettings.svelte';
   let {
     busy = $bindable(false),
@@ -21,13 +22,11 @@
   <h3 id="settings-data-title">Export and Restore</h3>
   <p>Download both files to move your ledger and setup to a fresh Coinz account.</p>
   <div class="download">
-    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Axum serves this download outside SvelteKit routes. -->
-    <a class="button" href="/api/exports/entries.csv" download>Download Entry CSV</a>
+    <ExportButton filename="entries.csv" label="Download Entry CSV" />
     <p>All recorded entries with their saved categories, labels and sources.</p>
   </div>
   <div class="download">
-    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Axum serves this download outside SvelteKit routes. -->
-    <a class="button" href="/api/exports/settings.json" download>Download Settings JSON</a>
+    <ExportButton filename="settings.json" label="Download Settings JSON" />
     <p>Category and label setup, sources, CSV profiles, rules and budgets.</p>
   </div>
   <p class="muted">
@@ -73,7 +72,7 @@
     border-radius: 0.65rem;
     background: var(--canvas);
   }
-  .download .button,
+  .download :global(.button),
   .restore-entries .button {
     justify-self: start;
   }

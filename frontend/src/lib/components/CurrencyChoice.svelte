@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, type Session } from '#lib/api.ts';
+  import { api, checkSession } from '#lib/api.ts';
   import { currency, symbols, type Currency } from '#lib/regional.ts';
   let {
     onboarding = false,
@@ -10,7 +10,7 @@
   let locked = $state<boolean | null>(null);
   let error = $state('');
   onMount(() => {
-    api<Session>('/session')
+    checkSession()
       .then(({ user }) => {
         if (!user || user.currency !== currency.current)
           throw new Error('Account changed. Reload before continuing.');

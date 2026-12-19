@@ -12,7 +12,7 @@ test('account replacement requires a fresh preview and explicit consent', async 
   await expect(page.getByText(/^Coinz v\d+\.\d+\.\d+ · (local build|[a-f0-9]{12})$/)).toBeVisible();
   const region = page.getByRole('region', { name: 'Account backup' });
   const downloading = page.waitForEvent('download');
-  await region.getByRole('link', { name: 'Download account backup' }).click();
+  await region.getByRole('button', { name: 'Download account backup' }).click();
   const download = await downloading;
   const path = info.outputPath('coinz-backup.json');
   await download.saveAs(path);

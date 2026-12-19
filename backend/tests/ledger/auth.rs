@@ -138,3 +138,29 @@ async fn password_reset_invalidates_only_target_sessions_and_preserves_entries()
         id
     );
 }
+
+#[tokio::test]
+async fn stale_tab_cannot_read_or_download_another_session() {
+    let h = Harness::new().await;
+    let alice = h.client("alice").await;
+    let bob = h.client("bob").await;
+    for path in [
+        "/api/session",
+        "/api/entries",
+        "/api/exports/entries.csv",
+        "/api/exports/settings.json",
+        "/api/exports/backup.json",
+    ] {
+        let request = Request::builder()
+            .uri(path)
+            .header("cookie", bob.cookie.as_ref().unwrap())
+            .header("x-coinz-session", alice.csrf.as_ref().unwrap())
+            .header("x-coinz-currency", "EUR")
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(
+            h.app.clone().oneshot(request).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
+    }
+}
