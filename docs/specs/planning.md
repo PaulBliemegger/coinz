@@ -79,6 +79,11 @@ Switching months, changing Recorded through, or copying with a dirty draft offer
 Keep editing or Discard changes. Copy uses the shared calendar-month picker and
 names both the source and destination.
 
+Restoring Settings while Budget is open reloads the displayed month and
+recorded-through date. With no draft, the restored plan appears immediately.
+An unsaved draft stays open with a notice if the saved revision changed.
+Cancel and confirm discard to see the restored values.
+
 Drafts keep their original save revision when recorded figures refresh, so another
 writer's changes still cause the ordinary stale-save error. Logout, session expiry,
 a different user, and reloading or closing the tab clear the in-memory draft.

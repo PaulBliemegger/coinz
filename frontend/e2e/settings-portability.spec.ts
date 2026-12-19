@@ -12,6 +12,12 @@ test('Settings exports both files and restores settings before entries into a fr
     await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
+    if (suffix === 'restore') {
+      await page.goto('/budgets?month=2026-11');
+      await expect(page.getByText('No saved plan yet')).toBeVisible();
+      await page.getByRole('button', { name: 'Edit savings' }).click();
+      await page.getByLabel('Savings amount (€)').fill('78');
+    }
     await page.locator('.user-menu > summary').click();
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
   }
@@ -128,6 +134,14 @@ test('Settings exports both files and restores settings before entries into a fr
   await expect(settings.getByRole('alert')).toContainText('empty account');
   expect((await (await page.request.get('/api/entries')).json()).entries).toEqual([]);
 
+  await settings.getByRole('button', { name: 'Close settings' }).click();
+  await expect(page.getByText(/The saved plan changed/)).toBeVisible();
+  await expect(page.getByLabel('Savings amount (€)')).toHaveValue('78');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await expect(page.getByText('€123.45 reserved')).toBeVisible();
+  await page.locator('.user-menu > summary').click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await portability.getByRole('button', { name: 'Restore Entry CSV' }).click();
   const csv = page.getByRole('region', { name: 'Restore Entry CSV' });
   const picker = csv.getByLabel('Entry CSV file', { exact: true });

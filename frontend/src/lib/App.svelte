@@ -344,7 +344,6 @@
       if (version !== loadVersion) return;
       sources = nextSources;
       catalog = nextCatalog;
-      refresh += 1;
     } catch (cause) {
       if (version !== loadVersion) return;
       if (cause instanceof ApiError && cause.status === 401) {
@@ -352,7 +351,10 @@
       }
       error = message(cause);
     } finally {
-      if (version === loadVersion) loading = false;
+      if (version === loadVersion) {
+        refresh += 1;
+        loading = false;
+      }
     }
   }
 
@@ -808,7 +810,11 @@
             {catalog}
             onunauthorized={sessionExpired}
           />
-        {:else if view === 'budgets'}<Budgets owner={user.id} onunauthorized={sessionExpired} />
+        {:else if view === 'budgets'}<Budgets
+            {refresh}
+            owner={user.id}
+            onunauthorized={sessionExpired}
+          />
         {:else if view === 'entries'}<EntriesWorkspace
             bind:reportFailed
             onunauthorized={sessionExpired}

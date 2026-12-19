@@ -13,7 +13,11 @@
   import { budgetEntriesPath } from './entry-link.ts';
   import type { BudgetPlan, IncomeDraft } from './types.ts';
 
-  let { owner, onunauthorized }: { owner: string; onunauthorized: () => void } = $props();
+  let {
+    owner,
+    refresh,
+    onunauthorized,
+  }: { owner: string; refresh: number; onunauthorized: () => void } = $props();
   let month = $state(localDate().slice(0, 7));
   let asOf = $state(localDate());
   let plan = $state<BudgetPlan | null>(null);
@@ -36,7 +40,7 @@
   }
   let initialized = $state(false);
   let revision = 0;
-  let resume = false;
+
   let error = $state('');
   let saveError = $state('');
   let notice = $state('');
@@ -64,7 +68,7 @@
       income = retained.income;
       dirty = true;
       openEditors();
-      resume = true;
+
       notice = `Resumed your unsaved ${monthLabel(month)} plan.`;
     } else if (requested && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(requested)) {
       month = requested;
@@ -142,6 +146,7 @@
     const selected = month;
     const through = asOf;
     void retry;
+    void refresh;
     let active = true;
     loading = true;
     error = '';
@@ -150,8 +155,19 @@
       .then((next) => {
         if (active) {
           plan = next;
-          if (resume) resume = false;
-          else {
+          if (dirty) {
+            if (next.revision !== revision)
+              notice =
+                'The saved plan changed. Your unsaved draft is still here. Cancel the draft to see the saved plan.';
+            const existing = new Set(categories.map((row) => row.id));
+            for (const row of next.categories) {
+              if (!existing.has(row.category.id))
+                categories.push({
+                  id: row.category.id,
+                  amount: row.budget_cents === null ? '' : amountInput(row.budget_cents),
+                });
+            }
+          } else {
             draft(next);
             closeEditors();
           }
@@ -274,6 +290,7 @@
     <p class="notice" role="status">
       Some saved income receipts are waiting for their entries. Restore your CSV to finish linking
       them and resume editing.
+      {#if dirty}<button class="button" onclick={cancelDraft}>Cancel draft</button>{/if}
     </p>
   {/if}
   {#snippet actions()}
@@ -333,7 +350,11 @@
         <button
           type="button"
           class="button"
-          onclick={() => confirmDiscard('reload the saved plan', () => retry++)}
+          onclick={() =>
+            confirmDiscard('reload the saved plan', () => {
+              dirty = false;
+              retry++;
+            })}
         >
           Reload saved plan
         </button>{/if}
