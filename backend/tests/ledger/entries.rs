@@ -461,3 +461,104 @@ async fn transaction_editor_saves_a_delta_atomically_and_checks_ownership() {
     assert_eq!(after[0]["labels"][0]["id"], label);
     assert_eq!(after[0]["labels"][1]["id"], other_label);
 }
+
+#[tokio::test]
+async fn stale_revision_blocks_edits_and_whole_deletion() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let id = alice.entry(None, "2026-01-01", "20", "expense").await;
+    let other = alice.entry(None, "2026-01-02", "10", "expense").await;
+    let path = format!("/api/transactions/{id}");
+    let rows = alice.call("GET", "/api/entries", None).await.1;
+    let stale = json!({&id:rows["entries"][1]["revision"],&other:rows["entries"][0]["revision"]});
+    let amount = |value: &str| Some(json!({"field":"amount","kind":"expense","value":value}));
+    assert_eq!(
+        alice
+            .request(
+                "PATCH",
+                &path,
+                amount("25"),
+                true,
+                ORIGIN,
+                Some(stale.clone())
+            )
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    for (method, url, body) in [
+        ("PATCH", path.as_str(), amount("22")),
+        ("DELETE", &path, None),
+        (
+            "POST",
+            "/api/transactions/bulk-delete",
+            Some(json!({"ids":[other,id]})),
+        ),
+    ] {
+        assert_eq!(
+            alice
+                .request(method, url, body, true, ORIGIN, Some(stale.clone()))
+                .await
+                .0,
+            StatusCode::CONFLICT
+        );
+    }
+    assert_eq!(
+        alice
+            .send("PATCH", &path, amount("22"), true, ORIGIN)
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
+    let rows = alice.call("GET", "/api/entries", None).await.1;
+    assert_eq!(rows["totals"]["spending_cents"], "3500");
+}
+
+#[tokio::test]
+async fn retry_keys_are_atomic_and_scoped_to_the_owner() {
+    let h = Harness::new().await;
+    let keyed = |mut client: Client| {
+        client.app = client.app.layer(axum::middleware::map_request(
+            |mut req: Request<Body>| async move {
+                req.headers_mut().insert(
+                    "idempotency-key",
+                    "aaaaaaaa-1111-1111-1111-111111111111".parse().unwrap(),
+                );
+                req
+            },
+        ));
+        client
+    };
+    let mut alice = keyed(h.client("alice").await);
+    let mut retry = alice.clone();
+    let mut bob = keyed(h.client("bob").await);
+    let path = "/api/transactions";
+    let input = Some(entry(None, "2026-01-03", "5", "expense"));
+    let ((a, first), (b, second)) = tokio::join!(
+        alice.call("POST", path, input.clone()),
+        retry.call("POST", path, input.clone())
+    );
+    assert!(matches!(
+        (a, b),
+        (StatusCode::CREATED, StatusCode::OK) | (StatusCode::OK, StatusCode::CREATED)
+    ));
+    assert_eq!(first, second);
+    assert_eq!(
+        alice
+            .call(
+                "POST",
+                path,
+                Some(entry(None, "2026-01-03", "6", "expense"))
+            )
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
+    let (status, other) = bob.call("POST", path, input).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_ne!(other, first);
+    assert_eq!(
+        alice.call("GET", "/api/entries", None).await.1["totals"]["spending_cents"],
+        "500"
+    );
+}

@@ -1,3 +1,4 @@
+import { revisionHeaders } from './revisions.ts';
 import { expect, test } from '@playwright/test';
 
 test('all-entry CSV download restores classification and optional sources through import review', async ({
@@ -12,7 +13,10 @@ test('all-entry CSV download restores classification and optional sources throug
     'X-CSRF-Token': (await (await page.request.get('/api/session')).json()).csrf_token,
   };
   async function post(path: string, data: unknown) {
-    const response = await page.request.post(`/api${path}`, { headers, data });
+    const response = await page.request.post(`/api${path}`, {
+      headers: { ...headers, ...(await revisionHeaders(page, path)) },
+      data,
+    });
     expect(response.ok(), `${path}: ${response.status()} ${await response.text()}`).toBeTruthy();
     return response.status() === 204 ? undefined : response.json();
   }

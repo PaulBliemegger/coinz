@@ -115,6 +115,10 @@ scaffolding directories, generic utility collections, and required layers.
   own a user independently of the optional source. The source join is a left join
   so manual entries remain in reports. Composite foreign keys enforce source
   ownership when a source is supplied.
+- Manual creation derives a UUID from the authenticated owner and a random
+  submission key using SHA-256. The transaction primary key serializes retries
+  without an extra table. Compare live fields and assignments under the write
+  lock. This bounds retry protection to the [entry lifetime](specs/manual-ledger.md).
 - Imports reparse a bounded CSV for preview/commit, keeping preview stateless.
   Commit revalidates under `BEGIN IMMEDIATE` so repeated/concurrent submits are
   idempotent. Original file/record and source-scoped bank evidence live separately

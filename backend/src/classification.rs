@@ -369,22 +369,14 @@ pub fn validate_ids(ids: &[String], allow_empty: bool) -> Result<()> {
 pub async fn assign(
     State(state): State<AppState>,
     session: Session,
+    headers: axum::http::HeaderMap,
     Json(input): Json<BulkAssignment>,
 ) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
     validate_ids(&input.ids, false)?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::ledger::check_revisions(&mut tx, &user.id, &input.ids, &headers).await?;
     for id in &input.ids {
-        let owned: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM transactions WHERE id=? AND user_id=?)",
-        )
-        .bind(id)
-        .bind(&user.id)
-        .fetch_one(&mut *tx)
-        .await?;
-        if !owned {
-            return Err(AppError::not_found());
-        }
         match &input.change {
             Assignment::SetCategory { category_id } => {
                 set_category(&mut tx, &user.id, id, category_id.as_deref()).await?

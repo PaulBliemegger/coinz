@@ -1,3 +1,4 @@
+import { revisionHeaders } from './revisions.ts';
 import { expect, test, type Page } from '@playwright/test';
 async function chooseMonth(page: Page, month: string) {
   await page
@@ -31,7 +32,10 @@ test('budget plans reserve savings, fulfill income once and copy only planning a
     'X-CSRF-Token': (await (await page.request.get('/api/session')).json()).csrf_token,
   };
   async function post(path: string, data: unknown) {
-    const r = await page.request.post(`/api${path}`, { headers, data });
+    const r = await page.request.post(`/api${path}`, {
+      headers: { ...headers, ...(await revisionHeaders(page, path)) },
+      data,
+    });
     expect(r.ok()).toBeTruthy();
     return r.status() === 204 ? undefined : r.json();
   }
@@ -209,7 +213,7 @@ test('budget plans reserve savings, fulfill income once and copy only planning a
   await expect(page.locator('.budget-cards').getByText('€740.00', { exact: true })).toBeVisible();
 
   const moved = await page.request.patch(`/api/transactions/${salary.id}`, {
-    headers,
+    headers: { ...headers, ...(await revisionHeaders(page, '/transactions/edit')) },
     data: { field: 'date', value: '2026-12-10' },
   });
   expect(moved.ok(), await moved.text()).toBeTruthy();

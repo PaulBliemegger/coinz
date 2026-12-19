@@ -140,6 +140,7 @@ impl Filter {
 }
 #[derive(Serialize, FromRow)]
 pub struct Entry {
+    revision: i64,
     #[sqlx(skip)]
     category: Option<classification::Item>,
     #[sqlx(skip)]
@@ -321,7 +322,7 @@ async fn page_rows(
     let mut sql = query(
         filter,
         owner,
-        "SELECT t.id,t.source_id,s.name AS source_name,t.date,t.description,CAST(t.amount_cents AS TEXT) AS amount_cents,t.origin,t.is_transfer,t.purchase_id,(SELECT p.description FROM transactions p WHERE p.user_id=t.user_id AND p.id=t.purchase_id) AS purchase_description,EXISTS(SELECT 1 FROM import_records r WHERE r.user_id=t.user_id AND r.transaction_id=t.id AND r.disposition='accepted') AS csv_linked",
+        "SELECT t.id,t.revision,t.source_id,s.name AS source_name,t.date,t.description,CAST(t.amount_cents AS TEXT) AS amount_cents,t.origin,t.is_transfer,t.purchase_id,(SELECT p.description FROM transactions p WHERE p.user_id=t.user_id AND p.id=t.purchase_id) AS purchase_description,EXISTS(SELECT 1 FROM import_records r WHERE r.user_id=t.user_id AND r.transaction_id=t.id AND r.disposition='accepted') AS csv_linked",
     );
     let order = match filter.sort {
         EntrySort::Newest => " ORDER BY t.date DESC,t.created_at DESC,t.id DESC LIMIT ",

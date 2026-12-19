@@ -121,7 +121,14 @@ constraint depends on source creation. Future-dated entries are currently ordina
 recorded transactions in their respective month; planned entries are deferred.
 
 Identical legitimate purchases are allowed. The UI prevents repeated submission
-while saving; content-based matching/deduplication is a separate import feature.
+while saving. A new manual save uses a fresh UUID `Idempotency-Key`. If the
+response is lost, check the ledger before starting another entry. The open
+editor locks the uncertain draft and can retry the same submission, including
+Save and add another. A matching live entry returns its ID with 200. Changed
+details with the same key return 409. A confirmed save resets the key, so two
+intentional identical purchases both count. Keys are per owner and live entry.
+Closing the editor loses the retry key. Deletion or account replacement ends
+the guarantee. API clients omitting the key create a new entry on each POST.
 
 The [Dashboard and Entries spec](reporting.md) owns screen navigation, period
 filters, pagination, and reported totals. Ordinary credits are income and debits are spending. Apply the exceptions below
@@ -243,6 +250,14 @@ The confirmation appears as a compact dialog on desktop and a bottom sheet on
 phones. Focus starts on Cancel. Cancel or Escape returns focus to the bin and
 keeps the selection. After deletion, focus returns to Select displayed entries
 or to the workspace heading if the list is empty.
+
+Ledger and report entries include `revision`. PUT, PATCH, DELETE, bulk deletion
+and classification writes require `X-Coinz-Revisions`, a JSON object mapping
+each affected entry ID to its displayed revision. Under the write lock a stale
+or missing revision rejects the whole operation with 409. A failed edit keeps
+its draft for comparison. Copy changes before reloading. For example, after a
+€20 expense becomes €25, an old €22 edit and an old selection containing that
+entry both fail. Receipt linking also invalidates a pending deletion.
 
 Bulk deletion validates all IDs and ownership under one write lock and deletes
 atomically. A missing/foreign ID rejects the entire set; reject empty, duplicate,

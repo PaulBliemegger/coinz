@@ -1,3 +1,4 @@
+import { revisionHeaders } from './revisions.ts';
 import { expect, test, type Page } from '@playwright/test';
 
 async function clearTransactions(page: Page, headers: Record<string, string>) {
@@ -7,7 +8,7 @@ async function clearTransactions(page: Page, headers: Record<string, string>) {
     expect(
       (
         await page.request.post('/api/transactions/bulk-delete', {
-          headers,
+          headers: { ...headers, ...(await revisionHeaders(page, '/transactions/bulk-delete')) },
           data: { ids: data.entries.map((e: { id: string }) => e.id) },
         })
       ).ok(),
@@ -45,7 +46,10 @@ test('history suggestions keep draft, save and historical application separate',
   const retry = page.getByRole('button', { name: 'Retry rule suggestions', exact: true });
   await expect(retry).toBeVisible();
   const post = async (path: string, data: object) => {
-    const response = await page.request.post(path, { headers, data });
+    const response = await page.request.post(path, {
+      headers: { ...headers, ...(await revisionHeaders(page, path)) },
+      data,
+    });
     expect(response.ok(), await response.text()).toBe(true);
     return response.status() === 204 ? undefined : await response.json();
   };

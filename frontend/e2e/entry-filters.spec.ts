@@ -1,3 +1,4 @@
+import { revisionHeaders } from './revisions.ts';
 import { expect, test } from '@playwright/test';
 
 test('compact entry filters search, combine, clear and retain period and description scope', async ({
@@ -13,7 +14,10 @@ test('compact entry filters search, combine, clear and retain period and descrip
   const token = (await (await page.request.get('/api/session')).json()).csrf_token;
   const headers = { 'X-CSRF-Token': token };
   async function post(path: string, data: unknown) {
-    const response = await page.request.post(`/api${path}`, { headers, data });
+    const response = await page.request.post(`/api${path}`, {
+      headers: { ...headers, ...(await revisionHeaders(page, path)) },
+      data,
+    });
     expect(response.ok()).toBeTruthy();
     return response.status() === 204 ? undefined : response.json();
   }

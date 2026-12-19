@@ -190,7 +190,7 @@ All routes require session ownership; writes also require CSRF/Origin checks.
   optional `label_ids` (up to 100 distinct IDs). Entry and assignments commit
   atomically. Existing PUT/PATCH entry operations preserve classification; use
   the dedicated action for assignment changes.
-- `POST /api/transactions/classify`: `ids` plus an `action`: `set_category` with
+- `POST /api/transactions/classify` requires the [ledger revision header](manual-ledger.md#direct-editing-selection-and-provenance), `ids` plus an `action`: `set_category` with
   nullable `category_id`, or `add_labels`/`remove_labels` with nonempty `label_ids`.
   Returns 204. A single entry uses the same action as bulk changes.
 - `GET /api/entries` accepts comma-separated `category_ids`, `label_ids`,

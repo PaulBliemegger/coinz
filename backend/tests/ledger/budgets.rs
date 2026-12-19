@@ -34,6 +34,7 @@ async fn monthly_budgets_reserve_savings_match_income_and_keep_unset_distinct() 
             .iter()
             .all(|c| c["budget_cents"].is_null())
     );
+    let stale = json!({&salary:0});
     let mut draft = json!({"revision":0,"savings":"300","categories":[{"category_id":groceries,"amount":"300"},{"category_id":leisure,"amount":"0"}],"income":[{"id":null,"name":"Salary","amount":"2400","complete":false,"transaction_ids":[salary]},{"id":null,"name":"Freelance","amount":"200","complete":false,"transaction_ids":[]}]});
     assert_eq!(
         alice
@@ -54,6 +55,20 @@ async fn monthly_budgets_reserve_savings_match_income_and_keep_unset_distinct() 
             .await
             .0,
         StatusCode::OK
+    );
+    assert_eq!(
+        alice
+            .request(
+                "DELETE",
+                &format!("/api/transactions/{salary}"),
+                None,
+                true,
+                ORIGIN,
+                Some(stale)
+            )
+            .await
+            .0,
+        StatusCode::CONFLICT
     );
     let plan = alice.call("GET", read, None).await.1;
     for (category, expected) in [(&groceries, "30000"), (&leisure, "0")] {

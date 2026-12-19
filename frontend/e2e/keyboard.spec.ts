@@ -119,3 +119,39 @@ test('keyboard entry retains only the date and separates saves from refresh fail
   await key('Escape');
   await expect(add).toBeFocused();
 });
+
+test('lost creation response retries once and preserves a second identical purchase', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-keyboard');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
+  const fill = async () => {
+    await dialog.getByLabel('Amount (€)').fill('5');
+    await dialog.getByLabel('Description').fill('Recovery coffee');
+  };
+  await fill();
+  await page.route(
+    '**/api/transactions',
+    async (route) => {
+      expect((await route.fetch()).status()).toBe(201);
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await dialog.getByText('Save and add another').click();
+  await expect(dialog.getByRole('alert')).toContainText('Save not confirmed');
+  await page.screenshot({ path: info.outputPath('uncertain-save.png') });
+  await dialog.getByText('Retry save and add another').click();
+  await expect(dialog.getByLabel('Description')).toHaveValue('');
+  await fill();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const { entries } = await (await page.request.get('/api/entries')).json();
+  expect(
+    entries.filter((e: { description: string }) => e.description === 'Recovery coffee'),
+  ).toHaveLength(2);
+});

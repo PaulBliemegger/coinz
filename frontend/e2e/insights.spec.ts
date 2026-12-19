@@ -1,3 +1,4 @@
+import { revisionHeaders } from './revisions.ts';
 import { expect, test, type Page } from '@playwright/test';
 
 async function chooseMonth(page: Page, year: string, month: string) {
@@ -37,7 +38,7 @@ test('monthly category spending links to its records, including archived and unc
   const token = (await (await page.request.get('/api/session')).json()).csrf_token;
   async function post(path: string, data: unknown) {
     const response = await page.request.post(`/api${path}`, {
-      headers: { 'X-CSRF-Token': token },
+      headers: { 'X-CSRF-Token': token, ...(await revisionHeaders(page, path)) },
       data,
     });
     expect(response.ok(), `${path}: ${response.status()} ${await response.text()}`).toBeTruthy();

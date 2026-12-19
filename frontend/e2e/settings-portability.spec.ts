@@ -1,3 +1,4 @@
+import { revisionHeaders } from './revisions.ts';
 import { expect, test } from '@playwright/test';
 
 test('Settings exports both files and restores settings before entries into a fresh account', async ({
@@ -62,7 +63,7 @@ test('Settings exports both files and restores settings before entries into a fr
   expect(entry.ok()).toBeTruthy();
   const category = setup.classifications[0];
   const classified = await page.request.post('/api/transactions/classify', {
-    headers,
+    headers: { ...headers, ...(await revisionHeaders(page, '/transactions/classify')) },
     data: { ids: [(await entry.json()).id], action: 'set_category', category_id: category.id },
   });
   expect(classified.ok()).toBeTruthy();

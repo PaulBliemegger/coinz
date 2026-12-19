@@ -1,3 +1,4 @@
+import { revisionHeaders } from './revisions.ts';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 
 async function login(page: Page, username: string) {
@@ -16,7 +17,10 @@ async function clean(page: Page) {
     const data = await (await page.request.get('/api/entries?page_size=100')).json();
     if (!data.entries.length) break;
     const response = await page.request.post('/api/transactions/bulk-delete', {
-      headers: { 'X-CSRF-Token': token },
+      headers: {
+        'X-CSRF-Token': token,
+        ...(await revisionHeaders(page, '/transactions/bulk-delete')),
+      },
       data: { ids: data.entries.map((entry: { id: string }) => entry.id) },
     });
     expect(response.ok()).toBeTruthy();
@@ -1278,7 +1282,7 @@ test('import confirmation leads to protected removal and a fresh import', async 
   const manual = original.find(({ description }) => description === 'Previously recorded')!;
   async function edit(description: string) {
     const response = await page.request.patch(`/api/transactions/${edited.id}`, {
-      headers,
+      headers: { ...headers, ...(await revisionHeaders(page, '/transactions/edit')) },
       data: { field: 'description', value: description },
     });
     expect(response.ok()).toBeTruthy();
@@ -1418,4 +1422,30 @@ test('one manual purchase can be chosen for only one stable bank ID', async ({ p
   await expect(candidates.last()).toContainText('Matched to another bank ID');
   await decisions.first().selectOption('keep');
   await expect(candidates.last()).toBeEnabled();
+});
+
+test('a stale editor keeps the draft after another tab corrects the amount', async ({
+  page,
+}, info) => {
+  await login(page, `${info.project.name}-user`);
+  await clean(page);
+  await add(page, 'Concurrent purchase', '20', '2026-11-03');
+  await page.getByRole('link', { name: 'View all' }).click();
+  await page.getByRole('button', { name: 'Edit transaction: Concurrent purchase' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit transaction' });
+  const amount = dialog.getByLabel('Amount (€)', { exact: true });
+  await amount.fill('22');
+  const { entries } = await (await page.request.get('/api/entries')).json();
+  const { id, revision } = entries[0];
+  const edit = await page.request.patch(`/api/transactions/${id}`, {
+    headers: {
+      'X-CSRF-Token': await csrf(page),
+      'X-Coinz-Revisions': JSON.stringify({ [id]: revision }),
+    },
+    data: { field: 'amount', kind: 'expense', value: '25' },
+  });
+  expect(edit.ok()).toBeTruthy();
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('reload the ledger');
+  await expect(amount).toHaveValue('22');
 });

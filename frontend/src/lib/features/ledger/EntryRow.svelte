@@ -34,7 +34,7 @@
   );
 
   async function classify(change: ClassificationChange) {
-    await api('/transactions/classify', 'POST', { ids: [entry.id], ...change });
+    await api('/transactions/classify', 'POST', { ids: [entry.id], ...change }, [entry]);
     await onchanged('Classification updated.');
   }
 </script>

@@ -71,6 +71,32 @@ struct Client {
 
 impl Client {
     async fn call(&mut self, method: &str, path: &str, data: Option<Value>) -> (StatusCode, Value) {
+        if method != "GET" && path.starts_with("/api/transactions/") {
+            let mut revisions = json!({});
+            for page in 1.. {
+                let (_, rows) = self
+                    .send(
+                        "GET",
+                        &format!("/api/entries?page_size=100&page={page}"),
+                        None,
+                        true,
+                        ORIGIN,
+                    )
+                    .await;
+                let Some(entries) = rows["entries"].as_array() else {
+                    break;
+                };
+                for row in entries {
+                    revisions[row["id"].as_str().unwrap()] = row["revision"].clone();
+                }
+                if page >= rows["pages"].as_u64().unwrap() {
+                    break;
+                }
+            }
+            return self
+                .request(method, path, data, true, ORIGIN, Some(revisions))
+                .await;
+        }
         self.send(method, path, data, true, ORIGIN).await
     }
     async fn send(
@@ -81,10 +107,24 @@ impl Client {
         csrf: bool,
         origin: &str,
     ) -> (StatusCode, Value) {
+        self.request(method, path, data, csrf, origin, None).await
+    }
+    async fn request(
+        &mut self,
+        method: &str,
+        path: &str,
+        data: Option<Value>,
+        csrf: bool,
+        origin: &str,
+        revisions: Option<Value>,
+    ) -> (StatusCode, Value) {
         let mut request = Request::builder()
             .method(method)
             .uri(path)
             .header("origin", origin);
+        if let Some(revisions) = revisions {
+            request = request.header("x-coinz-revisions", revisions.to_string());
+        }
         if let Some(cookie) = &self.cookie {
             request = request.header("cookie", cookie);
         }

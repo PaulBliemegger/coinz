@@ -87,6 +87,7 @@ impl Filter {
 
 #[derive(FromRow)]
 struct TransactionRow {
+    revision: i64,
     id: String,
     source_id: Option<String>,
     source_name: Option<String>,
@@ -101,6 +102,7 @@ struct TransactionRow {
 
 #[derive(Serialize)]
 pub struct Transaction {
+    revision: i64,
     category: Option<classification::Item>,
     labels: Vec<classification::Item>,
     id: String,
@@ -122,7 +124,7 @@ async fn filtered_rows(
 ) -> Result<(String, Vec<TransactionRow>)> {
     let (month, start, end) = filter.bounds(pool, owner).await?;
     let rows = sqlx::query_as::<_, TransactionRow>(
-        "SELECT t.id, t.source_id, a.name AS source_name, t.date, t.description, t.amount_cents, t.origin,t.is_transfer,t.purchase_id,
+        "SELECT t.id, t.revision, t.source_id, a.name AS source_name, t.date, t.description, t.amount_cents, t.origin,t.is_transfer,t.purchase_id,
          EXISTS(SELECT 1 FROM import_records r WHERE r.user_id=t.user_id AND r.transaction_id=t.id AND r.disposition='accepted') AS csv_linked
          FROM ledger_activity t LEFT JOIN transaction_sources a ON a.id = t.source_id AND a.user_id = t.user_id
          WHERE t.user_id = ? AND t.date >= ? AND t.date < ? AND (? IS NULL OR t.source_id = ?)
@@ -152,6 +154,7 @@ pub async fn transactions(
             category: classification::entry_category(&mut conn, &user.id, &row.id).await?,
             labels: classification::entry_labels(&mut conn, &user.id, &row.id).await?,
             id: row.id,
+            revision: row.revision,
             source_id: row.source_id,
             source_name: row.source_name,
             date: row.date,
@@ -194,6 +197,25 @@ impl NewTransaction {
     }
 }
 
+// Keep retry identity with the live entry without trusting a client-supplied ledger ID.
+fn manual_id(owner: &str, headers: &axum::http::HeaderMap) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    let Some(key) = headers.get("idempotency-key") else {
+        return Ok(Uuid::new_v4().to_string());
+    };
+    let key = key
+        .to_str()
+        .ok()
+        .filter(|v| domain::canonical_reference(v))
+        .ok_or_else(|| AppError::invalid("Use a UUID submission key."))?;
+    let digest = Sha256::digest(format!("coinz:manual:{owner}:{key}"));
+    let mut bytes = [0; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    Ok(uuid::Builder::from_custom_bytes(bytes)
+        .into_uuid()
+        .to_string())
+}
+
 pub async fn create_transaction(
     State(state): State<AppState>,
     session: Session,
@@ -202,9 +224,24 @@ pub async fn create_transaction(
 ) -> Result<(StatusCode, Json<serde_json::Value>)> {
     let user = auth::user(&session, &state.pool).await?;
     let (description, amount) = input.validate(&state.pool, &user.id).await?;
-    let id = Uuid::new_v4().to_string();
+    let id = manual_id(&user.id, &headers)?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     crate::currency::check(&mut tx, &user.id, &headers).await?;
+    if let Some(same) = sqlx::query_scalar::<_,bool>(
+        "SELECT t.date=? AND t.amount_cents=? AND t.description=? AND t.source_id IS ? AND t.is_transfer=?
+         AND t.purchase_id IS ? AND c.category_id IS ?
+         FROM ledger_activity t LEFT JOIN entry_categories c ON c.user_id=t.user_id AND c.transaction_id=t.id
+         WHERE t.user_id=? AND t.id=?")
+        .bind(&input.date).bind(amount).bind(&description).bind(&input.source_id)
+        .bind(input.is_transfer.unwrap_or(false)).bind(&input.purchase_id).bind(&input.category_id)
+        .bind(&user.id).bind(&id).fetch_optional(&mut *tx).await? {
+        let labels=sqlx::query_scalar::<_,String>("SELECT label_id FROM entry_labels WHERE user_id=? AND transaction_id=?")
+            .bind(&user.id).bind(&id).fetch_all(&mut *tx).await?;
+        if !same || labels.len()!=input.label_ids.len() || !labels.iter().all(|l|input.label_ids.contains(l)) {
+            return Err(AppError::new(StatusCode::CONFLICT,"This submission was already recorded with different details. Check the ledger before adding another entry."));
+        }
+        return Ok((StatusCode::OK, Json(serde_json::json!({"id":id}))));
+    }
     sqlx::query("INSERT INTO transactions (id, user_id, source_id, date, description, amount_cents, origin,is_transfer) VALUES (?, ?, ?, ?, ?, ?, 'manual',?)")
         .bind(&id).bind(&user.id).bind(&input.source_id).bind(input.date).bind(description).bind(amount).bind(input.is_transfer.unwrap_or(false)).execute(&mut *tx).await?;
     classification::validate_ids(&input.label_ids, true)?;
@@ -218,6 +255,36 @@ pub async fn create_transaction(
     }
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": id }))))
+}
+
+pub(crate) async fn check_revisions(
+    conn: &mut sqlx::SqliteConnection,
+    owner: &str,
+    ids: &[String],
+    headers: &axum::http::HeaderMap,
+) -> Result<()> {
+    let revisions = headers
+        .get("x-coinz-revisions")
+        .and_then(|header| {
+            serde_json::from_slice::<std::collections::HashMap<String, i64>>(header.as_bytes()).ok()
+        })
+        .unwrap_or_default();
+    for id in ids {
+        let current: i64 =
+            sqlx::query_scalar("SELECT revision FROM transactions WHERE user_id=? AND id=?")
+                .bind(owner)
+                .bind(id)
+                .fetch_optional(&mut *conn)
+                .await?
+                .ok_or_else(AppError::not_found)?;
+        if revisions.get(id) != Some(&current) {
+            return Err(AppError::new(
+                StatusCode::CONFLICT,
+                "An entry changed or its revision is missing. Keep a copy of your changes and reload the ledger to review the latest entry.",
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub async fn update_transaction(
@@ -241,6 +308,7 @@ pub async fn update_transaction(
     let (description, amount) = input.validate(&state.pool, &user.id).await?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     crate::currency::check(&mut tx, &user.id, &headers).await?;
+    check_revisions(&mut tx, &user.id, std::slice::from_ref(&id), &headers).await?;
     let result = sqlx::query("UPDATE transactions SET source_id = ?, date = ?, description = ?, amount_cents = ? WHERE id = ? AND user_id = ?")
         .bind(&input.source_id).bind(input.date).bind(description).bind(amount).bind(&id).bind(&user.id).execute(&mut *tx).await?;
     if result.rows_affected() == 0 {
@@ -255,9 +323,11 @@ pub async fn delete_transaction(
     State(state): State<AppState>,
     session: Session,
     Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
 ) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    check_revisions(&mut tx, &user.id, std::slice::from_ref(&id), &headers).await?;
     crate::refunds::ensure_deletable(&mut tx, &user.id, &id).await?;
     let _deleted: String =
         sqlx::query_scalar("DELETE FROM transactions WHERE id = ? AND user_id = ? RETURNING id")
@@ -317,15 +387,7 @@ pub async fn change_field(
     let owner = &user.id;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     crate::currency::check(&mut tx, owner, &headers).await?;
-    let owned: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM transactions WHERE id=? AND user_id=?)")
-            .bind(&id)
-            .bind(owner)
-            .fetch_one(&mut *tx)
-            .await?;
-    if !owned {
-        return Err(AppError::not_found());
-    }
+    check_revisions(&mut tx, owner, std::slice::from_ref(&id), &headers).await?;
     match input {
         TransactionPatch::Field(field) => apply_field(&mut tx, owner, &id, field).await?,
         TransactionPatch::Editor(input) => {
@@ -429,6 +491,7 @@ pub struct BulkDelete {
 pub async fn bulk_delete(
     State(state): State<AppState>,
     session: Session,
+    headers: axum::http::HeaderMap,
     Json(input): Json<BulkDelete>,
 ) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
@@ -439,6 +502,7 @@ pub async fn bulk_delete(
         ));
     }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    check_revisions(&mut tx, &user.id, &input.ids, &headers).await?;
     for id in input.ids {
         crate::refunds::ensure_deletable(&mut tx, &user.id, &id).await?;
         let result = sqlx::query("DELETE FROM transactions WHERE id=? AND user_id=?")

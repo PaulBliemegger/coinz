@@ -17,6 +17,7 @@ export interface Source {
   latest_transaction_date: string | null;
 }
 export interface Transaction {
+  revision: number;
   purchase_id: string | null;
   purchase_description?: string | null;
   is_transfer: boolean;
@@ -120,6 +121,8 @@ async function request(
   method: string,
   body?: unknown,
   bound = true,
+  entries?: Transaction[],
+  submission?: string,
 ): Promise<Response> {
   const token = csrf;
   if (bound && !token) throw new ApiError('Please log in again.', 401);
@@ -129,6 +132,14 @@ async function request(
       method,
       credentials: 'same-origin',
       headers: {
+        ...(submission ? { 'Idempotency-Key': submission } : {}),
+        ...(entries
+          ? {
+              'X-Coinz-Revisions': JSON.stringify(
+                Object.fromEntries(entries.map(({ id, revision }) => [id, revision])),
+              ),
+            }
+          : {}),
         ...(bound ? { 'X-Coinz-Session': token } : {}),
         ...(!['/session', '/login', '/logout'].includes(path)
           ? { 'X-Coinz-Currency': currency.current }
@@ -169,8 +180,24 @@ export async function downloadExport(filename: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
-export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const response = await request(path, method, body, !['/session', '/login'].includes(path));
+export async function recordTransaction(body: unknown, submission: string) {
+  const response = await request('/transactions', 'POST', body, true, undefined, submission);
+  await response.json();
+}
+
+export async function api<T>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  entries?: Transaction[],
+): Promise<T> {
+  const response = await request(
+    path,
+    method,
+    body,
+    !['/session', '/login'].includes(path),
+    entries,
+  );
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

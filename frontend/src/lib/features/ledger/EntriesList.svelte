@@ -28,6 +28,7 @@
     onchanged: (notice: string, focusId?: string) => Promise<void>;
   } = $props();
   let selected = $state<string[]>([]);
+  const selectedEntries = $derived(entries.filter((entry) => selected.includes(entry.id)));
   let busy = $state(false);
   let error = $state('');
   let bin = $state<HTMLButtonElement>();
@@ -112,7 +113,7 @@
     busy = true;
     error = '';
     try {
-      await api('/transactions/classify', 'POST', { ids: selected, ...change });
+      await api('/transactions/classify', 'POST', { ids: selected, ...change }, selectedEntries);
     } catch (cause) {
       error = cause instanceof Error ? cause.message : 'Could not update selected entries.';
       busy = false;
@@ -149,7 +150,7 @@
     deleteError = '';
     const count = selected.length;
     try {
-      await api('/transactions/bulk-delete', 'POST', { ids: selected });
+      await api('/transactions/bulk-delete', 'POST', { ids: selected }, selectedEntries);
     } catch (cause) {
       deleteError = cause instanceof Error ? cause.message : 'Could not delete the selection.';
       busy = false;

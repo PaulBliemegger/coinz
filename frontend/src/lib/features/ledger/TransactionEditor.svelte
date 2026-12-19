@@ -5,7 +5,7 @@
   import RefundPicker from './RefundPicker.svelte';
   import { beforeNavigate } from '$app/navigation';
   import { onMount, tick, untrack } from 'svelte';
-  import { api, ApiError, type Source, type Transaction } from '#lib/api.ts';
+  import { api, recordTransaction, ApiError, type Source, type Transaction } from '#lib/api.ts';
   import ClassificationEditor from '#lib/features/classification/ClassificationEditor.svelte';
   import type {
     ClassificationCatalog,
@@ -75,6 +75,8 @@
   let keepEditing = $state<HTMLButtonElement>();
   let formError = $state<HTMLParagraphElement>();
   let confirming = $state(false);
+  let submission = '';
+  let uncertain = $state(false);
   let saving = $state(false);
   let error = $state('');
   let creatingSource = $state(false);
@@ -260,30 +262,54 @@
     };
     try {
       if (entry) {
-        await api(`/transactions/${entry.id}`, 'PATCH', {
-          changes,
-          category: draft.purchase ? undefined : category,
-          add_label_ids: addedLabels,
-          remove_label_ids: removedLabels,
-        });
+        await api(
+          `/transactions/${entry.id}`,
+          'PATCH',
+          {
+            changes,
+            category: draft.purchase ? undefined : category,
+            add_label_ids: addedLabels,
+            remove_label_ids: removedLabels,
+          },
+          [entry],
+        );
       } else {
-        await api('/transactions', 'POST', {
-          ...seed,
-          source_id: draft.source || null,
-          date: draft.date,
-          amount: draft.amount,
-          kind: draft.kind,
-          is_transfer: draft.transfer,
-          purchase_id: draft.purchase || null,
-        });
+        submission ||= crypto.randomUUID();
+        await recordTransaction(
+          {
+            ...seed,
+            source_id: draft.source || null,
+            date: draft.date,
+            amount: draft.amount,
+            kind: draft.kind,
+            is_transfer: draft.transfer,
+            purchase_id: draft.purchase || null,
+          },
+          submission,
+        );
       }
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : 'Could not save this transaction.';
+      if (
+        !entry &&
+        (!(cause instanceof ApiError) ||
+          cause.status === 0 ||
+          cause.status >= 500 ||
+          cause.status === 408)
+      ) {
+        uncertain = true;
+        error =
+          'Save not confirmed. Check the ledger before adding this purchase again. Retrying here uses the same submission.';
+      } else {
+        if (cause instanceof ApiError && cause.status === 422) uncertain = false;
+        error = cause instanceof Error ? cause.message : 'Could not save this transaction.';
+      }
       saving = false;
       await tick();
       formError?.focus();
       return;
     }
+    submission = '';
+    uncertain = false;
     if (repeat) {
       original = { ...draftFor(), date: draft.date };
       draft = { ...original, labels: [] };
@@ -339,7 +365,10 @@
     {#if recordedCount && refreshFailed}<p class="error" role="alert">
         Saved, but the page could not refresh. Close and retry the refresh.
       </p>{/if}
-    <fieldset class="transaction-fields" disabled={saving || confirming || creatingBusy}>
+    <fieldset
+      class="transaction-fields"
+      disabled={saving || uncertain || confirming || creatingBusy}
+    >
       <label>
         Amount ({symbol()})<input
           bind:this={amountInputElement}
@@ -519,7 +548,7 @@
         class="button primary full"
         disabled={(entry && !dirty) || saving || creatingSource || classificationBusy}
       >
-        {saving ? 'Saving…' : entry ? 'Save changes' : 'Save'}
+        {saving ? 'Saving…' : entry ? 'Save changes' : uncertain ? 'Retry save' : 'Save'}
       </button>
       {#if !entry}
         <button
@@ -528,7 +557,7 @@
           value="repeat"
           disabled={saving || creatingSource || classificationBusy}
         >
-          Save and add another
+          {uncertain ? 'Retry save and add another' : 'Save and add another'}
         </button>
       {/if}
     {/if}
