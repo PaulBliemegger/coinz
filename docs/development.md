@@ -156,7 +156,27 @@ six-version histories in WAL and DELETE mode with unchanged database bytes.
 
 ## Verification status
 
-2026-12-19, v0.2.0 integrated verification with Node 24.22.3 and pnpm 11.25.0.
+2026-12-19, v0.2.0 stabilization with Node 24.22.3 and pnpm 11.25.0.
+`make quickcheck` passed. The first `make check` failed the currency versus
+first-budget concurrency assertion. It passed alone and with
+`RUST_TEST_THREADS=3 make check`. The latter passed release tests, Clippy,
+90 Rust tests, Svelte diagnostics (no errors or warnings), all 12 frontend
+test files and both production builds. Playwright server startup failed in
+the default sandbox, which denied loopback. The original concurrency failure
+has no confirmed cause.
+
+Browser checks used those builds in a separate sandbox with private loopback,
+no external network, fresh profiles and temporary synthetic SQLite databases.
+The combined run stopped with exit 137 after 72 journeys. Of 46 desktop
+journeys, 45 passed on that run. The duplicate-choice test needed to expand
+the second row before selecting it. The corrected test passed separately on
+desktop and phone, followed by clean formatting, lint and Svelte checks.
+A fresh run of the entire phone project passed all 46 journeys. All 92 cases
+therefore passed across runs. Reviewed the interrupted-save warning at 1440
+and 375 CSS pixels and the desktop export controls.
+
+### Earlier verification before stabilization
+
 `make quickcheck` passed. The default sandbox denied loopback and Chromium
 startup. The isolated rerun used a disposable copy of the source, private
 loopback, no external network, fresh browser profiles and synthetic SQLite data.

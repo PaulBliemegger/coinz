@@ -11,6 +11,10 @@
 - Restore a complete account from a previewed backup or move entries and settings separately. Local password resets invalidate existing sessions. Operators can list users, reset an account or delete it after reviewing the data counts.
 - Check the version in Settings and pin the multi-platform image by digest.
 
+- Reject malformed CSV quotes and conflicting bank matches. Protect restored income receipts during import removal and validate portable references before saving.
+- End stale tabs on a session switch, check entry revisions before edits and deletion, and retry interrupted manual saves from the open editor. Budget refreshes after Settings restore and keeps unsaved drafts.
+- API clients editing existing entries must send the [displayed revisions](docs/specs/manual-ledger.md#direct-editing-selection-and-provenance).
+
 **Breaking database change.** v0.2.0 establishes the definitive migration baseline.
 All older histories, including six-migration development builds, require a
 separate empty volume. Keep the old image and verified backup for rollback.
