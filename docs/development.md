@@ -156,17 +156,30 @@ six-version histories in WAL and DELETE mode with unchanged database bytes.
 
 ## Verification status
 
-2026-12-18, v0.2.0 definitive migration baseline. Focused schema, currency,
-session invalidation and legacy restore tests passed. `make quickcheck` passed.
-`make check` passed release checks, Clippy, all 84 Rust tests, Svelte diagnostics,
-12 frontend test files and both production builds. Node 26.13.1 emitted a warning
-about the pinned Node 24 engine.
+2026-12-19, v0.2.0 integrated verification with Node 24.22.3 and pnpm 11.25.0.
+`make quickcheck` passed. The default sandbox denied loopback and Chromium
+startup. The isolated rerun used a disposable copy of the source, private
+loopback, no external network, fresh browser profiles and synthetic SQLite data.
+`make check` passed in that environment, including three release tests, Clippy,
+84 Rust tests, Svelte diagnostics (zero errors or warnings), 24 frontend tests,
+both production builds and all 84 Chromium journeys (42 desktop and 42 phone,
+one worker, no skips).
 
-`make check` failed at Playwright server startup. The release binary reached
-`listener_bind` on a fresh synthetic database and a separate loopback bind
-returned EPERM. Playwright listed 80 desktop and phone cases. No browser
-assertions, visual checks or screen reader review ran. See the
-[release handoff](handoffs/v0.2.0.md#outstanding-signoff).
+The checkout contained 82 Playwright cases before verification. A CSV review
+locator still expected an ISO display date, and exact label lookups missed the
+regional selects. The updated tests check the displayed date and exact combobox
+names. A new [large CHF and transfer case](../frontend/e2e/onboarding.spec.ts)
+runs in both projects. The review found split signs and digits in large totals,
+a clipped Ledger search hint and incorrect singular counts in import review.
+The fixes preserve the exact amounts and use count-specific accessible names.
+
+Reviewed rendered Chromium screenshots at 320, 375, 1024 and 1440 CSS pixels.
+Ten additional disposable Playwright checks passed across phone and laptop
+layouts. They exercised all four currencies with both number formats, all four
+date orders, leap-day calendar selection, invalid dates, keyboard editing,
+touch emulation, legacy EUR CSV rejection in USD and all five palettes in
+light and dark. See the [release handoff](handoffs/v0.2.0.md#outstanding-signoff)
+for remaining manual checks.
 
 Three offline release tests cover version increases, interrupted publication,
 conflicts and stale runs. Workflow YAML, embedded shell syntax, smoke script

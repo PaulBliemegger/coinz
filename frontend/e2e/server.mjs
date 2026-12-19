@@ -18,9 +18,16 @@ const regularUsers = projects.flatMap((project) =>
   ),
 );
 const firstRunUsers = projects.flatMap((project) =>
-  ['regional', 'palette', 'empty', 'starters', 'restore-entry', 'restore-overview', 'existing'].map(
-    (suffix) => `${project}-setup-${suffix}`,
-  ),
+  [
+    'large',
+    'regional',
+    'palette',
+    'empty',
+    'starters',
+    'restore-entry',
+    'restore-overview',
+    'existing',
+  ].map((suffix) => `${project}-setup-${suffix}`),
 );
 for (const username of [...regularUsers, ...firstRunUsers]) {
   const passwordInput = openSync(passwordFile, 'r');

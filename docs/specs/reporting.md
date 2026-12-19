@@ -3,6 +3,14 @@
 Status: implemented. Automated evidence is described below; executed checks are recorded in
 [verification status](../development.md#verification-status).
 
+## Large amounts
+
+Keep the sign, currency and cents together when space is tight. For example,
+the [CHF journey](../../frontend/e2e/onboarding.spec.ts) checks that
+−CHF 90,071,992,547,409.91 fits on one line in Overview and Ledger net totals
+at 320 and 1024 CSS pixels. Ledger can stack totals and the spending chart
+can put a long total below the ring.
+
 ## Home dashboard
 
 The signed-in header centers Overview, Transactions, and Budget at desktop and

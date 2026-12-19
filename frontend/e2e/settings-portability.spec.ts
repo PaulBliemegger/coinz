@@ -142,9 +142,9 @@ test('Settings exports both files and restores settings before entries into a fr
   await picker.setInputFiles(entriesPath);
   await expect(csv.getByLabel('Import profile', { exact: true })).toHaveCount(0);
   await review.click();
-  await expect(csv.getByRole('heading', { name: 'Review 1 entries', exact: true })).toBeVisible();
+  await expect(csv.getByRole('heading', { name: 'Review 1 entry', exact: true })).toBeVisible();
   await csv.screenshot({ path: info.outputPath('entry-csv-restore-review.png') });
-  await csv.getByRole('button', { name: 'Import 1 entries', exact: true }).click();
+  await csv.getByRole('button', { name: 'Import 1 entry', exact: true }).click();
   await expect(csv).not.toBeVisible();
   const entries = (await (await page.request.get('/api/entries')).json()).entries;
   expect(entries).toHaveLength(1);

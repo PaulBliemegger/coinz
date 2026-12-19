@@ -65,7 +65,7 @@
         : ''}
     </div>
   </div>
-  <div class="entry-value">
+  <div class="entry-value" class:wide={money(entry.amount_cents, true).length > 13}>
     <button
       type="button"
       class="edit-entry"
@@ -173,6 +173,9 @@
     align-self: center;
     min-width: 0;
   }
+  .entry-value.wide {
+    grid-template-columns: 44px minmax(0, max-content);
+  }
   .amount {
     font-variant-numeric: tabular-nums;
     text-align: end;
@@ -225,6 +228,9 @@
       grid-column: 2;
       grid-row: 2;
       justify-self: start;
+    }
+    .entry-value.wide {
+      grid-column: 1 / -1;
     }
     .amount {
       text-align: start;

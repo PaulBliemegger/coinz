@@ -7,7 +7,7 @@
 </script>
 
 {#snippet figure(id: string, value: string | undefined, showSign = false)}
-  <dd>
+  <dd class:wide={value !== undefined && money(value, showSign).length > 15}>
     {#if value === undefined}
       <span class="placeholder" aria-hidden="true"></span>
     {:else}
@@ -80,6 +80,9 @@
     font-weight: 600;
     font-family: var(--mono);
     font-variant-numeric: tabular-nums;
+  }
+  dd.wide {
+    font-size: 1rem;
   }
   dl div:last-child {
     border-bottom: 0;

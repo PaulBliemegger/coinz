@@ -111,7 +111,9 @@
           </a>
         {/each}
       </svg>
-      <strong class="donut-total">{money(total)}<small>expenses</small></strong>
+      <strong class="donut-total" class:below={money(total).length > 10}>
+        {money(total)}<small>expenses</small>
+      </strong>
     </div>
     {#if showLegend}<ul class="donut-legend">
         {#each segments as slice (slice.category?.id ?? 'uncategorized')}<li>
@@ -172,6 +174,11 @@
     overflow-wrap: anywhere;
     font-size: 1.25rem;
     font-weight: 500;
+  }
+  .donut-total.below {
+    position: static;
+    padding: 0.5rem 0 0;
+    font-size: 1rem;
   }
   .donut-total small {
     font-size: 0.875rem;

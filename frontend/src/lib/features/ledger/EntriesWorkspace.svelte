@@ -278,7 +278,15 @@
   </p>
 {:else if loading}<p role="status">Finding the paper trail…</p>
 {:else if data}
-  <div class="result-totals" aria-label="Filtered totals">
+  <div
+    class="result-totals"
+    class:wide-figures={[
+      data.totals.income_cents,
+      data.totals.spending_cents,
+      data.totals.net_cents,
+    ].some((value) => money(value, true).length > 10)}
+    aria-label="Filtered totals"
+  >
     <span>
       <small>Recorded spending</small><strong data-testid="spending">
         {money(data.totals.spending_cents)}

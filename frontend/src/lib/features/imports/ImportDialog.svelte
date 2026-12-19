@@ -180,6 +180,12 @@
       : editingRecords.filter((id) => id !== record);
   }
   const selection = $derived(importSelection(displayRows, selected, decisions));
+  const matchCount = $derived(
+    selection.matches.length === 1 ? '1 match' : `${selection.matches.length} matches`,
+  );
+  function entryCount(count: number) {
+    return count === 1 ? '1 entry' : `${count} entries`;
+  }
   const patterns = $derived(nativeFile ? [] : importPatterns(selection.additions, classifications));
   function csvCategory(row?: ImportRow) {
     return row?.csv_category ? (row.csv_category_id ?? null) : undefined;
@@ -685,7 +691,7 @@
   {#if rows && !confirmedReceipt}
     <div class="review-body" hidden={!reviewing}>
       <div class="review-scroll">
-        <h3 bind:this={previewHeading} tabindex="-1">Review {rows.length} entries</h3>
+        <h3 bind:this={previewHeading} tabindex="-1">Review {entryCount(rows.length)}</h3>
         <p class="muted">
           {file?.name} · {nativeFile
             ? 'Saved per-entry sources'
@@ -930,7 +936,9 @@
               Finish or cancel pending description changes before importing.
             </p>{/if}
           {#if ruleConflicts.length}<p class="rule-conflict" role="status">
-              Choose a category for {ruleConflicts.length} selected entries needing review.
+              Choose a category for {ruleConflicts.length} selected {ruleConflicts.length === 1
+                ? 'entry'
+                : 'entries'} needing review.
             </p>{/if}
           <div class="selected-totals">
             <div>
@@ -943,7 +951,7 @@
             </div>
           </div>
           <p class="muted" role="status">
-            {selection.additions.length} selected · {selection.matches.length} matches · {selection.excluded}
+            {selection.additions.length} selected · {matchCount} · {selection.excluded}
             left for later · {knownRows.length} already imported
           </p>
         {/if}
@@ -973,7 +981,7 @@
             >
               {busy
                 ? 'Importing…'
-                : `Import ${selection.additions.length} entries${selection.matches.length ? ` + ${selection.matches.length} matches` : ''}`}
+                : `Import ${entryCount(selection.additions.length)}${selection.matches.length ? ` + ${matchCount}` : ''}`}
             </button>{/if}
         </div>
       </div>

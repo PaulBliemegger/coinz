@@ -64,7 +64,9 @@ async function reviewExample(dialog: Locator) {
     await dialog.getByLabel('Profile name', { exact: true }).fill('Browser example');
     await dialog.getByRole('button', { name: 'Save profile & review', exact: true }).click();
   }
-  await expect(dialog.getByRole('heading', { name: /^Review \d+ entries$/ })).toBeVisible();
+  await expect(
+    dialog.getByRole('heading', { name: /^Review (?:1 entry|(?:[2-9]|\d{2,}) entries)$/ }),
+  ).toBeVisible();
 }
 
 async function importFile(page: Page, name: string, csv: string, sourceName: string) {
@@ -547,7 +549,7 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
     .getByRole('checkbox', { name: 'Select all eligible additions', exact: true })
     .uncheck();
   await dialog.getByRole('checkbox', { name: 'Include Demo purchase 00', exact: true }).check();
-  await dialog.getByRole('button', { name: 'Import 1 entries', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Import 1 entry', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
   dialog = page.getByRole('region', { name: 'Import CSV' });
@@ -829,9 +831,7 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
     .getByRole('button', { name: 'Add description', exact: true })
     .click();
   await dialog.getByLabel('Description', { exact: true }).fill('Draft to cancel');
-  await expect(
-    dialog.getByRole('button', { name: 'Import 1 entries', exact: true }),
-  ).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Import 1 entry', exact: true })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Add description', exact: true }).click();
@@ -1045,7 +1045,7 @@ test('CSV same-file duplicate review points to the other row and can keep both',
   );
   await expect(decision).toHaveValue('');
   await expect(row.locator('strong', { hasText: 'Keep as a separate purchase' })).toBeVisible();
-  const nextDate = dialog.locator('.review-row').filter({ hasText: '2026-11-04' });
+  const nextDate = dialog.locator('.review-row').filter({ hasText: '04.11.2026' });
   await expect(
     nextDate.getByRole('checkbox', { name: 'Include Synthetic flat white' }),
   ).toBeChecked();
@@ -1104,16 +1104,14 @@ test('draft-to-match confirmation blocks final import until resolved', async ({ 
   await expect(
     row.getByRole('button', { name: 'Discard draft & match', exact: true }),
   ).toBeVisible();
-  await expect(
-    dialog.getByRole('button', { name: 'Import 1 entries', exact: true }),
-  ).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Import 1 entry', exact: true })).toBeDisabled();
   await row.getByRole('button', { name: 'Keep draft', exact: true }).click();
   await expect(row.getByRole('button', { name: 'Draft wording', exact: true })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Import 1 entries', exact: true })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: 'Import 1 entry', exact: true })).toBeEnabled();
   await row.locator('select').selectOption(matchValue!);
   await row.getByRole('button', { name: 'Discard draft & match', exact: true }).click();
   await expect(row).toContainText('Draft “Draft wording” was discarded.');
-  await dialog.getByRole('button', { name: 'Import 0 entries + 1 matches', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Import 0 entries + 1 match', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   const entries = (await (await page.request.get('/api/entries')).json()).entries;
   expect(entries).toHaveLength(1);
@@ -1190,7 +1188,7 @@ test('import category and label drafts support bulk edits and cancel without led
   await expect(
     dialog.getByRole('button', { name: 'Import 2 entries', exact: true }),
   ).toBeDisabled();
-  await expect(dialog.getByText(/Choose a category for 1 selected entries/)).toBeVisible();
+  await expect(dialog.getByText(/Choose a category for 1 selected entry/)).toBeVisible();
   const bulk = dialog.getByRole('region', { name: 'Classify selected additions' });
   await bulk.getByRole('button', { name: 'Set category', exact: true }).click();
   await bulk
@@ -1269,9 +1267,7 @@ test('import confirmation leads to protected removal and a fresh import', async 
   await match.selectOption({
     value: (await match.locator('option[value^="match:"]').getAttribute('value'))!,
   });
-  await workspace
-    .getByRole('button', { name: 'Import 2 entries + 1 matches', exact: true })
-    .click();
+  await workspace.getByRole('button', { name: 'Import 2 entries + 1 match', exact: true }).click();
   const view = page.getByRole('link', { name: 'View imported entries', exact: true });
   const firstBatch = new URL((await view.getAttribute('href'))!, page.url()).searchParams.get(
     'import_batch',
@@ -1337,7 +1333,7 @@ test('import confirmation leads to protected removal and a fresh import', async 
   await expect(
     workspace.getByRole('checkbox', { name: 'Include Reimportable', exact: true }),
   ).toBeChecked();
-  await workspace.getByRole('button', { name: 'Import 1 entries', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Import 1 entry', exact: true }).click();
   await expect(workspace).not.toBeVisible();
   const { batches } = await (await page.request.get('/api/imports/history')).json();
   const second = batches.find(

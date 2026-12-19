@@ -203,15 +203,17 @@
   }
   @media (max-width: 620px) {
     .category-bar-heading {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      flex-wrap: wrap;
       gap: 0.2rem 0.5rem;
     }
     .category-bar-figures {
       display: contents;
     }
+    .category-bar-figures strong {
+      margin-inline-start: auto;
+    }
     .category-budget {
-      grid-column: 1 / -1;
+      width: 100%;
       text-align: right;
     }
   }

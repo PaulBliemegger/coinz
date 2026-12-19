@@ -177,7 +177,7 @@ test('an existing populated account can finish immediately and retain its entrie
 test('USD setup and European display persist independently', async ({ page }, info) => {
   const username = info.project.name + '-setup-regional';
   await login(page, username);
-  const unit = page.getByLabel('Account currency');
+  const unit = page.getByRole('combobox', { name: 'Account currency', exact: true });
   await unit.selectOption('USD');
   await expect(unit).toHaveValue('USD');
   await page.getByRole('button', { name: 'Finish later', exact: true }).click();
@@ -186,8 +186,8 @@ test('USD setup and European display persist independently', async ({ page }, in
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
   }
   await settings();
-  await page.getByLabel('Number format', { exact: true }).selectOption('1.234,56');
-  await page.getByLabel('Date format', { exact: true }).selectOption('DD/MM/YYYY');
+  await page.getByRole('combobox', { name: 'Number format', exact: true }).selectOption('1.234,56');
+  await page.getByRole('combobox', { name: 'Date format', exact: true }).selectOption('DD/MM/YYYY');
   await page.reload();
   await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Add a transaction' });
@@ -208,4 +208,42 @@ test('USD setup and European display persist independently', async ({ page }, in
   await expect(unit).toHaveValue('USD');
   await expect(unit).toBeDisabled();
   await page.screenshot({ path: info.outputPath('regional.png') });
+});
+
+test('large signed CHF figures stay together and marking a transfer clears spending', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: info.project.name === 'phone' ? 320 : 1024, height: 810 });
+  await login(page, info.project.name + '-setup-large');
+  const unit = page.getByRole('combobox', { name: 'Account currency' });
+  await unit.selectOption('CHF');
+  await expect(unit).toHaveValue('CHF');
+  await page.getByRole('button', { name: 'Finish later' }).click();
+  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Amount (CHF)').fill('90071992547409.91');
+  await dialog.getByLabel('Description').fill('Movement between accounts');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  const net = page.getByTestId('net');
+  async function checkNet() {
+    await expect(net).toHaveText('−CHF 90,071,992,547,409.91');
+    expect(
+      await net.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const lines = range.getClientRects();
+        return lines.length === 1 && lines[0].left >= 0 && lines[0].right <= innerWidth;
+      }),
+    ).toBe(true);
+  }
+  await checkNet();
+  await page.getByRole('link', { name: 'View all' }).click();
+  await checkNet();
+  await page.getByRole('button', { name: 'Edit transaction: Movement between accounts' }).click();
+  await dialog.getByRole('checkbox', { name: 'Internal transfer' }).check();
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('.entry-row')).toContainText('Internal transfer');
+  await expect(net).toHaveText('CHF 0.00');
+  await expect(page.getByTestId('spending')).toHaveText('CHF 0.00');
+  await page.screenshot({ path: info.outputPath('transfer.png'), fullPage: true });
 });
