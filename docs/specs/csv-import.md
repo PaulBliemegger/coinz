@@ -40,6 +40,11 @@ date,description,amount,external_id
   IDs are scoped to the authenticated user and selected source.
 
 Support quoted commas and CRLF/LF records through an established CSV parser.
+Across standard, mapped and Entry CSV imports, quotes may open only at the
+start of a field. Inside quotes, double a literal quote. Embedded line breaks
+are valid. Only a delimiter, record boundary or end of file may follow a closing
+quote. Reject unfinished quotes, including in the last column, before preview
+or commit so one malformed record cannot absorb another.
 Malformed structure or invalid required headers blocks preview; invalid data rows
 show their record number in details and an actionable error. Invalid or unresolved
 selected rows block commit; unselected rows can be left for later. Limits are 256 KiB of UTF-8 CSV and 1,000 data records,
@@ -68,6 +73,10 @@ not embedded into this initial CSV contract.
   purchases. Preserve both. Do not collapse the two coffees in the demo. A row with
   a stable ID can still suggest an exact manual or ID-less match, provided the
   candidate has no accepted nonempty bank ID for the selected source.
+  Choosing that entry disables it for other stable IDs in this review. A
+  conflicting commit rolls back the entire batch. For two €5 records with IDs
+  A and B and one matching manual purchase, match A and keep B. The ledger
+  shows €10 and the same file then has two known records.
 - Without a stable ID, use file/record identity only for an exact repeat. Exact
   normalized date/description/amount matches against existing entries (including
   original import evidence) are review candidates,

@@ -1390,3 +1390,24 @@ test('a later partial refund produces negative spending without percentage share
   await split.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('signed-spending.png') });
 });
+
+test('one manual purchase can be chosen for only one stable bank ID', async ({ page }, info) => {
+  await login(page, `${info.project.name}-user`);
+  await clean(page);
+  await add(page, 'Twin coffee', '5', '2026-11-03');
+  const dialog = await importFile(
+    page,
+    'two.csv',
+    'date,description,amount,external_id\n2026-11-03,Twin coffee,-5,A\n2026-11-03,Twin coffee,-5,B\n',
+    `Two coffees ${info.project.name}`,
+  );
+  await dialog.getByText('Show 1 more possible duplicates', { exact: true }).click();
+  const decisions = dialog.getByRole('combobox', { name: 'Duplicate decision for Twin coffee' });
+  await expect(decisions).toHaveCount(2);
+  const candidates = decisions.locator('option[value^="match:"]');
+  await decisions.first().selectOption((await candidates.first().getAttribute('value'))!);
+  await expect(candidates.last()).toBeDisabled();
+  await expect(candidates.last()).toContainText('Matched to another bank ID');
+  await decisions.first().selectOption('keep');
+  await expect(candidates.last()).toBeEnabled();
+});

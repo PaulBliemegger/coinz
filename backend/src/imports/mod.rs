@@ -459,6 +459,7 @@ pub async fn commit(
     let mut income = Vec::new();
     let mut spending = Vec::new();
     let mut added_entries = Vec::new();
+    let mut claimed = HashSet::new();
     for item in preview.rows {
         let row = item.row;
         if selected
@@ -531,6 +532,14 @@ pub async fn commit(
                 if !item.candidates.iter().any(|c| &c.id == transaction_id) {
                     return Err(AppError::invalid(
                         "The selected match is no longer available. Preview again.",
+                    ));
+                }
+                if input.source_id.is_some()
+                    && !row.external_id.is_empty()
+                    && !claimed.insert(transaction_id)
+                {
+                    return Err(AppError::invalid(
+                        "Two bank IDs cannot match the same entry. Keep a separate purchase or choose another match.",
                     ));
                 }
                 history::link(&mut tx, &batch, &user.id, transaction_id, "matched").await?;

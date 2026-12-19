@@ -25,6 +25,7 @@
     onclassification,
     onclassificationbusy,
     selected,
+    claimed,
     choice,
     busy,
     onselect,
@@ -43,6 +44,7 @@
     onclassification: (change: ClassificationChange) => Promise<void>;
     onclassificationbusy: (busy: boolean) => void;
     selected: boolean;
+    claimed: Set<string>;
     choice: string;
     busy: boolean;
     onselect: (checked: boolean) => void;
@@ -324,7 +326,12 @@
           <option value="">Leave for later</option><option value="keep">
             Keep as a separate purchase
           </option>
-          {#each row.candidates as candidate (candidate.id)}<option value={`match:${candidate.id}`}>
+          {#each row.candidates as candidate (candidate.id)}{@const taken =
+              !!row.external_id &&
+              choice !== `match:${candidate.id}` &&
+              claimed.has(`match:${candidate.id}`)}
+            <option disabled={taken} value={`match:${candidate.id}`}>
+              {taken ? 'Matched to another bank ID · ' : ''}
               Already recorded: {dateLabel(candidate.date)} · {candidate.description} · {money(
                 candidate.amount_cents,
               )}

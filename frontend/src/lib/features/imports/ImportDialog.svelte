@@ -180,6 +180,14 @@
       : editingRecords.filter((id) => id !== record);
   }
   const selection = $derived(importSelection(displayRows, selected, decisions));
+  const claimed = $derived(
+    new Set(
+      displayRows
+        .filter((row) => sourceId && row.external_id)
+        .map((row) => decisions[row.record])
+        .filter((choice) => choice?.startsWith('match:')),
+    ),
+  );
   const matchCount = $derived(
     selection.matches.length === 1 ? '1 match' : `${selection.matches.length} matches`,
   );
@@ -716,6 +724,7 @@
             ondescription={(value) => editDescription(row.record, value)}
             onediting={(editing) => setEditing(row.record, editing)}
             selected={selected.includes(row.record)}
+            {claimed}
             choice={decisions[row.record] ?? ''}
             busy={busy || patternBusy}
             onselect={(checked) => select(row.record, checked)}

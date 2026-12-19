@@ -896,3 +896,84 @@ async fn optional_import_sources_keep_repeats_and_review_cross_file_ids() {
         "new"
     );
 }
+
+#[tokio::test]
+async fn separate_bank_ids_cannot_share_a_manual_purchase() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let source = alice.source("Bank").await;
+    let manual = alice.entry(None, "2026-01-02", "5", "expense").await;
+    let mut input = json!({"source_id":source,"csv":"date,description,amount,external_id\n2026-01-02,Synthetic entry,-5,A\n2026-01-02,Synthetic entry,-5,B","decisions":[{"record":2,"action":"match","transaction_id":manual},{"record":3,"action":"match","transaction_id":manual}]});
+    let path = "/api/imports/commit";
+    assert_eq!(
+        alice.call("POST", path, Some(input.clone())).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        alice.call("GET", "/api/imports/history", None).await.1["batches"],
+        json!([])
+    );
+    input["decisions"][1] = json!({"record":3,"action":"keep"});
+    let result = alice.call("POST", path, Some(input.clone())).await.1;
+    assert_eq!(result["matched"], 1);
+    assert_eq!(result["added"], 1);
+    input["decisions"] = json!([]);
+    assert_eq!(alice.call("POST", path, Some(input)).await.1["known"], 2);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT sum(amount_cents) FROM transactions")
+            .fetch_one(&h.pool)
+            .await
+            .unwrap(),
+        -1000
+    );
+}
+
+#[tokio::test]
+async fn strict_csv_quotes_before_preview_and_commit() {
+    let h = Harness::new().await;
+    let mut client = h.client("alice").await;
+    let profile = client
+        .call(
+            "POST",
+            "/api/imports/profiles",
+            Some(json!({"name":"Strict","layout":profile_layout()})),
+        )
+        .await
+        .1;
+    for end in ["\"A\n2026-01-04,Two,-7,B", "\"A\"x", "A\"", "\""] {
+        for (prefix, input) in [
+            (
+                "",
+                json!({"csv":format!("date,description,amount,external_id\n2026-01-03,One,-5,{end}")}),
+            ),
+            (
+                "",
+                json!({"profile_id":profile["id"],"profile_revision":profile["revision"],"csv":format!("Booking date;Name;Value;ID\n03.01.2026;One;-5;{end}")}),
+            ),
+            (
+                "restore/",
+                json!({"csv":format!("date,amount,description,category,labels,source,entry_ref,source_ref,origin,currency\n2026-01-03,-5,One,,[],,11111111-1111-1111-1111-111111111111,,manual,{end}")}),
+            ),
+        ] {
+            for action in ["preview", "commit"] {
+                let (status, error) = client
+                    .call(
+                        "POST",
+                        &format!("/api/imports/{prefix}{action}"),
+                        Some(input.clone()),
+                    )
+                    .await;
+                assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{error}");
+                assert!(error.to_string().contains("quoting"), "{error}");
+            }
+        }
+    }
+    let input = json!({"profile_id":profile["id"],"profile_revision":profile["revision"],"csv":"Booking date;Name;Value;ID\r\n03.01.2026;\"One; \"\"shop\"\"\r\nsecond line\";-5;A\r\n"});
+    assert_eq!(
+        client
+            .call("POST", "/api/imports/commit", Some(input))
+            .await
+            .1["added"],
+        1
+    );
+}
