@@ -195,7 +195,7 @@ fn validate(table: &Table, row: &Record) -> Result<()> {
         };
         match field {
             "id" | "entry_ref" | "reference" => {
-                if Uuid::parse_str(value).map_err(|_| invalid())?.to_string() != value {
+                if !domain::canonical_reference(value) {
                     return Err(invalid());
                 }
             }

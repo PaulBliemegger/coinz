@@ -63,6 +63,10 @@ pub fn month_range(month: &str) -> Result<(String, String)> {
     Ok((start.to_string(), next.to_string()))
 }
 
+pub fn canonical_reference(value: &str) -> bool {
+    uuid::Uuid::parse_str(value).is_ok_and(|id| id.to_string() == value)
+}
+
 pub fn text(input: &str, label: &str, max: usize) -> Result<String> {
     let input = input.trim();
     if input.is_empty() || input.chars().count() > max {

@@ -497,19 +497,45 @@ async fn settings_restore_round_trip_relationships_receipts_and_user_isolation()
     );
     let csv = "date,amount,description,category,labels,source,entry_ref,source_ref,origin\n2026-11-03,42.01,Salary,Dining,\"[\"\"Trip\"\"]\",Same source name,5d7e0230-fbad-4039-b5e6-183e553b4970,3d7e0230-fbad-4039-b5e6-183e553b4970,manual\n";
     let request = json!({"csv":csv,"filename":"synthetic.csv"});
-    assert_eq!(
-        alice
-            .call("POST", "/api/imports/restore/commit", Some(request))
-            .await
-            .0,
-        StatusCode::OK
+    let (status, restored) = alice
+        .call("POST", "/api/imports/restore/commit", Some(request.clone()))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let path = format!(
+        "/api/imports/history/{}",
+        restored["batch_id"].as_str().unwrap()
     );
+    let review = alice.call("GET", &path, None).await.1;
+    assert_eq!(review["removable"], 0);
+    assert_eq!(review["edited_entries"][0]["receipt"], true);
+    let removed = alice
+        .call(
+            "POST",
+            &format!("{path}/remove"),
+            Some(json!({"token":review["token"],"selected_edited_ids":[]})),
+        )
+        .await
+        .1;
+    assert_eq!(removed["removed"], 0);
+    let repeat = alice
+        .call("POST", "/api/imports/restore/commit", Some(request))
+        .await
+        .1;
+    assert_eq!(repeat["known"], 1);
     let plan = alice
         .call("GET", "/api/budgets/2026-11?as_of=2026-11-30", None)
         .await
         .1;
     assert_eq!(plan["income"][0]["unrestored_receipt_count"], 0);
     assert_eq!(plan["income"][0]["received_cents"], "4201");
+    assert_eq!(
+        plan["income"][0]["pending_cents"],
+        (i64::MAX - 4201).to_string()
+    );
+    assert_eq!(
+        plan["income"][0]["transaction_ids"][0],
+        review["edited_entries"][0]["id"]
+    );
     assert_eq!(plan["revision"], 2);
     let after = alice
         .call("GET", "/api/exports/settings.json", None)
@@ -616,6 +642,15 @@ async fn settings_restore_rejects_invalid_stale_and_unauthorized_requests_atomic
         StatusCode::FORBIDDEN
     );
     let mut bad = Vec::new();
+    let mut reserved = settings_fixture();
+    let category = reserved["classifications"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|item| item["kind"] == "category")
+        .unwrap();
+    category["name"] = json!(" UnCategorized ");
+    bad.push(reserved);
     let mut file = settings_fixture();
     file["version"] = json!(2);
     bad.push(file);

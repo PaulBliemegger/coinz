@@ -68,7 +68,7 @@ pub struct NewItem {
     name: String,
     color: String,
 }
-fn validated_name(name: &str, kind: Kind) -> Result<String> {
+pub(crate) fn validated_name(name: &str, kind: Kind) -> Result<String> {
     let name = domain::text(name, "Name", 60)?;
     if kind == Kind::Category && name.to_lowercase() == "uncategorized" {
         return Err(AppError::invalid(

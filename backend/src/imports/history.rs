@@ -74,6 +74,7 @@ struct Member {
     transaction_id: Option<String>,
     revision: Option<i64>,
     original_revision: i64,
+    receipt: bool,
     overlapping: bool,
     date: String,
     description: String,
@@ -81,7 +82,7 @@ struct Member {
 }
 impl Member {
     fn edited(&self) -> bool {
-        self.revision != Some(self.original_revision)
+        self.receipt || self.revision != Some(self.original_revision)
     }
     fn preview(&self) -> Option<EntryPreview> {
         self.transaction_id.as_ref().map(|id| EntryPreview {
@@ -90,11 +91,13 @@ impl Member {
             description: self.description.clone(),
             amount_cents: self.amount_cents.clone(),
             overlapping: self.overlapping,
+            receipt: self.receipt,
         })
     }
 }
 #[derive(Serialize)]
 pub struct EntryPreview {
+    receipt: bool,
     id: String,
     date: String,
     description: String,
@@ -126,6 +129,7 @@ async fn review(
         .ok_or_else(AppError::not_found)?;
     let members=sqlx::query_as::<_,Member>("SELECT e.transaction_id,t.revision,e.revision AS original_revision,
        COALESCE(t.date,'') AS date,COALESCE(t.description,'') AS description,CAST(COALESCE(t.amount_cents,0) AS TEXT) AS amount_cents,
+       EXISTS(SELECT 1 FROM income_receipts r WHERE r.user_id=e.user_id AND r.transaction_id=e.transaction_id) AS receipt,
        EXISTS(SELECT 1 FROM import_batch_entries other WHERE other.user_id=e.user_id AND other.transaction_id=e.transaction_id AND other.batch_id<>e.batch_id) AS overlapping
        FROM import_batch_entries e LEFT JOIN transactions t ON t.id=e.transaction_id AND t.user_id=e.user_id
        WHERE e.user_id=? AND e.batch_id=? AND e.role='added' ORDER BY t.date DESC,t.created_at DESC,t.id DESC,e.rowid")

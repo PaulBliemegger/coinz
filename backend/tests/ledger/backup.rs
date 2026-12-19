@@ -226,3 +226,61 @@ async fn backup_preserves_corrected_evidence_and_invalidates_open_plans() {
     );
     assert_eq!(restored["data"]["transactions"][0]["description"], "Fixed");
 }
+
+#[tokio::test]
+async fn portable_references_remain_backuppable() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let entry = "aaaaaaaa-1111-1111-1111-111111111111";
+    let source = "bbbbbbbb-1111-1111-1111-111111111111";
+    let csv = format!(
+        "date,amount,description,category,labels,source,entry_ref,source_ref,origin,currency\n2026-01-03,-5,One,,[],Bank,{entry},{source},manual,EUR"
+    );
+    for id in [entry, source] {
+        for bad in [id.replace('-', ""), id.to_uppercase()] {
+            let input = json!({"csv":csv.replace(id,&bad)});
+            assert_eq!(
+                alice
+                    .call("POST", "/api/imports/restore/preview", Some(input.clone()))
+                    .await
+                    .1["rows"][0]["status"],
+                "invalid"
+            );
+            assert_eq!(
+                alice
+                    .call("POST", "/api/imports/restore/commit", Some(input))
+                    .await
+                    .0,
+                StatusCode::UNPROCESSABLE_ENTITY
+            );
+        }
+    }
+    assert_eq!(
+        alice
+            .call(
+                "POST",
+                "/api/imports/restore/commit",
+                Some(json!({"csv":csv}))
+            )
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let backup = export(&mut alice).await;
+    let body = preview(&mut bob, &backup).await;
+    assert_eq!(
+        bob.call("POST", RESTORE, Some(body)).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        bob.call(
+            "POST",
+            "/api/imports/restore/preview",
+            Some(json!({"csv":csv}))
+        )
+        .await
+        .1["rows"][0]["status"],
+        "known"
+    );
+}

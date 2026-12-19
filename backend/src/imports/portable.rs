@@ -47,6 +47,7 @@ pub fn parse(input: &str, currency: &str) -> Result<Vec<Row>> {
     if input.len() > MAX_BYTES {
         return Err(AppError::invalid("Coinz exports must be at most 16 MiB."));
     }
+    super::parse::validate_quotes(input, b',')?;
     let mut reader = csv::Reader::from_reader(input.as_bytes());
     if !recognizes(input) {
         return Err(AppError::invalid(
@@ -89,18 +90,21 @@ pub fn parse(input: &str, currency: &str) -> Result<Vec<Row>> {
                 ));
             }
             row.amount_cents = row.cents.to_string();
-            Uuid::parse_str(&record[6])
-                .map_err(|_| AppError::invalid("Entry references must be UUIDs."))?;
+            if !domain::canonical_reference(&record[6]) {
+                return Err(AppError::invalid(
+                    "Entry references must be lowercase hyphenated UUIDs.",
+                ));
+            }
             if !["manual", "csv", "unknown"].contains(&&record[8]) {
                 return Err(AppError::invalid(
                     "Use a valid entry origin: manual, csv or unknown.",
                 ));
             }
             if !record[3].is_empty() {
-                domain::text(&record[3], "Category", 60)?;
-                if record[3].trim().to_lowercase() == "uncategorized" {
-                    return Err(AppError::invalid("Leave category empty for Uncategorized."));
-                }
+                crate::classification::validated_name(
+                    &record[3],
+                    crate::classification::Kind::Category,
+                )?;
             }
             let mut labels: Vec<String> = serde_json::from_str(&record[4])
                 .map_err(|_| AppError::invalid("Labels must be a JSON array of names."))?;
@@ -122,10 +126,13 @@ pub fn parse(input: &str, currency: &str) -> Result<Vec<Row>> {
             }
             if !record[7].is_empty() {
                 domain::text(&record[5], "Source", 80)?;
-                Uuid::parse_str(&record[7])
-                    .map_err(|_| AppError::invalid("Source references must be UUIDs."))?;
+                if !domain::canonical_reference(&record[7]) {
+                    return Err(AppError::invalid(
+                        "Source references must be lowercase hyphenated UUIDs.",
+                    ));
+                }
                 if sources
-                    .insert(record[7].to_ascii_lowercase(), record[5].trim().to_owned())
+                    .insert(record[7].to_owned(), record[5].trim().to_owned())
                     .is_some_and(|name| name != record[5].trim())
                 {
                     return Err(AppError::invalid(
@@ -137,8 +144,8 @@ pub fn parse(input: &str, currency: &str) -> Result<Vec<Row>> {
                 category: record[3].trim().to_owned(),
                 labels,
                 source: record[5].trim().to_owned(),
-                entry_ref: record[6].to_ascii_lowercase(),
-                source_ref: record[7].to_ascii_lowercase(),
+                entry_ref: record[6].to_owned(),
+                source_ref: record[7].to_owned(),
                 origin: record[8].to_owned(),
             })
         })();

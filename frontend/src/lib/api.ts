@@ -198,6 +198,7 @@ export interface ImportBatch {
   removed: number;
 }
 export interface ImportEntryPreview {
+  receipt: boolean;
   id: string;
   date: string;
   description: string;

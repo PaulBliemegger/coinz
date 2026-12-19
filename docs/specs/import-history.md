@@ -49,6 +49,11 @@ It exposes the same preview fields and individual inclusion controls.
 Already-deleted entries are a note, not another list. Matched-existing counts are
 explained separately and do not inflate protected-addition counts.
 
+An entry linked to expected income counts as protected even when Settings
+and Entry CSV reconnected it during import. Its preview marks the receipt and
+warns that explicitly removing it deletes the link. Default removal followed
+by reimport keeps the same receipt and pending amount.
+
 Edited entries are protected by default. Each edited entry has its own
 unchecked inclusion checkbox; there is no all-edits override. Selecting an edited
 entry adds it to the removal preview and updates counts immediately. Its checkbox

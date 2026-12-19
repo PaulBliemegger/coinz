@@ -92,6 +92,11 @@ date,amount,description,category,labels,source,entry_ref,source_ref,origin,curre
 - `category`: saved name, or empty for Uncategorized. `labels`: a JSON array of
   saved label names inside the CSV field, preserving separators and punctuation.
   Duplicate label names are invalid. Labels are sorted for deterministic output.
+- Entry CSV, Settings JSON and account backup use lowercase, hyphenated UUIDs
+  for portable references. Compact or uppercase variants are invalid. This
+  ensures accepted entries and sources can be included in a complete backup.
+  Category names follow ordinary creation rules, including the reserved
+  Uncategorized fallback after trimming and ignoring case.
 - `source`: saved name, or empty. `source_ref`: UUID reference, or empty with the
   source. Distinct references preserve distinct sources even with identical names.
   A source-less entry remains source-less. Existing source-reference/name
