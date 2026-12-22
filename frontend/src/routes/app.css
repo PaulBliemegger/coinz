@@ -858,6 +858,7 @@ dialog form {
   background: var(--line);
 }
 .result-totals.wide-figures > span {
+  container-type: inline-size;
   border: 0;
   background: var(--paper);
 }
@@ -865,7 +866,8 @@ dialog form {
   background: var(--soft);
 }
 .result-totals.wide-figures strong {
-  font-size: 1rem;
+  /* Fit a 26-character signed CHF total in the available column. */
+  font-size: clamp(0.875rem, 6cqi, 1rem);
 }
 .pagination {
   align-items: center;
