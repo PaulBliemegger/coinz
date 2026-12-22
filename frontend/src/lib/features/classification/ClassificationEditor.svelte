@@ -7,8 +7,14 @@
     catalog,
     category,
     labels,
+    categoryLocked = false,
     disabled = false,
     compactUncategorized = false,
+    categoryFallback = 'Uncategorized',
+    categoryOnly = false,
+    labelSearch = false,
+    retainedCategoryId,
+    retainedLabelIds = [],
     name,
     idPrefix,
     onchange,
@@ -18,8 +24,14 @@
     catalog: ClassificationCatalog;
     category: ClassificationItem | null;
     labels: ClassificationItem[];
+    categoryLocked?: boolean;
     disabled?: boolean;
     compactUncategorized?: boolean;
+    categoryFallback?: string;
+    categoryOnly?: boolean;
+    labelSearch?: boolean;
+    retainedCategoryId?: string;
+    retainedLabelIds?: string[];
     name: string;
     idPrefix: string;
     onchange: (change: ClassificationChange) => Promise<void>;
@@ -39,7 +51,9 @@
       .filter(
         (item) =>
           !item.archived ||
-          (mode === 'category' ? category?.id === item.id : labels.some((l) => l.id === item.id)),
+          (mode === 'category'
+            ? category?.id === item.id || retainedCategoryId === item.id
+            : labels.some((l) => l.id === item.id) || retainedLabelIds.includes(item.id)),
       )
       .filter((item) => item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),
   );
@@ -152,10 +166,10 @@
       title={compactUncategorized && !category ? 'Uncategorized · choose a category' : undefined}
       bind:this={categoryTrigger}
       id={`${idPrefix}-category`}
-      aria-label={`Change category for ${name}: ${category?.name ?? 'Uncategorized'}`}
+      aria-label={`Change category for ${name}: ${category?.name ?? categoryFallback}`}
       aria-expanded={mode === 'category'}
       aria-controls={`${idPrefix}-picker`}
-      disabled={busy || disabled}
+      disabled={busy || disabled || categoryLocked}
       onclick={() => open('category')}
     >
       {#if compactUncategorized && !category}<span aria-hidden="true">—</span>
@@ -171,7 +185,7 @@
         >
           <path d="M3 7V5h6l2 2h10v13H3Z" />
         </svg>
-        <span>{category?.name ?? 'Uncategorized'}</span><span
+        <span>{category?.name ?? categoryFallback}</span><span
           class="category-chevron"
           aria-hidden="true"
         >
@@ -179,26 +193,28 @@
         </span>
       {/if}
     </button>
-    <div class="entry-labels">
-      {#each labels as item (item.id)}<LabelChip
-          {item}
+    {#if !categoryOnly}
+      <div class="entry-labels">
+        {#each labels as item (item.id)}<LabelChip
+            {item}
+            disabled={busy || disabled}
+            onremove={() => apply({ action: 'remove_labels', label_ids: [item.id] })}
+          />{/each}
+        <button
+          type="button"
+          class={labelSearch ? 'button quiet' : 'label-plus'}
+          bind:this={labelTrigger}
+          id={`${idPrefix}-labels`}
+          aria-label={`Add labels to ${name}`}
+          aria-expanded={mode === 'quick' || mode === 'labels'}
+          aria-controls={`${idPrefix}-picker`}
           disabled={busy || disabled}
-          onremove={() => apply({ action: 'remove_labels', label_ids: [item.id] })}
-        />{/each}
-      <button
-        type="button"
-        class="label-plus"
-        bind:this={labelTrigger}
-        id={`${idPrefix}-labels`}
-        aria-label={`Add labels to ${name}`}
-        aria-expanded={mode === 'quick' || mode === 'labels'}
-        aria-controls={`${idPrefix}-picker`}
-        disabled={busy || disabled}
-        onclick={() => open('quick')}
-      >
-        +
-      </button>
-    </div>
+          onclick={() => open(labelSearch ? 'labels' : 'quick')}
+        >
+          {labelSearch ? '+ Add labels' : '+'}
+        </button>
+      </div>
+    {/if}
   </div>
   {#if mode}
     <section
@@ -262,7 +278,9 @@
             placeholder={mode === 'category' ? 'Find a category…' : 'Find a label…'}
           />
           <div class="classification-choices">
-            {#if mode === 'category' && 'uncategorized'.includes(search.trim().toLocaleLowerCase())}
+            {#if mode === 'category' && !categoryOnly && categoryFallback
+                .toLocaleLowerCase()
+                .includes(search.trim().toLocaleLowerCase())}
               <button
                 type="button"
                 class="classification-choice"
@@ -270,7 +288,7 @@
                 aria-pressed={!category}
                 onclick={() => apply({ action: 'set_category', category_id: null })}
               >
-                Uncategorized <span aria-hidden="true">{!category ? '✓' : ''}</span>
+                {categoryFallback} <span aria-hidden="true">{!category ? '✓' : ''}</span>
               </button>
             {/if}
             {#each candidates as item (item.id)}

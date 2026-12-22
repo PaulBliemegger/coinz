@@ -32,7 +32,10 @@ export interface BudgetPlan {
   spending_cents: string;
   unbudgeted_spending_cents: string;
   budget_total_cents: string;
+  targeted_spending_cents: string;
+  budget_remaining_cents: string;
   planned_income_cents: string;
+  income_difference_cents: string;
   pending_income_cents: string;
   unallocated_cents: string;
   from_recorded_cents: string;

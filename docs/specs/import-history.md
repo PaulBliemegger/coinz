@@ -8,21 +8,25 @@ matching, and duplicate semantics.
 
 `/imports` lists import commits newest first, 20 per page, with source, display
 filename, import time, valid file date span, added/matched/known counts, and the
-number removed through batch removal. The date span describes valid file rows,
-including excluded rows; it does not promise continuous coverage. Raw uploads
-and client file paths are not stored. Filename is an optional basename, trimmed
-and limited to 160 characters; API clients may omit it (display: CSV import).
+number removed through batch removal and how many additions are still recorded.
+The date span describes valid file rows, including excluded rows, and can contain
+gaps. History stores the display filename as a trimmed basename of up to 160
+characters. If an API client omits the filename, history displays **CSV import**.
 
 Each successful commit creates a history record atomically with its changes,
 including known-only or empty-selection API commits. Preview/cancellation/failed
 commits create none. The UI still disables submission when nothing is selected.
 Old import evidence remains valid but is not retroactively invented into batches.
 A subset import and a later import of the remainder are separate batches.
+**View entries** opens Transactions filtered to live entries added by that batch.
+It is available in history while any additions remain.
 
 ## Review and removal
 
-Review opens batch details in place. Only transactions **created** by that batch
-can be removed. Manual/existing entries merely matched by the batch are preserved.
+**Review import** on the import confirmation opens the same batch detail as
+**Review** in history. Removal controls are in the batch detail. Only transactions
+**created** by that batch can be removed. Manual or existing entries matched by
+the batch are preserved.
 
 Each entry has at most one **creating import**: the batch that first inserted it.
 Only that batch's `added` association owns the entry for batch removal. Later
@@ -45,6 +49,11 @@ It exposes the same preview fields and individual inclusion controls.
 Already-deleted entries are a note, not another list. Matched-existing counts are
 explained separately and do not inflate protected-addition counts.
 
+An entry linked to expected income counts as protected even when Settings
+and Entry CSV reconnected it during import. Its preview marks the receipt and
+warns that explicitly removing it deletes the link. Default removal followed
+by reimport keeps the same receipt and pending amount.
+
 Edited entries are protected by default. Each edited entry has its own
 unchecked inclusion checkbox; there is no all-edits override. Selecting an edited
 entry adds it to the removal preview and updates counts immediately. Its checkbox
@@ -60,8 +69,9 @@ does not change entry revisions; see [categories and labels](classification.md).
 
 Remove N entries reveals adjacent Confirm removal and Cancel controls; no centered
 modal or automatic focus on the destructive action. The count names the actual
-scope, across pages/months. Confirmation is reset when inclusion changes. This
-is permanent deletion, not a rollback of matches, edits, sources, or other batches.
+scope across pages and months. Cancel leaves the ledger and history intact.
+Confirmation resets when inclusion changes. Confirming permanently deletes the
+selected entries.
 
 The backend rechecks membership, revisions, overlaps, and ownership under the
 SQLite write lock. A stale review token rejects removal with an actionable reload
@@ -70,9 +80,15 @@ history counts commit atomically. Deletion clears duplicate evidence, allowing
 reimport. History remains; already-deleted counts include ordinary entry deletion
 and batch removal, whereas `removed` counts only this batch-removal operation.
 
+After removal, show the operation's removed count. The batch detail retains its
+cumulative removal count and shows how many additions are still recorded. To
+import another file or retry a file, use **Import CSV** and the standard setup and
+duplicate review. A successful import creates its own batch.
+
 ## API and acceptance evidence
 
 - `GET /api/imports/history?page=1` returns `{ batches, page, pages }`.
+  Each batch includes its live addition count (`remaining`).
 - `GET /api/imports/history/{id}` returns `{ batch, removable, edited, overlapping,
   already_deleted, token, removable_entries, edited_entries }`.
   The preview arrays contain current owned `id`, `date`, `description`, and exact
@@ -95,9 +111,14 @@ Changing entries after review rejects the old token. Removed entries can be
 previewed/imported again; retained entries remain known. Other users cannot list,
 review, or remove this batch.
 
-`backend/tests/ledger.rs` covers these persistence/ownership/CSRF/stale-review cases.
+`backend/tests/ledger/history.rs` covers these persistence/ownership/CSRF/stale-review cases.
 Desktop/phone journeys cover a multi-month 32-entry import, cross-page removal,
 protected edits, explicit inclusion, subset reimport and repeated preview.
+The wrong-file journey imports two additions and matches a manual entry, edits
+one addition, cancels once, rejects a stale review, then removes only the
+untouched addition. The standard import flow offers that row as new and identifies
+the two retained rows as already imported. The second batch owns the new entry.
+Another upload sees all three rows as already imported.
 
 Individual-selection regression: with three edited additions and one unchanged
 addition, choosing two edited IDs removes those two plus the unchanged addition.

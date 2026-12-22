@@ -16,16 +16,49 @@ pub struct Row {
     pub date: String,
     pub description: String,
     pub amount_cents: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub csv_category: Option<String>,
     pub external_id: String,
     pub error: Option<String>,
     #[serde(skip)]
     pub cents: i64,
 }
 
+// The csv reader tolerates stray quotes and EOF inside a quoted field.
+pub(super) fn validate_quotes(input: &str, delimiter: u8) -> Result<()> {
+    enum Field {
+        Start,
+        Plain,
+        Quoted,
+        Closed,
+    }
+    use Field::*;
+    let mut field = Start;
+    let invalid = || {
+        AppError::invalid("Check CSV quoting. Close quoted fields and double quotes inside them.")
+    };
+    for byte in input.trim_start_matches('\u{feff}').bytes() {
+        field = match (field, byte) {
+            (Start | Closed, b'"') => Quoted,
+            (Quoted, b'"') => Closed,
+            (Quoted, _) => Quoted,
+            (_, b'\r' | b'\n') => Start,
+            (_, b) if b == delimiter => Start,
+            (Closed, _) | (Plain, b'"') => return Err(invalid()),
+            _ => Plain,
+        };
+    }
+    if matches!(field, Quoted) {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
 pub fn parse(input: &str) -> Result<Vec<Row>> {
     if input.len() > MAX_BYTES {
         return Err(AppError::invalid("CSV files must be at most 256 KiB."));
     }
+    validate_quotes(input, b',')?;
     let mut reader = csv::ReaderBuilder::new().from_reader(input.as_bytes());
     let headers = reader
         .headers()
@@ -48,6 +81,7 @@ pub fn parse(input: &str) -> Result<Vec<Row>> {
         })?;
         let mut row = Row {
             portable: None,
+            csv_category: None,
             record: i + 2,
             date: record[0].trim().into(),
             description: record[1].trim().into(),
@@ -106,6 +140,7 @@ fn records(input: &str, delimiter: &str) -> Result<(Vec<String>, Vec<csv::String
         ";" => b';',
         _ => return Err(AppError::invalid("Choose comma or semicolon delimiter.")),
     };
+    validate_quotes(input, delimiter)?;
     let mut reader = csv::ReaderBuilder::new()
         .delimiter(delimiter)
         .from_reader(input.as_bytes());
@@ -220,6 +255,11 @@ pub fn mapped(input: &str, layout: &Layout) -> Result<Vec<Row>> {
         .map(|header| column(&headers, header))
         .collect::<Result<Vec<_>>>()?;
     let value = column(&headers, &layout.amount)?;
+    let category = layout
+        .category
+        .as_ref()
+        .map(|h| column(&headers, h))
+        .transpose()?;
     let external = layout
         .external_id
         .as_ref()
@@ -236,6 +276,9 @@ pub fn mapped(input: &str, layout: &Layout) -> Result<Vec<Row>> {
         .map(|(i, record)| {
             let mut row = Row {
                 portable: None,
+                csv_category: category
+                    .map(|i| record[i].trim().to_owned())
+                    .filter(|name| !name.is_empty()),
                 record: i + 2,
                 date: record[date].trim().into(),
                 description: descriptions
@@ -284,6 +327,7 @@ mod tests {
             amount: "Value".into(),
             description: "Name".into(),
             description_extra: Vec::new(),
+            category: None,
             external_id: Some("ID".into()),
             delimiter: ";".into(),
             date_format: "DD.MM.YYYY".into(),

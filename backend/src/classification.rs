@@ -68,7 +68,7 @@ pub struct NewItem {
     name: String,
     color: String,
 }
-fn validated_name(name: &str, kind: Kind) -> Result<String> {
+pub(crate) fn validated_name(name: &str, kind: Kind) -> Result<String> {
     let name = domain::text(name, "Name", 60)?;
     if kind == Kind::Category && name.to_lowercase() == "uncategorized" {
         return Err(AppError::invalid(
@@ -193,23 +193,41 @@ pub async fn setup(
     Json(input): Json<Setup>,
 ) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
-    if input.categories.len() > 30 || input.labels.len() > 30 {
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    apply_setup(&mut tx, &user.id, input.categories, input.labels).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub(crate) async fn has_setup(conn: &mut SqliteConnection, owner: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM classification_setup WHERE user_id=?1
+         UNION ALL SELECT 1 FROM classifications WHERE user_id=?1)",
+    )
+    .bind(owner)
+    .fetch_one(conn)
+    .await?)
+}
+
+pub(crate) async fn apply_setup(
+    conn: &mut SqliteConnection,
+    owner: &str,
+    categories: Vec<String>,
+    labels: Vec<String>,
+) -> Result<()> {
+    if categories.len() > 30 || labels.len() > 30 {
         return Err(AppError::invalid(
             "Choose at most 30 categories and labels during setup.",
         ));
     }
-    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    for (kind, names) in [
-        (Kind::Category, input.categories),
-        (Kind::Label, input.labels),
-    ] {
+    for (kind, names) in [(Kind::Category, categories), (Kind::Label, labels)] {
         for name in names {
             let name = validated_name(&name, kind)?;
-            let exists: bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM classifications WHERE user_id=? AND kind=? AND name_key=?)").bind(&user.id).bind(kind.as_str()).bind(name.to_lowercase()).fetch_one(&mut *tx).await?;
+            let exists: bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM classifications WHERE user_id=? AND kind=? AND name_key=?)").bind(owner).bind(kind.as_str()).bind(name.to_lowercase()).fetch_one(&mut *conn).await?;
             if !exists {
                 insert(
-                    &mut tx,
-                    &user.id,
+                    conn,
+                    owner,
                     &NewItem {
                         kind,
                         name,
@@ -221,11 +239,10 @@ pub async fn setup(
         }
     }
     sqlx::query("INSERT OR IGNORE INTO classification_setup(user_id) VALUES(?)")
-        .bind(&user.id)
-        .execute(&mut *tx)
+        .bind(owner)
+        .execute(conn)
         .await?;
-    tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(())
 }
 
 pub async fn owned_item(
@@ -249,7 +266,7 @@ pub async fn entry_category(
     owner: &str,
     entry: &str,
 ) -> Result<Option<Item>> {
-    Ok(sqlx::query_as("SELECT c.id,c.name,c.color,c.archived FROM entry_categories e JOIN classifications c ON c.id=e.category_id AND c.user_id=e.user_id WHERE e.user_id=? AND e.transaction_id=?").bind(owner).bind(entry).fetch_optional(conn).await?)
+    Ok(sqlx::query_as("SELECT c.id,c.name,c.color,c.archived FROM entry_categories e JOIN classifications c ON c.id=e.category_id AND c.user_id=e.user_id WHERE e.user_id=?1 AND e.transaction_id=(SELECT category_entry_id FROM ledger_activity WHERE user_id=?1 AND id=?2)").bind(owner).bind(entry).fetch_optional(conn).await?)
 }
 pub async fn entry_labels(
     conn: &mut SqliteConnection,
@@ -264,6 +281,18 @@ pub async fn set_category(
     entry: &str,
     category: Option<&str>,
 ) -> Result<()> {
+    if sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM refund_links WHERE user_id=? AND transaction_id=?)",
+    )
+    .bind(owner)
+    .bind(entry)
+    .fetch_one(&mut *conn)
+    .await?
+    {
+        return Err(AppError::invalid(
+            "Edit the original purchase to change a refund category.",
+        ));
+    }
     if let Some(id) = category {
         let item = owned_item(conn, owner, id, Kind::Category).await?;
         let current = entry_category(conn, owner, entry).await?;
@@ -340,22 +369,14 @@ pub fn validate_ids(ids: &[String], allow_empty: bool) -> Result<()> {
 pub async fn assign(
     State(state): State<AppState>,
     session: Session,
+    headers: axum::http::HeaderMap,
     Json(input): Json<BulkAssignment>,
 ) -> Result<StatusCode> {
     let user = auth::user(&session, &state.pool).await?;
     validate_ids(&input.ids, false)?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::ledger::check_revisions(&mut tx, &user.id, &input.ids, &headers).await?;
     for id in &input.ids {
-        let owned: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM transactions WHERE id=? AND user_id=?)",
-        )
-        .bind(id)
-        .bind(&user.id)
-        .fetch_one(&mut *tx)
-        .await?;
-        if !owned {
-            return Err(AppError::not_found());
-        }
         match &input.change {
             Assignment::SetCategory { category_id } => {
                 set_category(&mut tx, &user.id, id, category_id.as_deref()).await?

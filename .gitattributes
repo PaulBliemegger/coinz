@@ -2,3 +2,5 @@
 backend/migrations/*.sql text eol=lf
 # Prettier also expects LF; leave binary frontend assets auto-detected.
 frontend/** text=auto eol=lf
+
+scripts/*.sh text eol=lf

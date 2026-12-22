@@ -18,7 +18,7 @@ With Node installed, install the pinned package manager:
 ```sh
 npm install --global pnpm@11.25.0
 make setup
-cargo run --locked -- create-user wabo
+cargo run --locked -- create-user alex
 make dev
 ```
 
@@ -45,18 +45,11 @@ changes your local Git configuration.
 `--locked` so they use the reviewed dependency resolution. Include lockfile changes
 when intentionally updating Rust dependencies.
 
-## Planned maintenance
-
-The temporary [code cleanup plan](code-cleanup-plan.md) describes the proposed
-behavior-preserving slices from the repository review. It is separate from
-[Pi deployment preparation](deployment.md#first-pi-trial); remove the plan and this
-link when the work is complete or superseded.
-
 ## Tests and checks
 
 ```sh
 make format          # Apply Rust and frontend formatting
-make quickcheck      # Formatting checks and frontend lint
+make quickcheck      # Release version, formatting and frontend lint
 make browser-install # One-time Chromium download for Playwright
 make check           # Lint, tests, type checks, builds, desktop/phone journeys
 ```
@@ -72,6 +65,7 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/absolute/path/to/chromium make check
 Individual checks:
 
 ```sh
+node --test scripts/release.test.mjs
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 pnpm --dir frontend check
@@ -93,8 +87,9 @@ fix and rerun it locally, then run `make check` before pushing. CI verifies the
 result. No Git commit or GitHub run is needed for each debugging attempt.
 See [Playwright's debugging options](https://playwright.dev/docs/test-cli#common-options).
 
-Each invocation creates a fresh synthetic database and removes it when the test
-server exits. Prefer restarting the command between debugging attempts: the current
+Each invocation creates a fresh synthetic database in the OS temporary directory.
+Playwright asks the test server to shut down gracefully so it can remove its run
+directory. Prefer restarting the command between debugging attempts: the current
 journeys share their project user's state within a server lifetime, so repeated
 execution in a long-running UI/watch session can collide with earlier fixture
 names. App changes require rebuilding the artifacts; the Make targets do that.
@@ -118,19 +113,17 @@ are independent of the agent's sandbox policy.
 
 ## Development schema baseline and reset
 
-`backend/migrations/0001_initial.sql` is the clean pre-v0.1 schema baseline.
-The earlier 14-migration development history is no longer supported. New databases
-start directly with the active schema; retired opening-balance/snapshot tables
-are omitted. Future schema changes use new numbered migrations.
+The [v0.2.0 baseline](architecture.md#guardrails) replaces every earlier
+development history, including the six-migration build. Never edit released SQL
+or migration metadata. Put the next schema change in `0002_<description>.sql`.
+For retained data follow the [separate-volume transition](deployment.md#upgrades-that-require-a-clean-database).
 
-An existing database from the earlier history will fail migration validation.
-Startup never deletes data or rewrites migration checksums. For disposable local
-development data using the default `data` directory, stop `make dev` with Ctrl-C,
-then run from the repository root:
+For disposable local development data using the default `data` directory,
+stop `make dev` with Ctrl-C, then run from the repository root:
 
 ```sh
 rm -f -- data/coinz.sqlite3 data/coinz.sqlite3-wal data/coinz.sqlite3-shm
-cargo run --locked -- create-user wabo
+cargo run --locked -- create-user alex
 make dev
 ```
 
@@ -139,29 +132,81 @@ choose your username when recreating the account. If you set `COINZ_DATA_DIR`,
 use that directory instead of `data`. No export or restoration is needed for
 disposable fixtures; import the synthetic demo again if desired.
 
-When keeping data across a future deliberate development reset, use the
-[settings JSON and entry CSV workflow](specs/data-portability.md).
-A checksum error on a database already using this baseline can also indicate
-modified migration bytes: keep SQL files at LF and rebuild before diagnosing it.
-Do not bypass checksum validation or delete migration metadata.
+Keep SQL files at LF. If a database created with the definitive baseline fails
+checksum validation, verify the binary and migration bytes before proceeding.
+
+### Baseline verification
+
+Run `cargo test --locked --test schema` and
+`cargo test --locked --test ledger restores_281dd86`. The latter uses the
+[synthetic export pair](../backend/tests/fixtures/281dd86) captured from
+`settings_restore_round_trip_relationships_receipts_and_user_isolation` at
+`281dd86` after adding the composed-description profile. To reproduce it, save the
+final Settings response (pretty-printed JSON) and Entry CSV before the
+destination restore. Generated local IDs can differ.
+
+For the squash we applied the six SQL files from `0b8474d` in order and the
+new baseline separately to temporary SQLite databases with foreign keys on.
+Application schema names, owners and SQL (ignoring formatting whitespace)
+matched for 23 tables, 45 indexes including automatic indexes, 13 triggers
+and two views. We compared `table_xinfo`, `foreign_key_list`, `index_list` and
+`index_xinfo`, and both databases passed foreign key and integrity checks.
+SQLx history intentionally differs. The CLI rejected populated synthetic
+six-version histories in WAL and DELETE mode with unchanged database bytes.
 
 ## Verification status
 
-Snapshot, 2026-11-24: after the clean schema reset, the owner confirmed the local
-app works and the tests passed. Earlier owner-run checks also covered CSV and
-settings JSON restoration. The agent-run baseline checks passed formatting/lint,
-Clippy, 57 Rust tests, frontend type checks, 9 frontend unit-test files and both
-production builds. Agent-run Playwright reached server startup but the sandbox
-denied sockets; the owner subsequently reported a passing run. Owner-run results
-are reported evidence, separate from checks executed by the agent.
+2026-12-19, v0.2.0 stabilization with Node 24.22.3 and pnpm 11.25.0.
+`make quickcheck` passed. The first `make check` failed the currency versus
+first-budget concurrency assertion. It passed alone and with
+`RUST_TEST_THREADS=3 make check`. The latter passed release tests, Clippy,
+90 Rust tests, Svelte diagnostics (no errors or warnings), all 12 frontend
+test files and both production builds. Playwright server startup failed in
+the default sandbox, which denied loopback. The original concurrency failure
+has no confirmed cause.
 
-The shared synthetic UI was reviewed at desktop/phone widths during portability
-work. Native and browser checks do not establish Pi runtime performance or prove
-that the latest container image has been deployed. The first Pi trial remains to
-be performed; see [deployment](deployment.md#first-pi-trial).
+Browser checks used those builds in a separate sandbox with private loopback,
+no external network, fresh profiles and temporary synthetic SQLite databases.
+The combined run stopped with exit 137 after 72 journeys. Of 46 desktop
+journeys, 45 passed on that run. The duplicate-choice test needed to expand
+the second row before selecting it. The corrected test passed separately on
+desktop and phone, followed by clean formatting, lint and Svelte checks.
+A fresh run of the entire phone project passed all 46 journeys. All 92 cases
+therefore passed across runs. Reviewed the interrupted-save warning at 1440
+and 375 CSS pixels and the desktop export controls.
 
-Use the pinned toolchain versions above. Some prior agent checks used Node 26 and
-reported an engine warning; that does not change the supported Node version.
-Future feature work should report its executed checks and limitations when handed
-off. Update this snapshot at a meaningful verification boundary rather than
-copying session status into every feature spec.
+### Earlier verification before stabilization
+
+`make quickcheck` passed. The default sandbox denied loopback and Chromium
+startup. The isolated rerun used a disposable copy of the source, private
+loopback, no external network, fresh browser profiles and synthetic SQLite data.
+`make check` passed in that environment, including three release tests, Clippy,
+84 Rust tests, Svelte diagnostics (zero errors or warnings), 24 frontend tests,
+both production builds and all 84 Chromium journeys (42 desktop and 42 phone,
+one worker, no skips).
+
+The checkout contained 82 Playwright cases before verification. A CSV review
+locator still expected an ISO display date, and exact label lookups missed the
+regional selects. The updated tests check the displayed date and exact combobox
+names. A new [large CHF and transfer case](../frontend/e2e/onboarding.spec.ts)
+runs in both projects. The review found split signs and digits in large totals,
+a clipped Ledger search hint and incorrect singular counts in import review.
+The fixes preserve the exact amounts and use count-specific accessible names.
+
+Reviewed rendered Chromium screenshots at 320, 375, 1024 and 1440 CSS pixels.
+Ten additional disposable Playwright checks passed across phone and laptop
+layouts. They exercised all four currencies with both number formats, all four
+date orders, leap-day calendar selection, invalid dates, keyboard editing,
+touch emulation, legacy EUR CSV rejection in USD and all five palettes in
+light and dark. See the [release handoff](handoffs/v0.2.0.md#outstanding-signoff)
+for remaining manual checks.
+
+Three offline release tests cover version increases, interrupted publication,
+conflicts and stale runs. Workflow YAML, embedded shell syntax, smoke script
+syntax and simulated publication order were checked locally. Neither native
+container smoke job nor GitHub/GHCR publication was executed here.
+
+These results cover the source and synthetic test environment. Verify each
+installation separately using the [upgrade checklist](deployment.md#upgrade-checklist).
+Update this snapshot at meaningful verification boundaries. Keep detailed run
+history in CI or the associated change review.

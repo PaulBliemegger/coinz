@@ -8,8 +8,8 @@ interaction rules and implementation status; the
 
 - Lead with the person's task and financial meaning. Transaction description,
   date, and amount come before import record numbers, bank IDs, and filenames.
-- Use cream paper in light mode and warm brown surfaces in dark mode, with
-  restrained terracotta actions. System appearance is the default. Keep entry
+- Use muted paper surfaces and restrained action colors in each palette.
+  System appearance is the default. Keep entry
   rows compact while retaining comfortable spacing between sections.
   Serif headings give character; readable sans-serif text and aligned tabular
   amounts support scanning. Reuse existing tokens and controls.
@@ -21,11 +21,29 @@ interaction rules and implementation status; the
   Keep essential amounts, scope, errors, and duplicate state visible.
 - Show contextual controls when they are useful. One primary action per step;
   bulk controls appear after selection. Avoid permanent dashboard toolbars.
-- Humor is occasional and low stakes. Keep confirmations, errors, duplicate
-  decisions, and financial assumptions literal. No streak pressure or rewards
-  tied to income/spending amounts.
+- Use the [Coinz voice](#coinz-voice) for low-stakes moments. No streak
+  pressure or rewards tied to income or spending amounts.
 - Support keyboard and phone use with labeled controls, visible focus, adequate
   contrast, touch targets, and layouts that reflow instead of shrinking text.
+
+## Coinz voice
+
+Coinz is energetic, dry and a little sarcastic. Aim the joke at paperwork,
+software or Coinz itself. Never judge a person's spending or assume how they
+feel about their finances. Keep it short and give each area one punchline.
+
+The login headline, main page subtitles and Settings introduction draw from
+[short alternatives](../frontend/src/lib/voice.ts) on entry. A line can repeat.
+Keep it steady through typing, filtering, loading and saves. Page names, button
+labels and field labels stay predictable. Placeholders are examples only.
+
+Empty states still say what happened and how to proceed. For example, a Ledger
+search with no results can mention checking under the couch, then suggest
+another search or a wider date range. A finished rule scan or CSV mapping
+can get a small acknowledgment. Keep errors, security instructions, duplicate
+decisions, confirmations, save receipts and financial explanations literal.
+Budget subtitles are independent of the figures. Commentary on spending against
+a plan is deferred.
 
 ## Import and entry interactions
 
@@ -36,8 +54,9 @@ and keep the final action within reach. The
 and duplicate decisions; [import history](specs/import-history.md) owns removal
 previews and edit protection.
 
-Entries should read like a notebook at rest. Direct field activation avoids an
-extra edit mode, and whole-row feedback makes selection clear. Motion should
+Entries should read like a notebook at rest. One pencil opens the transaction
+editor, with category and label shortcuts still available on the row. Whole-row
+feedback makes selection clear. Motion should
 support that feedback without moving the text or controls. See
 [ledger interactions](specs/manual-ledger.md#direct-editing-selection-and-provenance)
 for selection, animation, editing, and deletion rules.
@@ -65,8 +84,56 @@ Do not add nonfunctional controls for future settings or export.
 
 ## Evolution
 
+See [reporting](specs/reporting.md) for navigation and
+[CSV import](specs/csv-import.md) for the import workspace.
+
 Compare concrete designs with synthetic data, pick the interaction that feels
 clearest, and implement one slice at a time. Update the affected feature spec
 when a proposal becomes behavior; remove superseded proposals here instead of
 collecting a second roadmap. Favor a quiet ledger over configurable layouts or
 an elaborate design system.
+
+The palette picker and approved three-coin mark are implemented. The
+[ledger spec](specs/manual-ledger.md#appearance-and-user-menu) owns the picker,
+Settings, and appearance behavior. The three-coin mark uses comic outlines
+and muted hologram fills. The favicon adds a pale rounded background for
+contrast in browser tabs. XP and coin-stack progression are deferred.
+
+Open the [interactive palette study](designs/appearance/coinz-palettes.html)
+locally to compare the five palettes. Use Clay / Mushroom and Lavender /
+Graphite first. The study shows the earlier coin illustration; use the
+[finished coin mark](designs/appearance/coinz-finished-logo.html) for the
+approved three-coin shape and texture. Both previews use synthetic examples.
+
+## Visual refresh
+
+The [Ledger reference](designs/appearance/coinz-ledger-reference.html) records the
+approved direction with synthetic data. Open it locally, choose Clay / Mushroom
+or Lavender / Graphite and Light or Dark, then open the editor with the study
+control or the pencil on Market Hall. Resize the window to compare the
+desktop panel and phone sheet. The reference starts with one selected example
+transaction and shows the three-coin mark at 16 and 32 pixels.
+
+The app uses one centered global navigation bar. Month and Trends switch within
+the Overview heading. Ledger keeps a direct Import CSV action beside Add
+transaction in a toolbar shared by Ledger, Imports, and Organise. The switch
+and actions sit to the right of the heading on desktop and wrap below it on
+phones. Imports shows profiles and history as separate cards. Ledger leaves
+period, type, category, and label controls on the page and shows bulk actions
+when a row is selected. Period and entry type use matching labeled pill groups
+with aligned options on phones. Ledger offers First and Last alongside Previous
+and Next, with Newest first, Oldest first, and Highest amount first beside the
+entries heading. Sorting resets to page one. The refresh uses a monospace page
+title, wordmark, filter labels, and amounts, with system sans-serif for text and
+control labels. The
+[finished-logo study](designs/appearance/coinz-finished-logo.html)
+remains the reference for the stack's shape.
+
+Budget uses the palette's card surface for expected income, savings, the saved
+summary, and the category list. The annual budget comparison uses that same
+surface with a tinted selected row.
+
+The editor slides in from the side on desktop and rises on phones. Selected
+rows change their background and outline without moving their contents.
+Saving plays a short, silent coin animation. Reduced motion disables these
+effects.

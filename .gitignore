@@ -190,3 +190,7 @@ test-results/
 # Editor and OS files.
 .DS_Store
 *.swp
+
+# Local performance reports can include deployment details.
+/docs/performance-audit.md
+/docs/performance-audit.html

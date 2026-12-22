@@ -1,12 +1,17 @@
 pub mod auth;
+mod backup;
+pub use backup::accounts;
 pub mod budgets;
 pub mod classification;
 pub mod classification_deletion;
+mod currency;
 pub mod db;
 pub mod domain;
 pub mod error;
 pub mod imports;
 pub mod ledger;
+mod onboarding;
+mod refunds;
 pub mod reports;
 pub mod rules;
 pub mod settings_portability;
@@ -66,6 +71,7 @@ pub async fn app(
     };
     let api = Router::new()
         .route("/health", get(|| async { "ok" }))
+        .route("/currency", axum::routing::put(currency::change))
         .route("/session", get(auth::session_info))
         .route("/login", post(auth::login))
         .route("/logout", post(auth::logout))
@@ -87,6 +93,7 @@ pub async fn app(
             get(classification::catalog).post(classification::create),
         )
         .route("/classification/setup", post(classification::setup))
+        .route("/onboarding", get(onboarding::get).post(onboarding::update))
         .route(
             "/classification/{id}",
             axum::routing::put(classification::update).delete(classification_deletion::delete),
@@ -101,6 +108,10 @@ pub async fn app(
             axum::routing::put(rules::update).delete(rules::delete),
         )
         .route("/rules/suggest", post(rules::suggestions))
+        .route(
+            "/rules/history-suggestions",
+            get(rules::history_suggestions::list),
+        )
         .route("/rules/preview", post(rules::history::preview_definition))
         .route(
             "/rules/{id}/apply-preview",
@@ -112,8 +123,9 @@ pub async fn app(
         .route("/entries", get(reports::entries))
         .route("/exports/entries.csv", get(imports::portable::export))
         .route("/exports/settings.json", get(settings_portability::export))
+        .route("/exports/backup.json", get(backup::export))
         .route("/dashboard", get(reports::dashboard))
-        .route("/budgets/{month}", get(budgets::get).put(budgets::save))
+        .route("/budgets/yearly/{year}", get(budgets::get_year))
         .route("/insights/trends", get(reports::trends::get))
         .route("/insights/split", get(reports::split::get))
         .route("/imports/history", get(imports::history::list))
@@ -122,13 +134,26 @@ pub async fn app(
         .layer(RequestBodyLimitLayer::new(16 * 1024))
         .merge(
             Router::new()
+                .route("/budgets/{month}", get(budgets::get).put(budgets::save))
+                .layer(axum::extract::DefaultBodyLimit::max(budgets::REQUEST_LIMIT))
+                .layer(RequestBodyLimitLayer::new(budgets::REQUEST_LIMIT)),
+        )
+        .merge(
+            Router::new()
+                .route("/backup/preview", post(backup::preview))
+                .route("/backup/restore", post(backup::restore))
+                .layer(axum::extract::DefaultBodyLimit::max(backup::REQUEST_LIMIT))
+                .layer(RequestBodyLimitLayer::new(backup::REQUEST_LIMIT)),
+        )
+        .merge(
+            Router::new()
                 .route(
                     "/imports/profiles",
                     get(imports::profiles::list).post(imports::profiles::create),
                 )
                 .route(
                     "/imports/profiles/{id}",
-                    axum::routing::put(imports::profiles::update),
+                    axum::routing::put(imports::profiles::update).delete(imports::profiles::delete),
                 )
                 .layer(RequestBodyLimitLayer::new(128 * 1024)),
         )
@@ -149,6 +174,10 @@ pub async fn app(
                 .route(
                     "/settings/restore/commit",
                     post(settings_portability::restore),
+                )
+                .route(
+                    "/onboarding/restore-settings",
+                    post(settings_portability::restore_during_onboarding),
                 )
                 .layer(axum::extract::DefaultBodyLimit::max(8 * 1024 * 1024))
                 .layer(RequestBodyLimitLayer::new(8 * 1024 * 1024)),

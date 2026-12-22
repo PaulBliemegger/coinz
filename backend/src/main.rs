@@ -1,7 +1,11 @@
 use clap::{Parser, Subcommand};
-use coinz::{Config, auth, db};
+use coinz::{
+    Config,
+    accounts::{self, Action},
+    auth, db,
+};
 use std::{
-    io::{self, Read},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -37,12 +41,23 @@ enum Command {
         secure_cookie: bool,
     },
     /// Create a local user. Passwords are prompted for, never passed as arguments.
-    CreateUser {
-        username: String,
-        /// Read the password from stdin (useful with docker compose run -T).
-        #[arg(long)]
-        password_stdin: bool,
-    },
+    CreateUser(Credentials),
+    /// Change a local user's password and invalidate all their sessions.
+    ResetPassword(Credentials),
+    /// List local usernames.
+    ListUsers,
+    /// Clear all account data and restart setup, keeping the login and password.
+    ResetUser { username: String },
+    /// Permanently remove a local login and all its account data.
+    DeleteUser { username: String },
+}
+
+#[derive(clap::Args)]
+struct Credentials {
+    username: String,
+    /// Read the password from standard input instead of prompting twice.
+    #[arg(long)]
+    password_stdin: bool,
 }
 
 #[tokio::main]
@@ -50,11 +65,16 @@ async fn main() -> Result<ExitCode, Box<dyn std::error::Error + Send + Sync>> {
     let verbosity = EnvFilter::try_from_default_env().unwrap_or_else(|_| DEFAULT_LOG.into());
     logging_subscriber(verbosity, io::stdout).init();
     let args = Cli::parse();
+    let reset = matches!(args.command, Command::ResetPassword(_));
     match args.command {
-        Command::CreateUser {
+        Command::CreateUser(Credentials {
             username,
             password_stdin,
-        } => {
+        })
+        | Command::ResetPassword(Credentials {
+            username,
+            password_stdin,
+        }) => {
             let pool = db::connect(&args.data_dir).await?;
             let password = if password_stdin {
                 let mut password = String::new();
@@ -67,8 +87,29 @@ async fn main() -> Result<ExitCode, Box<dyn std::error::Error + Send + Sync>> {
                 }
                 password
             };
-            let user = auth::create_user(&pool, &username, &password).await?;
-            println!("Created user {}.", user.username);
+            if reset {
+                auth::reset_password(&pool, &username, &password).await?;
+                println!("Password reset. Existing sessions are invalid.");
+            } else {
+                let user = auth::create_user(&pool, &username, &password).await?;
+                println!("Created user {}.", user.username);
+            }
+        }
+        Command::ListUsers => {
+            let pool = db::connect(&args.data_dir).await?;
+            let users = accounts::list(&pool).await?;
+            if users.is_empty() {
+                println!("No local users.");
+            }
+            for username in users {
+                println!("{username}");
+            }
+        }
+        Command::ResetUser { username } => {
+            change_account(&args.data_dir, &username, Action::Reset).await?;
+        }
+        Command::DeleteUser { username } => {
+            change_account(&args.data_dir, &username, Action::Delete).await?;
         }
         Command::Serve {
             bind,
@@ -94,6 +135,43 @@ async fn main() -> Result<ExitCode, Box<dyn std::error::Error + Send + Sync>> {
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+async fn change_account(
+    directory: &Path,
+    username: &str,
+    action: Action,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let pool = db::connect(directory).await?;
+    let preview = accounts::preview(&pool, username, action).await?;
+    println!("Account: {}", preview.username());
+    println!("Data directory: {}", directory.display());
+    match action {
+        Action::Delete => println!("DELETE the login and all account data permanently."),
+        Action::Reset => {
+            println!("RESET all account data and restart setup. The login and password are kept.")
+        }
+    }
+    println!("All sessions will end. All setup, history and relationships will be removed.");
+    for (label, count) in &preview.counts {
+        println!("{label}: {count}");
+    }
+    println!("This cannot be undone. Verify your backup before continuing.");
+    print!(
+        "Type {} to confirm, or press Enter to cancel: ",
+        preview.username()
+    );
+    io::stdout().flush()?;
+    let mut input = String::new();
+    io::stdin().read_line(&mut input)?;
+    preview
+        .confirm(&pool, input.trim_end_matches(['\r', '\n']))
+        .await?;
+    match action {
+        Action::Delete => println!("Account deleted."),
+        Action::Reset => println!("Account reset. Sign in again to start setup."),
+    }
+    Ok(())
 }
 
 fn logging_subscriber(

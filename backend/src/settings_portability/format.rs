@@ -14,6 +14,8 @@ pub const MAX_BYTES: usize = 8 * 1024 * 1024;
 pub struct Settings {
     pub format: String,
     pub version: u32,
+    #[serde(default = "crate::currency::euro")]
+    pub currency: String,
     pub setup_complete: bool,
     pub classifications: Vec<Classification>,
     pub sources: Vec<Source>,
@@ -93,8 +95,7 @@ fn invalid() -> AppError {
     )
 }
 fn reference(id: &str) -> Result<()> {
-    let parsed = uuid::Uuid::parse_str(id).map_err(|_| invalid())?;
-    if parsed.to_string() != id {
+    if !domain::canonical_reference(id) {
         return Err(invalid());
     }
     Ok(())
@@ -130,9 +131,13 @@ impl Settings {
         let mut names = HashSet::new();
         for item in &self.classifications {
             reference(&item.id)?;
-            domain::text(&item.name, "Classification name", 60)?;
-            if !["category", "label"].contains(&item.kind.as_str())
-                || !["sage", "clay", "sand", "lavender", "blue"].contains(&item.color.as_str())
+            let kind = match item.kind.as_str() {
+                "category" => crate::classification::Kind::Category,
+                "label" => crate::classification::Kind::Label,
+                _ => return Err(invalid()),
+            };
+            crate::classification::validated_name(&item.name, kind)?;
+            if !["sage", "clay", "sand", "lavender", "blue"].contains(&item.color.as_str())
                 || items.insert(&item.id, item).is_some()
                 || !names.insert((&item.kind, item.name.trim().to_lowercase()))
             {

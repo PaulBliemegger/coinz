@@ -16,13 +16,15 @@ impl Operator {
         }
     }
     pub fn matches(self, pattern: &str, description: &str) -> bool {
+        self.matches_lowercase(&pattern.to_lowercase(), &description.to_lowercase())
+    }
+
+    pub(super) fn matches_lowercase(self, pattern: &str, description: &str) -> bool {
         if pattern.is_empty() {
             return false;
         }
-        let pattern = pattern.to_lowercase();
-        let description = description.to_lowercase();
         match self {
-            Self::Contains => description.contains(&pattern),
+            Self::Contains => description.contains(pattern),
             Self::Equals => description == pattern,
             Self::ContainsWord => description
                 .split(|c: char| !c.is_alphanumeric())

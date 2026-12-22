@@ -1,14 +1,13 @@
 # CSV import and duplicate review
 
 Status: implemented; current verification limits are in the
-[development guide](../development.md#verification-status). The checked-in examples are wholly synthetic,
-not N26 or Erste format samples. This extends the [manual ledger](manual-ledger.md)
+[development guide](../development.md#verification-status). The checked-in examples use a synthetic layout. This extends the [manual ledger](manual-ledger.md)
 with preview, duplicate protection and atomic import.
 [Import profiles](import-profiles.md) define the implemented reusable mapping flow.
 
 ## First workflow
 
-1. Open Import CSV from Home, Entries, or Imports and optionally choose or create a source in Optional source.
+1. Open the dedicated Import CSV page from Overview, Ledger, or Imports. Choose a file and optionally choose or create a source.
 2. Select a CSV and choose or create a profile. Map the example columns below, or
    use the explicit layout presets in the profile spec.
 3. Preview dated income/expenses, validation errors, and duplicate candidates.
@@ -33,7 +32,7 @@ date,description,amount,external_id
 
 - `date`: a valid `YYYY-MM-DD` calendar date.
 - `description`: nonempty text within the manual-entry limit.
-- `amount`: signed EUR decimal, dot separator, at most two fractional digits;
+- `amount`: signed decimal in the displayed account currency, dot separator, at most two fractional digits;
   negative means expense and positive means income. Reject zero, grouping,
   currency symbols, excess precision, and values outside supported integer cents.
   Parse exactly, without floating point or rounding.
@@ -41,6 +40,11 @@ date,description,amount,external_id
   IDs are scoped to the authenticated user and selected source.
 
 Support quoted commas and CRLF/LF records through an established CSV parser.
+Across standard, mapped and Entry CSV imports, quotes may open only at the
+start of a field. Inside quotes, double a literal quote. Embedded line breaks
+are valid. Only a delimiter, record boundary or end of file may follow a closing
+quote. Reject unfinished quotes, including in the last column, before preview
+or commit so one malformed record cannot absorb another.
 Malformed structure or invalid required headers blocks preview; invalid data rows
 show their record number in details and an actionable error. Invalid or unresolved
 selected rows block commit; unselected rows can be left for later. Limits are 256 KiB of UTF-8 CSV and 1,000 data records,
@@ -50,8 +54,7 @@ without a profile, headers must appear in the listed order. Profile-based import
 are limited to 200 characters. Record numbers begin at 2 after the header and
 count CSV records, including quoted multiline fields.
 
-The examples intentionally contain ordinary income and expenses only. Transfers
-and refunds require explicit behavior before a bank adapter is released; do not
+The examples intentionally contain ordinary income and expenses only. Mark [transfers and refunds](manual-ledger.md#transfers-and-refunds) after import. Do not
 infer them from descriptions or claim arbitrary bank exports are supported.
 Labels are added to imported entries through a subsequent organization slice,
 not embedded into this initial CSV contract.
@@ -70,13 +73,19 @@ not embedded into this initial CSV contract.
   purchases. Preserve both. Do not collapse the two coffees in the demo. A row with
   a stable ID can still suggest an exact manual or ID-less match, provided the
   candidate has no accepted nonempty bank ID for the selected source.
+  Choosing that entry disables it for other stable IDs in this review. A
+  conflicting commit rolls back the entire batch. For two €5 records with IDs
+  A and B and one matching manual purchase, match A and keep B. The ledger
+  shows €10 and the same file then has two known records.
 - Without a stable ID, use file/record identity only for an exact repeat. Exact
   normalized date/description/amount matches against existing entries (including
   original import evidence) are review candidates,
   not proof of duplication. Let the user keep a separate purchase or explicitly
   match an existing entry; unresolved selected candidates block commit. Offer up to 20
   candidate transactions in the same source or without a source, plus entries
-  whose provenance already belongs to the selected source. Identical ID-less
+  whose provenance already belongs to the selected source. When a 21st match
+  exists, `more_candidates` is true. Show “more than 20” and keep review
+  explicit. Only the displayed choices are valid match targets. Identical ID-less
   rows within one file still require keep/match review or exclusion for later.
   If identical valid rows mix blank and stable IDs, the blank-ID rows require
   review regardless of their position in the file; rows with distinct stable IDs
@@ -117,8 +126,17 @@ Profile IDs/revisions and review description overrides are described in the
 
 Preview returns `{ rows }`, each with `record`, `date`, `description`,
 `amount_cents` (exact cents string, empty if invalid), `external_id`, `error`,
-`status` (`new`, `known`, `review`, `conflict`, `invalid`), and `candidates`.
+`status` (`new`, `known`, `review`, `conflict`, `invalid`), `candidates`,
+and `duplicate_reasons`.
 Candidates expose the owned transaction's ID, date, description, and cents string.
+Each reason has a `kind`. A `same_file_fields` or `same_file_id` reason carries
+the other CSV record's number in `other_record`. `recorded_entry` indicates
+candidate entries in Coinz. Conflict reasons identify a changed `recorded_id_conflict`,
+an earlier interpretation of the same row (`recorded_file_row_conflict`), or
+Coinz entry reference evidence (`same_file_entry_reference` or
+`recorded_entry_reference_conflict`). A review can include both
+`same_file_fields` and `recorded_entry`. The reasons describe the evidence
+used to classify that row.
 
 Commit reparses the CSV and rechecks duplicates under the SQLite write lock.
 Each decision uses its CSV record number and an action:
@@ -139,19 +157,48 @@ An empty selection is a valid no-op for new rows. If selection is omitted, exist
 whole-file validation and automatic inclusion of new rows apply.
 
 Return `{ added, matched, skipped, known, excluded, income_cents, spending_cents,
-latest_month }`. `excluded` counts non-known rows left out by explicit selection;
+latest_month, batch_id, rule_drafts }`. See [rule drafts](labeling-rules.md#rule-drafts-from-imports)
+for eligibility and receipt actions. `excluded` counts non-known rows left out by explicit selection;
 selected-addition totals are calculated by the server with checked integer cents.
-The month is the latest newly added entry's month or null. The UI refreshes the
-current view without changing its period or source scope. Refresh failure
-after success must not suggest resubmitting the mutation.
+The month is the latest newly added entry's month or null. The UI accepts older
+receipts without rule drafts and refreshes the current view without changing its
+period or source scope. Once the server confirms the commit, a receipt or refresh
+error still reports the completed import and directs the user to history.
+See [import history](import-history.md#review-and-removal) for reviewing an import
+from its confirmation and removing entries before importing again.
 
 ## Review interface
 
-Show attention-needed entries first, ready entries below, and known rows in a
-collapsed excluded group, independent of CSV ordering. New rows eligible for addition start selected; review/conflict/invalid rows and
-rows needing a description do not. Description eligibility and editing are defined
-in the [profile spec](import-profiles.md#description-editing). Select-all affects only eligible
-new/explicitly-kept rows. Matches are disclosed separately from additions.
+Use [Suggested groups](labeling-rules.md#import-review-and-consistency) during
+review to classify selected uncategorized entries that share a description
+phrase. The same section explains how existing rules suggest classifications.
+
+After a successful import, **View imported entries** opens Transactions scoped
+to the entries newly added by that batch. Existing matched entries are not part
+of that cleanup view. Preview and review work stays in the open tab when a
+request fails. If the commit result is unknown, the review stays available and
+asks the user to check import history before retrying.
+
+Show **Possible duplicates** and **Missing descriptions** as actionable groups.
+Show hard exclusions after additions as compact warnings with CSV row numbers.
+Additional duplicates and exclusions use a disclosure. Already-imported rows
+remain collapsed. Duplicate rows stay together as their
+decisions change. A same-file field match names the other CSV row and explains
+that the flagged row has no mapped ID or that its mapped ID cell is blank.
+Repeated mapped IDs name the other CSV row, or explain that the ID was imported
+with changed fields. When the profile leaves IDs unmapped, the duplicate group
+explains that stable IDs can be selected in **Map columns** and that CSVs without
+IDs are supported. If same-file and recorded history evidence apply, show both.
+Compare the import row with the existing entry when there is
+one identified candidate, or list candidate dates, descriptions, and amounts
+in the decision control when there are several. **Leave for later** is the
+default and skips the row. **Already recorded** links it to the chosen existing
+entry. **Keep as a separate purchase** selects it as an addition.
+New rows eligible for addition start selected. Invalid rows, conflicts, and
+rows needing a description are left out. Description eligibility and editing
+are defined in the [profile spec](import-profiles.md#description-editing).
+Select-all affects only eligible new or explicitly kept rows. Matches are
+counted separately from additions.
 
 Selectable rows use the same round checkbox, whole-row highlight, and flip-in /
 fade-out feedback as Entries. Clicking a row's noninteractive content toggles
@@ -160,11 +207,14 @@ Import details disclosures never toggle selection. Busy, known, invalid,
 conflicting, or unresolved rows cannot be selected through row clicks. These
 visual controls do not change duplicate decisions or import eligibility.
 
-The dialog body scrolls while the bottom selection totals, counts, and import
-action remain visible. Show how many rows will be left for later. Keep descriptions
+The workspace uses page scrolling. Selection totals, counts, and the import
+action stay together and stick to the bottom on wider screens. On phones they
+follow the rows so they do not cover the review. Show how many rows will be left for later. Keep descriptions
 and amounts prominent, dates secondary, and record/bank IDs in expandable details.
-No selected additions/matches means the import button is disabled; an all-known
-file can simply be closed. Choosing another file discards local selection.
+When every row is already imported or all rows are excluded, explain why
+and offer **Done**. If nothing is selected for other reasons, offer
+**Finish without importing**. These actions create no history batch. Importing
+requires at least one selected addition or match.
 
 ## Acceptance examples and evidence
 
@@ -181,14 +231,17 @@ source when replacing imports of the older 16-entry demo: this version uses new
 | Scenario | Expected result |
 | --- | --- |
 | First demo import into a fresh source | 106 entries across September–November, with both identical coffees on each monthly coffee date retained |
+| Same demo preview without an ID mapping | One coffee row per same-day pair needs review; each reason names the other CSV row |
 | September 2026 totals (37 entries) | Income €2,400.00; spending €1,914.33; net €485.67 |
 | October 2026 totals (34 entries) | Income €2,400.00; spending €1,704.48; net €695.52 |
 | November 2026 totals (35 entries) | Income €2,585.00; spending €1,596.88; net €988.12 |
 | Exact repeat into the same source | No additions |
 | Overlap file after demo | Three known rows and one new €16 cinema expense |
 | November after overlap | Spending €1,612.88; net €972.12 |
-| Same bank ID with changed amount | Conflict; no silent overwrite |
-| Blank ID and a similar manual entry | Review; explicit match or keep separate |
+| Same bank ID with changed amount | Conflict names the ID already imported with different fields |
+| Mapped ID repeated in the CSV | The reason names the other CSV row; a named source excludes the conflict, while a source-less import offers review |
+| Blank ID and a similar manual entry | Review explains the recorded match; explicit match or keep separate |
+| Two identical blank-ID coffees and one on a different date | The second same-day coffee shows the related row and blank ID; the other two start selected. Choosing **Keep as a separate purchase** imports all three |
 | Identical rows with blank and stable IDs, in either order | Blank-ID row needs review; distinct stable-ID rows remain eligible; unresolved selected rows reject the entire commit |
 | Invalid date/precision selected | Reject all selected writes; unselected invalid rows may remain for later |
 | Malformed CSV | Actionable error; no commit |
@@ -200,7 +253,7 @@ regression examples. The public expanded demo is tested separately through rules
 all three monthly reports, duplicate coffees, exact repeats, overlap and isolation.
 
 Parser regression coverage is in `backend/src/imports/parse.rs`; temporary
-SQLite/API scenarios are in `backend/tests/ledger.rs`, including edits/deletion,
+SQLite/API scenarios are in `backend/tests/ledger/imports.rs`, including edits/deletion,
 manual matching, conflicts, mixed blank/stable IDs in either order, selected-row
 exclusions, atomic rollback, CSRF, two-user isolation, request limits, and concurrent
 submissions. `frontend/tests/import-selection.test.ts` covers exact selected totals,
@@ -211,7 +264,7 @@ No private exports or running private app are needed.
 
 ## Deferred
 
-Bank-specific adapters, Excel, transfer/refund treatment, and richer reports
+Bank-specific adapters, Excel, automatic transfer/refund detection and richer reports
 remain separate work. [Local labeling rules](labeling-rules.md) are implemented. YAML profile sharing is deferred in the profile spec.
 
 ## Imports without a source

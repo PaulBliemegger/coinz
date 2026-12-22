@@ -22,12 +22,12 @@ From the repository root:
 
 ```sh
 docker compose build
-docker compose run --rm coinz create-user wabo
+docker compose run --rm coinz create-user alex
 docker compose up -d
 ```
 
 The user-creation command prompts for a password and confirmation (12–128
-characters). Choose your own username; there are no default credentials or public
+characters). Replace `alex` with your username. There are no default credentials or public
 registration. Open [http://localhost:3000](http://localhost:3000) and log in.
 Use that exact hostname: the configured origin is `http://localhost:3000`.
 
@@ -43,8 +43,8 @@ in the `coinz-data` named volume mounted at `/data`, independently of the contai
 Native development uses a separate database; see [development](development.md).
 
 To update after source changes, run `docker compose up -d --build`. Migrations run
-on startup. Before v1.0, schema compatibility across development changes is not
-guaranteed; take a backup before updating data you want to keep.
+on startup. Back up first. Use the [upgrade procedure](#updates-and-recovery) for
+any installation with data you want to keep.
 
 ## GitHub checks and dev images
 
@@ -54,7 +54,7 @@ Rust/Node/pnpm versions and Chromium with its system dependencies. Failed browse
 journeys retain synthetic traces/screenshots as GitHub artifacts for seven days. Other branches and release
 tags do not publish images. Browser failures remain blocking on both branches.
 
-`main` runs the same full checks without publishing images or deploying. To block
+To block
 untested changes before they reach `main`, configure a GitHub branch protection
 rule requiring pull requests and the **Full checks** status, and disallow bypass
 if the restriction should also apply to administrators. A workflow by itself
@@ -62,13 +62,14 @@ reports failures after a direct push; it does not prevent that push. These
 repository settings are separate from the workflow; inspect them in GitHub to
 confirm the active policy. See [GitHub's protected branch documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
 
-After successful checks on a `dev` push, native GitHub-hosted x86 and ARM runners
+After successful checks on a `dev` or `main` push, native GitHub-hosted x86 and ARM runners
 build `linux/amd64` and `linux/arm64` images. Both use the static frontend that
 passed browser checks in the same workflow run. A local Docker build generates
 its own frontend. Each image must start against a fresh
-disposable database, serve the API and static UI, create a synthetic user, and
-restart successfully. The smoke test uses no network and cleans up its container
-and anonymous data volume. Both images must pass before the combined tags publish:
+disposable database, serve the API and static UI, create a synthetic user,
+sign in and record a €12.34 expense. After restart it signs in with a new
+cookie jar and checks the same entry ID, date, description, amount and net. The smoke test uses no network and cleans up its container
+and anonymous data volume. Both images must pass before the combined image publishes. Development pushes produce these tags:
 
 - `ghcr.io/<owner>/<repository>:dev` follows the latest successful run.
 - `ghcr.io/<owner>/<repository>:sha-<full-commit-sha>` identifies the checked commit.
@@ -76,26 +77,73 @@ and anonymous data volume. Both images must pass before the combined tags publis
 Architecture-specific `sha-<full-commit-sha>-amd64`/`-arm64` tags are staging images;
 one can exist even if the other architecture fails. Use the combined image for
 deployment. The publish job summary includes its registry digest. Pin that digest
-for a reproducible deployment; tags can move when a workflow is rerun. No `latest`
-or release tag is published yet. Docker picks the matching architecture when
-pulling the combined image; the Pi needs a 64-bit OS for `linux/arm64`.
+for a reproducible deployment; tags can move when a workflow is rerun. Stable tags follow the [release procedure](#stable-release-procedure). Docker picks the matching architecture when
+pulling the combined image; a Raspberry Pi needs a 64-bit OS for `linux/arm64`.
 
 The workflow publishes to GitHub Container Registry using its `GITHUB_TOKEN`,
 with package-write permission restricted to image jobs. Repository/organization
 policy must allow those permissions and the referenced actions. Existing packages
 must grant this repository Actions access. Package visibility is managed in
 GitHub; private images require separate read credentials on the deployment host.
-No Pi credentials or deployment network access belong in CI.
+No runtime credentials or deployment network access belong in CI.
 
 Deployment remains an explicit owner action in the separate private runtime.
 Its Compose configuration should select `image: ghcr.io/<owner>/<repository>@sha256:<digest>`
 instead of building from source, retain its persistent `/data` volume, and set its
 actual origin/secure-cookie settings as described under [private runtime](#private-runtime).
-CI neither updates the private instance nor reads its data. Use Glances and normal manual workflows
-for initial performance feedback; no load-test infrastructure is required.
+CI neither updates the private instance nor reads its data. Check responsiveness during ordinary use on the target host.
 
 The workflow definition describes intended checks and publishing. Verify that the
 run for your selected commit actually completed and published its combined image.
+
+### Stable release procedure
+
+1. Prepare one release per merge to `main`. Update the package versions in
+   [Cargo.toml](../backend/Cargo.toml) and [package.json](../frontend/package.json),
+   refresh Cargo.lock with `cargo check --offline` using cached dependencies,
+   and put a nonempty `## vX.Y.Z` section first in the [changelog](../CHANGELOG.md).
+   Include migration and rollback requirements. Run `make check`. Quickcheck
+   verifies agreement. Pull requests into main and main pushes also require a
+   strictly higher numeric version than the base commit. Settings shows the
+   frontend version and first 12 commit characters in CI, or “local build”.
+2. Require reviewed changes and Full checks on main. Allow both native runner
+   types, artifact exchange, GHCR read/write and the release job's contents
+   write permission for annotated tags and GitHub Releases. Allow creation of
+   release tags while protecting them from update and deletion. Restrict package
+   writers to this workflow. Confirm these policies before the first merge.
+3. After merge, check both smoke jobs and the stable job. It assembles a unique
+   candidate index, checks the two Linux platforms and reserves the version
+   with a create-only annotated Git tag containing the repository and digest.
+   It copies that exact index to the version tag, verifies the digest, creates
+   the GitHub Release from the changelog with the Compose pin, then updates
+   `latest` last. The workflow never starts a deployment.
+4. Copy the full pin from the release into the private Compose service. For
+   example, replace the placeholders below with the lowercase repository and
+   the **combined** digest, then follow the [upgrade checklist](#upgrade-checklist).
+
+   ```yaml
+   services:
+     coinz:
+       image: ghcr.io/<owner>/<repository>:v0.2.0@sha256:<64-hex-digits>
+   ```
+
+Main runs serialize without cancelling a running release. Wait for success
+before merging another version. A superseded main commit cannot start promotion
+or advance latest after the head check. Registry and GitHub writes are separate
+operations. Staging tags or a reservation may survive failure. Rerun the same
+commit while it is still main, retaining the staged digest. A retry uses the
+reserved index even if a rebuild differs. If artifacts have expired, rerun all
+jobs. A conflicting tag, release, missing reserved index or permission failure
+needs investigation. Never delete or repoint a released version to force a
+retry. Use a higher version for corrections.
+
+GHCR tags are mutable. The pre-write check cannot atomically exclude another
+registry writer, and external tag edits can bypass Actions concurrency.
+Verify the digest against the Git annotation and release before deployment.
+Keep referenced manifests and rollback images when pruning staging builds.
+See GitHub's [tag API](https://docs.github.com/en/rest/git/tags),
+[release API](https://docs.github.com/en/rest/releases/releases) and
+[container registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
 
 ### CI timing and caches
 
@@ -154,7 +202,7 @@ command arguments or shell history.
 
 ## Logs and request failures
 
-Coinz writes to container stdout. In Dozzle or `docker compose logs -f coinz`,
+Coinz writes to container stdout. In `docker compose logs -f coinz`,
 look for startup and readiness at `INFO`, and `HTTP request failed` at `ERROR`
 for 5xx responses. Each failed request has one event with the HTTP method,
 matched route template, response status, elapsed milliseconds, and a safe error
@@ -176,56 +224,118 @@ Coinz event.
 
 ## Private runtime
 
-Keep the same image and a persistent SQLite directory on the Pi or homelab host's
-local disk.
+In the private Compose override, set `restart: unless-stopped` for the
+service and enable Docker at boot. Test a host reboot and verify the same
+persistent volume is mounted. A restart policy cannot repair an unhealthy
+running container. Monitor health and disk capacity separately.
+
+Keep the live SQLite database on the application's local disk. Use remote
+storage for completed backups. See [SQLite over a network](https://www.sqlite.org/useovernet.html).
 Place an HTTPS reverse proxy in front of the app, set `COINZ_ORIGIN` to its actual
 browser origin, and set `COINZ_COOKIE_SECURE=true`. Adjust Compose networking so
 that proxy can reach the container; the supplied port mapping is loopback-only.
 The origin and cookie settings must match how you access the app.
 
-The homelab repo can own deployment overrides and image selection, while this
-repo owns application code and its Dockerfile. A sibling checkout or a separately
-built image is sufficient initially; a Git submodule is not required.
+Keep deployment overrides, host details, backup schedules and restore records
+in a separate private operations repository or runbook. Store credentials and
+recovery keys in a secret store. See [privacy and isolation](privacy.md).
 
-## First Pi trial
+## Local password reset
 
-The application has passed the owner-run local checks; deployment on the Pi and
-its runtime performance remain unverified. CSV/settings portability and the clean
-schema baseline are implemented. The remaining deployment slice is to prepare
-the owner-controlled runtime configuration and execute this trial:
+An operator with write access to the private data volume can run
+`docker compose run --rm coinz reset-password alex` using the pinned deployment
+image, or `coinz --data-dir /path/to/data reset-password alex` for native use.
+Use the same application version as the service because CLI startup also runs
+migrations. Confirm the username and data directory first. Enter the new password
+twice at the hidden prompt. For automation, `--password-stdin` reads from a
+protected input stream. Never put passwords in arguments, command history or logs.
+All sessions for that login are invalidated. Sign in again with the new password.
+There is no public recovery endpoint.
 
-1. Confirm the Pi uses a 64-bit OS suitable for the published `linux/arm64` image.
-2. Select the successful `dev` publish run and pin the combined image digest.
-   Keep the private Compose configuration outside the agent-accessible checkout;
-   use `image:` instead of the development configuration's `build:`.
-3. Configure persistent `/data` storage and the intended access route, exact
-   `COINZ_ORIGIN`, and cookie security. See [private runtime](#private-runtime).
-4. Create a user, then test login, a synthetic entry/import, reports, settings/CSV
-   downloads and a container restart. Confirm that the records survive restart.
-5. Watch Glances during normal manual workflows. Record the image digest, Pi/OS,
-   storage and observed responsiveness; heavy load tests are deferred.
-6. After the synthetic smoke check, the owner can begin the private real-data
-   trial and collect feedback. The development agent continues using synthetic
-   fixtures only.
+## Local account administration
 
-There is no automated deployment to the Pi, production image publishing from
-`main`, or measured build/runtime performance target yet.
+Use the same pinned image and private data volume as the service. CLI startup
+runs migrations. Check the directory and username, and verify a restorable
+[backup](#updates-and-recovery) first. Use [password reset](#local-password-reset)
+for a forgotten password. The following commands are separate operations.
+
+| Command | Effect |
+| --- | --- |
+| `docker compose run --rm coinz list-users` | List local usernames alphabetically. |
+| `docker compose run --rm coinz reset-user alex` | Permanently clear Alex’s data and setup, including currency selection. The existing password still works. Setup starts with unlocked EUR. |
+| `docker compose run --rm coinz delete-user alex` | Permanently remove Alex’s login and data. |
+
+For a native installation use `coinz --data-dir /path/to/data` in place of
+`docker compose run --rm coinz`. Review the counts and operation, then type
+the exact displayed username to proceed. Enter alone cancels. If the account
+changed, review a new preview. There is no force option. Neither command
+creates a backup or removes external copies. See [account behavior](specs/manual-ledger.md#local-account-administration).
+
+## Upgrade checklist
+
+1. Record the running image digest and confirm the installed schema has a
+   supported upgrade path. Take a [full backup](#updates-and-recovery) before
+   starting a new image or CLI command against existing data.
+2. Schedule regular backups on the host. Stop all writers for a consistent
+   local copy, restart the service even on copy failure, then transfer completed
+   snapshots to separate storage. Verify the destination, encrypt backups, limit
+   access and alert on missed runs. Retain multiple generations and preserve a
+   verified recovery point before pruning.
+3. Restore a backup to a separate, isolated volume using its matching image.
+   Verify login, entry counts, totals, an import batch and a budget link where
+   present. Rehearse the upgrade on that copy before touching the original.
+   Keep the original volume and pre-upgrade backup available for rollback.
+4. Pin the checked image digest for the host architecture. Verify persistent
+   storage, HTTPS, origin and secure cookies in the [private runtime](#private-runtime).
+   Configure automatic startup after reboot, bounded logs and disk-space alerts.
+5. On a disposable synthetic installation, test login, import, reports and exports.
+   Confirm the same user and entry survive recreation and a host reboot. Check
+   first requests after startup and idle time through the intended proxy.
+6. After the private upgrade, verify the same records and the next scheduled
+   backup. Keep the result and restore date in the private operations record.
+
+The host handles scheduling and whole-installation recovery. A [Coinz account backup](specs/data-portability.md#account-backup)
+can replace one user's data. It omits credentials and cannot recover an installation. CI publishes images without deploying them.
 
 ## Updates and recovery
 
-Choose and deploy a new pinned image explicitly. Before v1.0, schema compatibility
-across development changes is not guaranteed. Startup never resets data silently;
-the earlier pre-baseline history requires an explicit reset. For a disposable
-native development database, use the [development reset procedure](development.md#development-schema-baseline-and-reset).
+**v0.2.0 requires a new volume for all pre-squash installations.** This includes
+v0.1.0, dev `281dd86` and earlier builds labeled v0.2.0 with six migrations.
+Identify the build by digest and migration history. Follow the
+[clean database procedure](#upgrades-that-require-a-clean-database) below.
+Never edit SQLx checksums, remove migration records or reset the original volume.
 
-For a portable copy, download settings JSON and the entries CSV from Settings.
-Restore settings into an empty account before importing entries. These files omit
-credentials and original import history; the [portability contract](specs/data-portability.md)
-owns the limits and restore semantics. Full database backup tooling remains deferred.
+For a new installation, start with an empty volume and use
+[create-user](#local-container-build). Once on the definitive baseline, follow
+the [upgrade checklist](#upgrade-checklist) for compatible releases. Server
+and CLI startup apply new incremental migrations to the existing volume.
 
-For a straightforward backup, stop all coinz processes that use the database and
+For a database backup, stop all coinz processes that use the database and
 copy the complete data directory/volume, including any SQLite WAL sidecars. Keep
-the backup private. Restore into an empty data volume with ownership writable by
-UID/GID `10001:10001`, then start the matching app version. Test restore before
-relying on homelab data. Do not copy only a running SQLite main file.
+the backup private and record the matching image tag or digest. For rollback,
+restore into an empty data volume with ownership writable by UID/GID `10001:10001`,
+then start the matching app version. Test that restore before relying on the backup.
 
+### Upgrades that require a clean database
+
+1. Stop other writes. Verify a full backup with the matching old image and
+   retain the original volume. Use that build to export each account privately.
+   If available, prefer a compatible [account backup](specs/data-portability.md#account-backup)
+   for import history, transfer marks and refund links. For `281dd86`, use
+   **Settings → Your data → Export settings** (JSON) and **Export all entries**
+   (CSV) without intervening edits. Check [what survives](specs/data-portability.md#moving-from-dev-281dd86).
+   If a required export is unavailable, keep the old installation until a
+   recovery path has been verified.
+2. Start the new image with a separate empty volume and create each login.
+   Select the matching currency before restoring anything. Use EUR for legacy
+   files without a currency. No conversion takes place.
+3. Preview and restore the account backup if using one. For the two-file path,
+   restore Settings JSON into the empty account first, then review and commit
+   the complete Entry CSV. Do not select starters or enter data beforehand.
+4. Before switching over compare counts and monthly totals, assigned categories
+   and labels (including archived items), source identities, rules, profiles,
+   budgets and receipt links. Resolve any outstanding receipts. For a full
+   account backup also check import history and transfer/refund treatment.
+   If verification fails, stop the new service and return to the matching old
+   image and untouched volume. Changes made only on the new volume will not
+   appear there.

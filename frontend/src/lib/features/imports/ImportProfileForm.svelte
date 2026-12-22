@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { currency } from '#lib/regional.ts';
   import { onMount, tick, untrack } from 'svelte';
   import { api, ApiError, type ImportLayout, type ImportProfile } from '#lib/api.ts';
   import { escapeToCancel } from '#lib/features/ledger/escape.ts';
@@ -30,6 +31,7 @@
           grouping: '',
         },
   );
+  let categoryHeader = $state(original?.layout.category ?? '');
   let externalId = $state(original?.layout.external_id ?? '');
   let extraDescriptions = $state(
     (original?.layout.description_extra ?? []).map((header, id) => ({ id, header })),
@@ -70,6 +72,7 @@
           layout: {
             ...layout,
             description_extra: extraDescriptions.map(({ header }) => header),
+            category: categoryHeader.trim() ? categoryHeader : null,
             external_id: externalId.trim() ? externalId : null,
           },
           ...(original ? { revision: original.revision } : {}),
@@ -125,6 +128,7 @@
           order shown.
         </span>
       </label>
+      <label>Category column (optional)<input bind:value={categoryHeader} maxlength="200" /></label>
       <label>External ID column (optional)<input bind:value={externalId} maxlength="200" /></label>
     </div>
     {#each extraDescriptions as column, index (column.id)}
@@ -160,8 +164,8 @@
   <fieldset disabled={busy}>
     <legend>Reading the values</legend>
     <p class="muted">
-      EUR only, with one signed amount column: positive is income, negative is spending. No rounding
-      or format guessing.
+      {currency.current} only, with one signed amount column: positive is income, negative is spending.
+      No rounding or format guessing.
     </p>
     <div class="profile-fields">
       <label>

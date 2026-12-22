@@ -13,21 +13,51 @@ use sha2::{Digest, Sha256};
 use sqlx::{FromRow, SqliteConnection};
 use tower_sessions::Session;
 
-#[derive(Serialize, FromRow)]
+#[derive(Clone, Serialize, FromRow)]
 pub struct Example {
-    id: String,
+    pub(super) id: String,
     date: String,
-    description: String,
+    pub(super) description: String,
     amount_cents: String,
     revision: i64,
 }
+#[derive(FromRow)]
+pub(super) struct RecordedEntry {
+    #[sqlx(flatten)]
+    pub(super) example: Example,
+    pub(super) source_id: Option<String>,
+    pub(super) category_id: Option<String>,
+    pub(super) category_archived: bool,
+}
+
+pub(super) async fn recorded_entries(
+    conn: &mut SqliteConnection,
+    owner: &str,
+    source_id: Option<&str>,
+) -> Result<Vec<RecordedEntry>> {
+    Ok(sqlx::query_as(
+        "SELECT t.id,t.date,t.description,CAST(t.amount_cents AS TEXT) AS amount_cents,t.revision,
+                t.source_id,c.category_id,COALESCE(category.archived,0) AS category_archived
+         FROM ledger_activity t
+         LEFT JOIN entry_categories c ON c.transaction_id=t.id AND c.user_id=t.user_id
+         LEFT JOIN classifications category ON category.id=c.category_id AND category.user_id=t.user_id
+         WHERE t.user_id=?1 AND t.purchase_id IS NULL AND (?2 IS NULL OR t.source_id=?2)
+         ORDER BY t.date DESC,t.id",
+    )
+    .bind(owner)
+    .bind(source_id)
+    .fetch_all(conn)
+    .await?)
+}
 async fn examples(conn: &mut SqliteConnection, owner: &str) -> Result<Vec<Example>> {
-    Ok(sqlx::query_as("SELECT id,date,description,CAST(amount_cents AS TEXT) AS amount_cents,revision FROM transactions WHERE user_id=? ORDER BY date DESC,id").bind(owner).fetch_all(conn).await?)
+    Ok(sqlx::query_as("SELECT id,date,description,CAST(amount_cents AS TEXT) AS amount_cents,revision FROM ledger_activity WHERE user_id=? AND purchase_id IS NULL ORDER BY date DESC,id").bind(owner).fetch_all(conn).await?)
 }
 #[derive(Serialize)]
 pub struct Preview {
     match_count: usize,
     examples: Vec<Example>,
+    uncategorized_count: usize,
+    uncategorized_examples: Vec<Example>,
 }
 pub async fn preview_definition(
     State(state): State<AppState>,
@@ -37,14 +67,28 @@ pub async fn preview_definition(
     let user = auth::user(&session, &state.pool).await?;
     let mut tx = state.pool.begin().await?;
     let (_, pattern) = validate(&mut tx, &user.id, &input).await?;
-    let entries: Vec<Example> = sqlx::query_as("SELECT id,date,description,CAST(amount_cents AS TEXT) AS amount_cents,revision FROM transactions WHERE user_id=? AND (? IS NULL OR source_id=?) ORDER BY date DESC,id").bind(&user.id).bind(&input.source_id).bind(&input.source_id).fetch_all(&mut *tx).await?;
+    let entries = recorded_entries(&mut tx, &user.id, input.source_id.as_deref()).await?;
     let matches: Vec<_> = entries
-        .into_iter()
-        .filter(|entry| input.operator.matches(&pattern, &entry.description))
+        .iter()
+        .filter(|entry| input.operator.matches(&pattern, &entry.example.description))
+        .collect();
+    let uncategorized: Vec<_> = matches
+        .iter()
+        .filter(|entry| entry.category_id.is_none())
         .collect();
     let result = Preview {
         match_count: matches.len(),
-        examples: matches.into_iter().take(10).collect(),
+        examples: matches
+            .iter()
+            .take(10)
+            .map(|row| row.example.clone())
+            .collect(),
+        uncategorized_count: uncategorized.len(),
+        uncategorized_examples: uncategorized
+            .iter()
+            .take(10)
+            .map(|row| row.example.clone())
+            .collect(),
     };
     tx.commit().await?;
     Ok(Json(result))

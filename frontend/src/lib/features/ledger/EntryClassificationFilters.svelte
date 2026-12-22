@@ -77,8 +77,9 @@
 
 <section class="entry-classification-filters" aria-label="Classification filters" bind:this={root}>
   <div class="entry-filter-controls">
-    <fieldset class="entry-type-filter">
+    <fieldset class="period-pills ledger-pills">
       <legend class="sr-only">Entry type</legend>
+      <span class="filter-group-name" aria-hidden="true">Type</span>
       {#each [['all', 'All'], ['spending', 'Expenses'], ['income', 'Income']] as [value, name] (value)}
         <label class:chosen={entryType === value}>
           <input type="radio" name={`${id}-type`} {value} bind:group={entryType} {onchange} />{name}

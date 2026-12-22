@@ -1,11 +1,20 @@
--- Clean pre-v0.1 baseline. Earlier development databases require an explicit reset.
--- Future schema changes use new migrations; startup never resets data.
+-- v0.2.0 baseline. Keep released migrations immutable and add new numbered files.
 
 CREATE TABLE users (
     id TEXT PRIMARY KEY NOT NULL,
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    session_version INTEGER NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT 'EUR' CHECK (currency IN ('EUR','USD','GBP','CHF')),
+    currency_locked INTEGER NOT NULL DEFAULT 0 CHECK (currency_locked IN (0,1))
+);
+
+CREATE TABLE account_onboarding (
+    user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    step TEXT NOT NULL CHECK (step IN ('appearance', 'settings', 'starters', 'restored', 'complete')),
+    deferred INTEGER NOT NULL CHECK (deferred IN (0, 1)),
+    palette TEXT CHECK (palette IN ('sage', 'slate', 'lavender', 'sand', 'clay'))
 );
 
 CREATE TABLE transaction_sources (
@@ -26,7 +35,16 @@ CREATE TABLE transactions (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     origin TEXT NOT NULL DEFAULT 'unknown' CHECK (origin IN ('unknown', 'manual', 'csv')),
     revision INTEGER NOT NULL DEFAULT 0,
+    is_transfer INTEGER NOT NULL DEFAULT 0 CHECK(is_transfer IN (0,1)),
     FOREIGN KEY (source_id, user_id) REFERENCES transaction_sources(id, user_id)
+);
+
+CREATE TABLE refund_links (
+    user_id TEXT NOT NULL,
+    transaction_id TEXT PRIMARY KEY NOT NULL,
+    purchase_id TEXT NOT NULL CHECK(purchase_id<>transaction_id),
+    FOREIGN KEY(transaction_id,user_id) REFERENCES transactions(id,user_id),
+    FOREIGN KEY(purchase_id,user_id) REFERENCES transactions(id,user_id)
 );
 
 CREATE TABLE import_profiles (
@@ -204,6 +222,13 @@ CREATE TABLE portable_income_receipts (
  FOREIGN KEY(expected_id,user_id) REFERENCES expected_income(id,user_id) ON DELETE CASCADE
 );
 
+CREATE VIEW ledger_activity AS
+SELECT t.*,r.purchase_id,COALESCE(r.purchase_id,t.id) AS category_entry_id,
+       (t.amount_cents<0 OR r.purchase_id IS NOT NULL) AS is_spending
+FROM transactions t LEFT JOIN refund_links r ON r.user_id=t.user_id AND r.transaction_id=t.id;
+
+CREATE VIEW reportable_transactions AS SELECT * FROM ledger_activity WHERE is_transfer=0;
+
 CREATE INDEX transaction_sources_owner ON transaction_sources(user_id);
 
 CREATE INDEX transactions_owner_date ON transactions(user_id, date DESC, created_at DESC);
@@ -231,6 +256,8 @@ CREATE INDEX import_transaction ON import_records(transaction_id);
 CREATE INDEX portable_entry_target ON portable_entry_refs(user_id,transaction_id);
 
 CREATE INDEX portable_source_target ON portable_source_refs(user_id,source_id);
+
+CREATE INDEX purchase_refunds ON refund_links(user_id,purchase_id);
 
 -- Later edits protect entries from removal with their original import batch.
 CREATE TRIGGER track_transaction_edits AFTER UPDATE OF date,description,amount_cents,source_id ON transactions
@@ -264,4 +291,27 @@ END;
 -- Deleting an entry permits a deliberate reimport.
 CREATE TRIGGER forget_deleted_import_evidence BEFORE DELETE ON transactions BEGIN
  DELETE FROM import_records WHERE transaction_id=OLD.id AND user_id=OLD.user_id;
+END;
+
+CREATE TRIGGER track_transfer_edits AFTER UPDATE OF is_transfer ON transactions
+WHEN OLD.is_transfer <> NEW.is_transfer BEGIN
+    UPDATE transactions SET revision=revision+1 WHERE id=NEW.id AND user_id=NEW.user_id;
+END;
+
+CREATE TRIGGER linked_refund AFTER INSERT ON refund_links BEGIN
+    UPDATE transactions SET revision=revision+1 WHERE user_id=NEW.user_id AND id IN (NEW.transaction_id,NEW.purchase_id);
+END;
+CREATE TRIGGER unlinked_refund AFTER DELETE ON refund_links BEGIN
+    UPDATE transactions SET revision=revision+1 WHERE user_id=OLD.user_id AND id IN (OLD.transaction_id,OLD.purchase_id);
+END;
+
+-- A deletion or replacement must never reopen the currency choice.
+CREATE TRIGGER lock_entry_currency AFTER INSERT ON transactions BEGIN
+    UPDATE users SET currency_locked=1 WHERE id=NEW.user_id AND currency_locked=0;
+END;
+CREATE TRIGGER lock_budget_currency AFTER INSERT ON budget_months BEGIN
+    UPDATE users SET currency_locked=1 WHERE id=NEW.user_id AND currency_locked=0;
+END;
+CREATE TRIGGER lock_import_currency AFTER INSERT ON import_batches BEGIN
+    UPDATE users SET currency_locked=1 WHERE id=NEW.user_id AND currency_locked=0;
 END;

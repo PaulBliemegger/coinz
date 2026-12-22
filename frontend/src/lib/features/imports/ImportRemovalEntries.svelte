@@ -45,6 +45,10 @@
         <strong>{entry.description}</strong><span class="entry-date">
           {dateLabel(entry.date)}{selected.includes(entry.id) ? ' · Included in removal' : ''}
         </span>
+        {#if entry.receipt}<span class="entry-date">
+            Removing this entry also removes its expected income link. Reimporting alone cannot
+            restore the link.
+          </span>{/if}
       </div>
       <span class="entry-amount" class:income={BigInt(entry.amount_cents) > 0n}>
         {money(entry.amount_cents, true)}

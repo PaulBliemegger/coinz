@@ -1,6 +1,9 @@
-import type { RuleSuggestions } from '#lib/features/rules/types.ts';
+import type { ImportRuleDraft, RuleSuggestions } from '#lib/features/rules/types.ts';
 import type { ClassificationItem } from '#lib/features/classification/types.ts';
+import { currency, type Currency } from './regional.ts';
 export interface User {
+  currency: Currency;
+  currency_locked: boolean;
   id: string;
   username: string;
 }
@@ -14,6 +17,10 @@ export interface Source {
   latest_transaction_date: string | null;
 }
 export interface Transaction {
+  revision: number;
+  purchase_id: string | null;
+  purchase_description?: string | null;
+  is_transfer: boolean;
   category: ClassificationItem | null;
   labels: ClassificationItem[];
   id: string;
@@ -33,7 +40,20 @@ export interface Summary {
   transaction_count: number;
 }
 
+export type ImportDuplicateReason =
+  | { kind: 'same_file_fields' | 'same_file_id'; other_record: number }
+  | {
+      kind:
+        | 'recorded_entry'
+        | 'recorded_id_conflict'
+        | 'same_file_entry_reference'
+        | 'recorded_entry_reference_conflict'
+        | 'recorded_file_row_conflict';
+    };
+
 export interface ImportRow {
+  csv_category?: string;
+  csv_category_id?: string;
   portable?: {
     category: string;
     labels: string[];
@@ -51,9 +71,12 @@ export interface ImportRow {
   error: string | null;
   description_error?: string | null;
   status: 'new' | 'known' | 'review' | 'conflict' | 'invalid';
+  more_candidates?: boolean;
   candidates: { id: string; date: string; description: string; amount_cents: string }[];
+  duplicate_reasons: ImportDuplicateReason[];
 }
 export interface ImportOutcome {
+  batch_id: string;
   added: number;
   matched: number;
   skipped: number;
@@ -62,6 +85,7 @@ export interface ImportOutcome {
   excluded: number;
   income_cents: string;
   spending_cents: string;
+  rule_drafts?: ImportRuleDraft[];
 }
 
 export interface Provenance {
@@ -92,13 +116,34 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+async function request(
+  path: string,
+  method: string,
+  body?: unknown,
+  bound = true,
+  entries?: Transaction[],
+  submission?: string,
+): Promise<Response> {
+  const token = csrf;
+  if (bound && !token) throw new ApiError('Please log in again.', 401);
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
       headers: {
+        ...(submission ? { 'Idempotency-Key': submission } : {}),
+        ...(entries
+          ? {
+              'X-Coinz-Revisions': JSON.stringify(
+                Object.fromEntries(entries.map(({ id, revision }) => [id, revision])),
+              ),
+            }
+          : {}),
+        ...(bound ? { 'X-Coinz-Session': token } : {}),
+        ...(!['/session', '/login', '/logout'].includes(path)
+          ? { 'X-Coinz-Currency': currency.current }
+          : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(method !== 'GET' ? { 'X-CSRF-Token': csrf } : {}),
       },
@@ -107,6 +152,8 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   } catch {
     throw new ApiError('Could not reach coinz. Check the connection and try again.', 0);
   }
+  if (bound && token !== csrf) throw new ApiError('Session changed.', 0);
+  if (bound && response.status === 401) window.dispatchEvent(new Event('coinz-session-ended'));
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     throw new ApiError(
@@ -114,6 +161,43 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
       response.status,
     );
   }
+  return response;
+}
+
+export async function checkSession() {
+  return (await request('/session', 'GET')).json() as Promise<Session>;
+}
+
+export async function downloadExport(filename: string) {
+  const token = csrf;
+  const response = await request(`/exports/${filename}`, 'GET');
+  const blob = await response.blob();
+  if (token !== csrf) return;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `coinz-${filename}`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+export async function recordTransaction(body: unknown, submission: string) {
+  const response = await request('/transactions', 'POST', body, true, undefined, submission);
+  await response.json();
+}
+
+export async function api<T>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  entries?: Transaction[],
+): Promise<T> {
+  const response = await request(
+    path,
+    method,
+    body,
+    !['/session', '/login'].includes(path),
+    entries,
+  );
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
@@ -145,11 +229,12 @@ export interface CategorySpending {
   category: ClassificationItem | null;
   spending_cents: string;
   entry_count: number;
-  share_percent: string;
+  share_percent: string | null;
 }
 export interface TrendMonth extends Totals {
   month: string;
   category_spending_cents: string;
+  category_target_cents: string | null;
   category_entry_count: number;
 }
 export interface InsightTrends {
@@ -157,6 +242,7 @@ export interface InsightTrends {
   months: TrendMonth[];
 }
 export interface ImportBatch {
+  remaining: number;
   id: string;
   filename: string;
   source_name: string;
@@ -170,6 +256,7 @@ export interface ImportBatch {
   removed: number;
 }
 export interface ImportEntryPreview {
+  receipt: boolean;
   id: string;
   date: string;
   description: string;
@@ -193,6 +280,7 @@ export interface ImportHistoryPage {
 }
 
 export interface ImportLayout {
+  category?: string | null;
   date: string;
   amount: string;
   description: string;

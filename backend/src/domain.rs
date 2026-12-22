@@ -3,7 +3,7 @@ use serde::Deserialize;
 
 use crate::error::{AppError, Result};
 
-/// Accept plain euros with one optional decimal separator. Never round input.
+/// Accept plain amounts with one optional decimal separator. Never round input.
 pub fn parse_money(input: &str) -> Result<i64> {
     let input = input.trim();
     let (negative, digits) = match input.strip_prefix('-') {
@@ -63,6 +63,10 @@ pub fn month_range(month: &str) -> Result<(String, String)> {
     Ok((start.to_string(), next.to_string()))
 }
 
+pub fn canonical_reference(value: &str) -> bool {
+    uuid::Uuid::parse_str(value).is_ok_and(|id| id.to_string() == value)
+}
+
 pub fn text(input: &str, label: &str, max: usize) -> Result<String> {
     let input = input.trim();
     if input.is_empty() || input.chars().count() > max {
@@ -71,6 +75,12 @@ pub fn text(input: &str, label: &str, max: usize) -> Result<String> {
         )));
     }
     Ok(input.into())
+}
+
+pub fn net(income: i64, spending: i64) -> Result<i64> {
+    income
+        .checked_sub(spending)
+        .ok_or_else(|| AppError::invalid("Net exceeds the supported range."))
 }
 
 pub fn checked_total(values: impl IntoIterator<Item = i64>) -> Result<i64> {

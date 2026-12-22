@@ -1,32 +1,51 @@
 <script lang="ts">
+  import { copy, tagline } from '#lib/voice.ts';
+  import { currency, dates, dateFormat, numbers, numberFormat } from './regional.ts';
+  import CurrencyChoice from './components/CurrencyChoice.svelte';
   import { onMount, tick } from 'svelte';
+  import PaletteSelect from '#lib/features/settings/PaletteSelect.svelte';
+  import CoinMark from '#lib/components/CoinMark.svelte';
+  import {
+    applyPalette,
+    defaultPalette,
+    loadPalette,
+    savePalette,
+    type Palette,
+  } from '#lib/palette.ts';
+  import AccountBackup from '#lib/features/settings/AccountBackup.svelte';
   import SettingsPortability from '#lib/features/settings/SettingsPortability.svelte';
+  import Onboarding from '#lib/features/onboarding/Onboarding.svelte';
+  import type { OnboardingStatus } from '#lib/features/onboarding/types.ts';
   import '#lib/features/classification/classification.css';
   import '#lib/features/rules/rules.css';
   import RuleEditor from '#lib/features/rules/RuleEditor.svelte';
-  import RuleExplanation from '#lib/features/rules/RuleExplanation.svelte';
-  import type { RuleSeed, RuleSuggestions } from '#lib/features/rules/types.ts';
-  import ClassificationEditor from '#lib/features/classification/ClassificationEditor.svelte';
+  import {
+    importRuleDraftKey,
+    type ImportRuleDraft,
+    type RuleSeed,
+  } from '#lib/features/rules/types.ts';
   import ClassificationManager from '#lib/features/classification/ClassificationManager.svelte';
-  import type {
-    ClassificationCatalog,
-    ClassificationChange,
-  } from '#lib/features/classification/types.ts';
+  import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
+  import { goto, onNavigate, pushState } from '$app/navigation';
+  import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import {
     api,
     ApiError,
+    checkSession,
     setCsrf,
     type Source,
     type Session,
     type User,
     type Transaction,
   } from '#lib/api.ts';
-  import { localDate } from '#lib/money.ts';
+  import ImportRuleDrafts from '#lib/features/imports/ImportRuleDrafts.svelte';
   import ImportDialog from '#lib/features/imports/ImportDialog.svelte';
   import EntriesWorkspace from '#lib/features/ledger/EntriesWorkspace.svelte';
+  import TransactionEditor from '#lib/features/ledger/TransactionEditor.svelte';
   import Dashboard from '#lib/features/dashboard/Dashboard.svelte';
   import Insights from '#lib/features/insights/Insights.svelte';
+  import { setBudgetDraftOwner } from '#lib/features/budgets/draft.ts';
   import Budgets from '#lib/features/budgets/Budgets.svelte';
   import ImportHistory from '#lib/features/imports/ImportHistory.svelte';
   import {
@@ -37,27 +56,54 @@
   } from '#lib/appearance.ts';
   import { escapeToCancel } from '#lib/features/ledger/escape.ts';
   let {
-    view = 'home',
-  }: { view?: 'home' | 'insights' | 'budgets' | 'entries' | 'imports' | 'organize' } = $props();
+    view,
+  }: {
+    view: 'home' | 'insights' | 'budgets' | 'entries' | 'imports' | 'organize' | 'new-import';
+  } = $props();
+  const subtitle = $derived(view === 'new-import' ? '' : tagline(view));
   let refresh = $state(0);
+  const transactionView = $derived(view === 'entries' || view === 'imports' || view === 'organize');
+  let importRemovalBusy = $state(false);
 
   let user = $state<User | null>(null);
+  const welcome = $derived(user ? '' : tagline('login'));
   let ready = $state(false);
   let busy = $state(false);
   let loading = $state(false);
+  let checkingOnboarding = $state(false);
+  let onboarding = $state<OnboardingStatus | null>(null);
+  let onboardingError = $state('');
+  const onboardingOpen = $derived(
+    onboarding !== null && onboarding.step !== 'complete' && !onboarding.deferred,
+  );
   let error = $state('');
-  let formError = $state('');
   let notice = $state('');
+  let saveAnimation = $state(0);
+  let importReceipt = $state('');
+  let importedBatch = $state('');
+  let importRuleDrafts = $state<ImportRuleDraft[]>([]);
+  let editingImportDraft = $state<string | null>(null);
+  let importRuleStatus = $state('');
+  let importStatusElement = $state<HTMLElement>();
+  let importReceiptHeading = $state<HTMLHeadingElement>();
+
+  function resetImportReceipt() {
+    importReceipt = '';
+    importRuleDrafts = [];
+    importRuleStatus = '';
+    editingImportDraft = null;
+  }
+
+  async function removeImportDraft(key: string, saved: boolean) {
+    importRuleDrafts = importRuleDrafts.filter((draft) => importRuleDraftKey(draft) !== key);
+    importRuleStatus = saved ? 'Rule saved.' : 'Rule draft dismissed.';
+    await tick();
+    importStatusElement?.focus();
+  }
   let sources = $state<Source[]>([]);
   let catalog = $state<ClassificationCatalog>({ categories: [], labels: [], setup_complete: true });
-  let entryCategory = $state<string | null>(null);
-  let entryLabels = $state<string[]>([]);
-  let classificationBusy = $state(false);
+  let reportFailed = $state(false);
   let entryOpen = $state(false);
-  let entryCategoryManual = $state(false);
-  let entryLabelsManual = $state(false);
-  let entrySuggestions = $state<RuleSuggestions | null>(null);
-  let suggestionError = $state('');
   let ruleSeed = $state<RuleSeed | null>(null);
   let recordedRuleSeed = $state<RuleSeed | null>(null);
   let ruleDialog = $state<HTMLDialogElement>();
@@ -65,39 +111,6 @@
   $effect(() => {
     if (ruleSeed && ruleDialog && !ruleDialog.open) ruleDialog.showModal();
   });
-  $effect(() => {
-    const description = entryDescription.trim();
-    const source = entrySource;
-    void refresh;
-    const open = entryOpen;
-    let active = true;
-    entrySuggestions = null;
-    suggestionError = '';
-    if (!open || !description || description.length > 200) return;
-    const timeout = setTimeout(() => {
-      api<RuleSuggestions>('/rules/suggest', 'POST', { description, source_id: source || null })
-        .then((plan) => {
-          if (active) entrySuggestions = plan;
-        })
-        .catch((cause) => {
-          if (active && cause instanceof ApiError && cause.status === 401) sessionExpired();
-          if (active)
-            suggestionError =
-              cause instanceof Error ? cause.message : 'Could not load rule suggestions.';
-        });
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timeout);
-    };
-  });
-  function acceptSuggestions() {
-    if (!entrySuggestions) return;
-    if (!entryCategoryManual && !entrySuggestions.conflict)
-      entryCategory = entrySuggestions.category_id;
-    if (!entryLabelsManual)
-      entryLabels = [...new Set([...entryLabels, ...entrySuggestions.label_ids])];
-  }
   function createRuleFromEntry(entry: Transaction) {
     ruleSeed = {
       description: entry.description,
@@ -105,42 +118,82 @@
       label_ids: entry.labels.map((l) => l.id),
     };
   }
-  const draftCategory = $derived(catalog.categories.find((c) => c.id === entryCategory) ?? null);
-  const draftLabels = $derived(catalog.labels.filter((l) => entryLabels.includes(l.id)));
-  async function draftClassification(change: ClassificationChange) {
-    if (change.action === 'set_category') {
-      entryCategory = change.category_id;
-      entryCategoryManual = true;
-    } else if (change.action === 'add_labels')
-      entryLabels = [...new Set([...entryLabels, ...change.label_ids])];
-    else entryLabels = entryLabels.filter((id) => !change.label_ids.includes(id));
-    if (change.action !== 'set_category') entryLabelsManual = true;
-  }
   async function reloadCatalog() {
     const version = loadVersion;
     const next = await api<ClassificationCatalog>('/classification');
     if (version === loadVersion && user) catalog = next;
   }
-  async function skipSetup() {
-    try {
-      await api('/classification/setup', 'POST', { categories: [], labels: [] });
-      await loadData();
-    } catch (cause) {
-      error = message(cause);
-    }
+  function addTransactionSource(source: Source) {
+    sources = [...sources, source];
   }
-
-  let sourceDialog: HTMLDialogElement;
-  let transactionDialog: HTMLDialogElement;
-  let entrySource = $state('');
-  let entryDate = $state(localDate());
-  let entryKind = $state('expense');
-  let entryAmount = $state('');
-  let entryDescription = $state('');
   let loadVersion = 0;
-  let importOpen = $state(false);
+  const importOpen = $derived(view === 'new-import' || page.state.importWorkspace === true);
+  let importTrigger: HTMLElement | null = null;
+  $effect(() => {
+    if (!importOpen && importTrigger) {
+      importTrigger.focus();
+      importTrigger = null;
+    }
+  });
+  function openImport() {
+    startImport(false);
+  }
+  function startImport(restoreEntries: boolean) {
+    resetImportReceipt();
+    importTrigger = restoreEntries
+      ? (userMenu?.querySelector('summary') ?? null)
+      : document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    // Keep the originating view mounted so its month and filters survive the import.
+    pushState(resolve('/imports/new'), { importWorkspace: true, restoreEntries });
+    window.scrollTo(0, 0);
+  }
+  function closeImport() {
+    if (view === 'new-import') void goto(resolve('/imports'), { replaceState: true });
+    else history.back();
+  }
+  onNavigate(({ from, to, shallow }) => {
+    if (shallow || !to || from?.route.id === to.route.id) return;
+    importTrigger = null;
+    notice = '';
+    importedBatch = '';
+    resetImportReceipt();
+    recordedRuleSeed = null;
+    entryOpen = false;
+    ruleSeed = null;
+    ruleBusy = false;
+    if (userMenu) userMenu.open = false;
+    settingsDialog?.close();
+  });
   let alwaysSelection = $state(false);
   let settingsDialog: HTMLDialogElement;
+  let settingsOpen = $state(false);
+  const settingsSubtitle = $derived(settingsOpen ? tagline('settings') : '');
+  let backupBusy = $state(false);
+  let settingsBusy = $state(false);
+
+  async function accountReplaced() {
+    settingsDialog.close();
+    ready = false;
+    setBudgetDraftOwner(null);
+    recordedRuleSeed = null;
+    importedBatch = '';
+    resetImportReceipt();
+    onboarding = null;
+    sources = [];
+    catalog = { categories: [], labels: [], setup_complete: true };
+    notice = 'Account data restored.';
+    await tick();
+    await bootstrap();
+    await tick();
+    document.getElementById('coinz-main')?.focus();
+  }
+  let palette = $state<Palette>(defaultPalette);
+  function choosePalette(value: Palette) {
+    palette = value;
+    savePalette(value);
+  }
   let userMenu = $state<HTMLDetailsElement>();
   let appearance = $state<Appearance>('system');
   function chooseAppearance(value: string) {
@@ -159,6 +212,57 @@
   const message = (value: unknown) =>
     value instanceof Error ? value.message : 'Something went wrong. Please try again.';
 
+  async function loadOnboarding() {
+    const owner = user?.id;
+    if (!owner) return;
+    checkingOnboarding = true;
+    onboardingError = '';
+    try {
+      const status = await api<OnboardingStatus>('/onboarding');
+      if (user?.id !== owner) return;
+      onboarding = status;
+      if (status.palette && !loadPalette().choice) choosePalette(status.palette);
+    } catch (cause) {
+      if (user?.id !== owner) return;
+      if (cause instanceof ApiError && cause.status === 401) sessionExpired();
+      else onboardingError = message(cause);
+    } finally {
+      checkingOnboarding = false;
+    }
+  }
+
+  async function updateOnboarding(next: OnboardingStatus, restoreEntries = false) {
+    if (onboarding?.step === 'appearance' && next.step === 'settings' && next.palette) {
+      choosePalette(next.palette);
+    }
+    onboarding = next;
+    if (next.step === 'restored' || next.step === 'complete') void loadData();
+    if (next.deferred || next.step === 'complete') {
+      try {
+        if (page.url.pathname !== resolve('/')) await goto(resolve('/'), { replaceState: true });
+        await tick();
+        if (restoreEntries) startImport(true);
+        else document.getElementById('coinz-main')?.focus();
+      } catch {
+        error = 'Setup was saved. Open Overview to continue.';
+      }
+    }
+  }
+
+  async function resumeOnboarding() {
+    if (checkingOnboarding) return;
+    checkingOnboarding = true;
+    onboardingError = '';
+    try {
+      onboarding = await api<OnboardingStatus>('/onboarding', 'POST', { action: 'resume' });
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) sessionExpired();
+      else onboardingError = message(cause);
+    } finally {
+      checkingOnboarding = false;
+    }
+  }
+
   async function bootstrap() {
     error = '';
     ready = false;
@@ -166,7 +270,9 @@
       const session = await api<Session>('/session');
       setCsrf(session.csrf_token);
       user = session.user;
-      if (user) await loadData();
+      currency.current = user?.currency ?? 'EUR';
+      setBudgetDraftOwner(user?.id ?? null);
+      if (user) await Promise.all([loadData(), loadOnboarding()]);
     } catch (cause) {
       error = message(cause);
     } finally {
@@ -185,22 +291,43 @@
       /* Follow the system. */
     }
     document.documentElement.dataset.appearance = appearance;
+    palette = loadPalette().choice ?? defaultPalette;
+    applyPalette(palette);
     void bootstrap();
+    function revalidate() {
+      if (user && !document.hidden)
+        void checkSession().catch((cause) => {
+          if (user) error = message(cause);
+        });
+    }
+    window.addEventListener('coinz-session-ended', sessionExpired);
+    document.addEventListener('visibilitychange', revalidate);
+    window.addEventListener('focus', revalidate);
+    return () => {
+      window.removeEventListener('coinz-session-ended', sessionExpired);
+      document.removeEventListener('visibilitychange', revalidate);
+      window.removeEventListener('focus', revalidate);
+    };
   });
 
   function sessionExpired() {
+    setCsrf('');
+    settingsDialog?.close();
+    settingsBusy = backupBusy = importRemovalBusy = ruleBusy = false;
     ++loadVersion;
+    setBudgetDraftOwner(null);
     user = null;
+    onboarding = null;
+    onboardingError = '';
+    applyPalette(palette);
     sources = [];
     catalog = { categories: [], labels: [], setup_complete: true };
-    importOpen = false;
-    transactionDialog?.close();
-    sourceDialog?.close();
     ruleSeed = null;
     recordedRuleSeed = null;
-    entrySuggestions = null;
     entryOpen = false;
     notice = '';
+    importedBatch = '';
+    resetImportReceipt();
     loading = false;
     error = 'Your session has ended. Please log in again.';
   }
@@ -217,7 +344,6 @@
       if (version !== loadVersion) return;
       sources = nextSources;
       catalog = nextCatalog;
-      refresh += 1;
     } catch (cause) {
       if (version !== loadVersion) return;
       if (cause instanceof ApiError && cause.status === 401) {
@@ -225,7 +351,10 @@
       }
       error = message(cause);
     } finally {
-      if (version === loadVersion) loading = false;
+      if (version === loadVersion) {
+        refresh += 1;
+        loading = false;
+      }
     }
   }
 
@@ -244,7 +373,9 @@
       });
       setCsrf(session.csrf_token);
       user = session.user;
-      await loadData();
+      currency.current = user?.currency ?? 'EUR';
+      setBudgetDraftOwner(user?.id ?? null);
+      if (user) await Promise.all([loadData(), loadOnboarding()]);
     } catch (cause) {
       error = message(cause);
     } finally {
@@ -257,15 +388,19 @@
     try {
       await api('/logout', 'POST');
       ++loadVersion;
+      setBudgetDraftOwner(null);
       user = null;
+      onboarding = null;
+      onboardingError = '';
       ruleSeed = null;
       recordedRuleSeed = null;
-      entrySuggestions = null;
       entryOpen = false;
       sources = [];
       catalog = { categories: [], labels: [], setup_complete: true };
 
       notice = '';
+      importedBatch = '';
+      resetImportReceipt();
       await bootstrap();
     } catch (cause) {
       error = message(cause);
@@ -274,83 +409,53 @@
     }
   }
 
-  function openSource() {
-    formError = '';
-    sourceDialog.showModal();
-  }
-
-  async function saveSource(event: SubmitEvent) {
+  function entryShortcut(event: KeyboardEvent) {
+    if (
+      event.key !== 'F2' ||
+      !event.shiftKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.repeat ||
+      (view !== 'home' && view !== 'entries') ||
+      importOpen ||
+      entryOpen ||
+      userMenu?.open ||
+      document.querySelector('dialog[open], [role="dialog"]:not([hidden])') ||
+      (event.target instanceof HTMLElement &&
+        (event.target.isContentEditable ||
+          event.target.closest('input, textarea, select, [role="textbox"], [role="combobox"]')))
+    )
+      return;
+    const trigger = document.getElementById('add-transaction');
+    if (!(trigger instanceof HTMLButtonElement) || trigger.disabled) return;
     event.preventDefault();
-    const form = event.currentTarget as HTMLFormElement;
-    const values = new FormData(form);
-    busy = true;
-    formError = '';
-    try {
-      const created = await api<{ id: string }>('/sources', 'POST', Object.fromEntries(values));
-      entrySource = created.id;
-      sourceDialog.close();
-      form.reset();
-      notice = 'Source added.';
-      await loadData();
-    } catch (cause) {
-      formError = message(cause);
-    } finally {
-      busy = false;
-    }
+    trigger.focus();
+    openEntry();
   }
 
-  async function openEntry() {
-    entrySource = '';
-    entryDate = localDate();
-    entryKind = 'expense';
-    entryAmount = '';
-    entryDescription = '';
-    entryCategory = null;
-    entryLabels = [];
-    entryCategoryManual = false;
-    entryLabelsManual = false;
+  function openEntry() {
+    notice = '';
     entryOpen = true;
-    formError = '';
-    await tick();
-    transactionDialog.showModal();
   }
 
-  async function saveEntry(event: SubmitEvent) {
-    event.preventDefault();
-    busy = true;
-    formError = '';
-    try {
-      await api('/transactions', 'POST', {
-        source_id: entrySource || null,
-        date: entryDate,
-        kind: entryKind,
-        amount: entryAmount,
-        description: entryDescription,
-        category_id: entryCategory,
-        label_ids: entryLabels,
-      });
-      transactionDialog.close();
-      recordedRuleSeed = {
-        description: entryDescription.trim(),
-        category_id: entryCategory,
-        label_ids: [...entryLabels],
-      };
-      notice = 'Transaction recorded.';
-      await loadData();
-    } catch (cause) {
-      formError = message(cause);
-    } finally {
-      busy = false;
-    }
+  function recordedEntry(seed: RuleSeed) {
+    recordedRuleSeed = seed;
+    void changed('Transaction recorded.');
   }
 
   async function changed(message: string) {
+    if (message === 'Transaction recorded.' || message === 'Transaction updated.')
+      saveAnimation += 1;
     notice = message;
     await loadData();
   }
 </script>
 
 <svelte:window
+  onkeydown={entryShortcut}
   onpointerdown={(event) => {
     if (userMenu?.open && event.target instanceof Node && !userMenu.contains(event.target))
       userMenu.open = false;
@@ -365,18 +470,18 @@
   />
 </svelte:head>
 
-{#if !ready}
+{#if !ready || (user && checkingOnboarding && !onboarding)}
   <main class="loading-page">
     <span class="wordmark">coinz<span>.</span></span>
-    <p>Counting our coinz…</p>
+    <p>{copy.loading}</p>
   </main>
 {:else if !user}
   <main class="login-page">
     <section class="welcome" aria-labelledby="welcome-heading">
-      <span class="wordmark">coinz<span>.</span></span>
+      <span class="wordmark"><CoinMark />coinz<span>.</span></span>
       <p class="eyebrow">A PERSONAL FINANCE NOTEBOOK</p>
-      <h1 id="welcome-heading">A little clarity.<br />A little less guessing.</h1>
-      <p>Make sense of what comes in, what goes out, and where it all wanders off to.</p>
+      <h1 id="welcome-heading">{welcome}</h1>
+      <p>Track income and spending, organise transactions and plan your month.</p>
       <span class="welcome-note">Your numbers. At your pace.</span>
     </section>
     <section class="login-panel" aria-labelledby="login-heading">
@@ -406,26 +511,41 @@
       </p>
     </section>
   </main>
+{:else if onboarding && onboardingOpen}
+  <Onboarding
+    progress={onboarding}
+    {palette}
+    onupdate={updateOnboarding}
+    onunauthorized={sessionExpired}
+  />
 {:else}
   <div class="app-shell">
     <header class="topbar">
-      <a href={resolve('/')} class="wordmark" aria-label="coinz home">coinz<span>.</span></a>
+      <a href={resolve('/')} class="wordmark" aria-label="coinz home">
+        <CoinMark />coinz<span>.</span>
+      </a>
       <nav class="main-nav" aria-label="Main navigation">
-        <a href={resolve('/')} aria-current={view === 'home' ? 'page' : undefined}>Home</a>
-        <a href={resolve('/insights')} aria-current={view === 'insights' ? 'page' : undefined}>
-          Insights
+        <a
+          href={resolve('/')}
+          aria-current={!importOpen && (view === 'home' || view === 'insights')
+            ? 'page'
+            : undefined}
+        >
+          Overview
         </a>
-        <a href={resolve('/entries')} aria-current={view === 'entries' ? 'page' : undefined}>
-          Entries
+        <a
+          href={resolve('/entries')}
+          aria-current={importOpen || ['entries', 'imports', 'organize'].includes(view)
+            ? 'page'
+            : undefined}
+        >
+          Transactions
         </a>
-        <a href={resolve('/budgets')} aria-current={view === 'budgets' ? 'page' : undefined}>
-          Budgets
-        </a>
-        <a href={resolve('/imports')} aria-current={view === 'imports' ? 'page' : undefined}>
-          Imports
-        </a>
-        <a href={resolve('/organize')} aria-current={view === 'organize' ? 'page' : undefined}>
-          Organize
+        <a
+          href={resolve('/budgets')}
+          aria-current={view === 'budgets' && !importOpen ? 'page' : undefined}
+        >
+          Budget
         </a>
       </nav>
       <details
@@ -438,7 +558,18 @@
           }
         }}
       >
-        <summary>{user.username} <span aria-hidden="true">▾</span></summary>
+        <summary aria-label={user.username}>
+          <span class="user-name">{user.username}</span><svg
+            class="profile-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="8" r="3" /><path d="M5 20v-2a7 7 0 0 1 14 0v2" />
+          </svg><span aria-hidden="true">▾</span>
+        </summary>
         <div class="user-dropdown">
           <label>
             <span id="appearance-label">Appearance</span><select
@@ -457,6 +588,7 @@
             class="button quiet"
             onclick={() => {
               if (userMenu) userMenu.open = false;
+              settingsOpen = true;
               settingsDialog.showModal();
             }}
           >
@@ -466,255 +598,261 @@
         </div>
       </details>
     </header>
-    <main class="notebook" aria-busy={loading}>
-      <div class="page-heading">
-        <div>
-          <p class="eyebrow">YOUR MONEY NOTEBOOK</p>
-          <h1>
-            {view === 'home'
-              ? 'The bigger picture.'
-              : view === 'insights'
-                ? 'Follow the patterns.'
-                : view === 'budgets'
-                  ? 'Make room for what matters.'
-                  : view === 'entries'
-                    ? 'Where did it go?'
-                    : view === 'organize'
-                      ? 'A place for everything.'
-                      : 'Imports'}
-          </h1>
-          <p class="muted">
-            {view === 'home'
-              ? 'A few numbers. Considerably less guessing.'
-              : view === 'insights'
-                ? 'A closer look at where your money goes.'
-                : view === 'budgets'
-                  ? 'A monthly plan, with savings kept aside.'
-                  : view === 'entries'
-                    ? 'Every entry, accounted for. Eventually.'
-                    : view === 'organize'
-                      ? 'Categories for the totals. Labels for the connections.'
-                      : 'A paper trail for your paper trail.'}
-          </p>
-        </div>
-        {#if view === 'entries'}<div class="dashboard-actions">
-            <button class="button" onclick={() => (importOpen = true)}>Import CSV</button><button
+    <main
+      id="coinz-main"
+      tabindex="-1"
+      class="notebook"
+      class:import-page={importOpen}
+      aria-busy={loading}
+    >
+      {#if importOpen && importReceipt}
+        <h1 bind:this={importReceiptHeading} tabindex="-1">Import complete</h1>
+        <p class="notice" role="status">{importReceipt}</p>
+        <div class="import-receipt-actions">
+          {#if importedBatch}
+            <a
               class="button primary"
-              onclick={() => openEntry()}
+              data-sveltekit-reload={view === 'entries'}
+              href={resolve(`/entries?import_batch=${encodeURIComponent(importedBatch)}`)}
             >
-              + Add transaction
+              View imported entries
+            </a>
+            <a class="button" href={resolve(`/imports?batch=${encodeURIComponent(importedBatch)}`)}>
+              Review import
+            </a>
+          {/if}
+          <a class="button" href={resolve('/imports')}>View import history</a>
+        </div>
+        <p bind:this={importStatusElement} role="status" tabindex="-1" hidden={!importRuleStatus}>
+          {importRuleStatus}
+        </p>
+        {#if importRuleDrafts.length}
+          <ImportRuleDrafts
+            drafts={importRuleDrafts}
+            {catalog}
+            {sources}
+            onedit={(draft) => {
+              editingImportDraft = importRuleDraftKey(draft);
+              ruleSeed = draft;
+            }}
+            ondismiss={(draft) => void removeImportDraft(importRuleDraftKey(draft), false)}
+          />
+        {/if}
+      {:else if importOpen}
+        <ImportDialog
+          {sources}
+          {catalog}
+          restoreEntries={page.state.restoreEntries === true}
+          oncatalogchanged={reloadCatalog}
+          initialSource=""
+          onclose={() => {
+            closeImport();
+            void loadData();
+          }}
+          onimported={async (result) => {
+            const summary = `${result.added} added, ${result.matched} matched, ${result.known} already processed, ${result.excluded} left for later.`;
+            importedBatch = result.added > 0 ? result.batch_id : '';
+            notice = `Import complete: ${summary}`;
+            importRuleDrafts = result.rule_drafts ?? [];
+            if (view === 'new-import' || importRuleDrafts.length) {
+              importReceipt = summary;
+              await tick();
+              importReceiptHeading?.focus();
+            } else {
+              closeImport();
+            }
+            await loadData();
+          }}
+        />
+      {/if}
+      <div hidden={importOpen}>
+        <div class="page-heading">
+          <div>
+            <h1>
+              {view === 'home'
+                ? 'The bigger picture.'
+                : view === 'insights'
+                  ? 'Follow the patterns.'
+                  : view === 'budgets'
+                    ? 'Make room for what matters.'
+                    : view === 'entries'
+                      ? 'Ledger'
+                      : view === 'organize'
+                        ? 'Organise'
+                        : 'Imports'}
+            </h1>
+            <p class="muted page-subtitle">{subtitle}</p>
+          </div>
+          {#if transactionView}
+            <div class="transaction-toolbar">
+              <nav class="view-switch" aria-label="Transaction views">
+                <a
+                  href={resolve('/entries')}
+                  aria-current={view === 'entries' ? 'page' : undefined}
+                >
+                  Ledger
+                </a>
+                <a
+                  href={resolve('/imports')}
+                  aria-current={view === 'imports' ? 'page' : undefined}
+                >
+                  Imports
+                </a>
+                <a
+                  href={resolve('/organize')}
+                  aria-current={view === 'organize' ? 'page' : undefined}
+                >
+                  Organise
+                </a>
+              </nav>
+              <div class="transaction-actions">
+                <button class="button" disabled={importRemovalBusy} onclick={openImport}>
+                  Import CSV
+                </button>
+                <button
+                  id="add-transaction"
+                  aria-keyshortcuts={view === 'entries' ? 'Shift+F2' : undefined}
+                  class="button primary"
+                  disabled={importRemovalBusy}
+                  onclick={openEntry}
+                >
+                  <span aria-hidden="true">+</span> Add transaction
+                  <kbd
+                    aria-hidden="true"
+                    style:visibility={view === 'entries' ? 'visible' : 'hidden'}
+                  >
+                    Shift+F2
+                  </kbd>
+                </button>
+              </div>
+            </div>
+          {:else if view === 'home' || view === 'insights'}
+            <nav class="view-switch" aria-label="Overview views">
+              <a href={resolve('/')} aria-current={view === 'home' ? 'page' : undefined}>Month</a>
+              <a
+                href={resolve('/insights')}
+                aria-current={view === 'insights' ? 'page' : undefined}
+              >
+                Trends
+              </a>
+            </nav>
+          {/if}
+        </div>
+        {#if error}<div class="error banner" role="alert">
+            {#if notice === 'Transaction recorded.'}Saved, but the page could not refresh.
+            {/if}{error}<button class="button quiet" onclick={loadData} disabled={loading}>
+              Retry
             </button>
           </div>{/if}
-      </div>
-      {#if error}<div class="error banner" role="alert">
-          {error}<button class="button quiet" onclick={loadData} disabled={loading}>Retry</button>
-        </div>{/if}
-      {#if notice}<p class="notice" role="status">{notice}</p>{/if}
-      {#if recordedRuleSeed}<button
-          class="button quiet"
-          onclick={() => {
-            ruleSeed = recordedRuleSeed;
-            recordedRuleSeed = null;
-          }}
-        >
-          Create rule from the recorded entry…
-        </button>{/if}
-      {#if !catalog.setup_complete && view !== 'organize'}
-        <section class="classification-invitation" aria-label="Set up categories and labels">
-          <p>Make this notebook yours: choose starting categories and optional labels.</p>
-          <div class="classification-actions">
-            <a class="button" href={resolve('/organize')}>Choose your setup</a><button
-              class="button quiet"
-              onclick={skipSetup}
-            >
-              Skip for now
+        {#if notice}<p class="notice" role="status">
+            {notice}
+            {#if notice === 'Transaction recorded.' || notice === 'Transaction updated.'}
+              {#key saveAnimation}<span class="save-coin"><CoinMark /></span>{/key}
+            {/if}
+            {#if importedBatch && notice.startsWith('Import complete:')}
+              <a
+                data-sveltekit-reload={view === 'entries'}
+                href={resolve(`/entries?import_batch=${encodeURIComponent(importedBatch)}`)}
+              >
+                View imported entries
+              </a>
+              <a href={resolve(`/imports?batch=${encodeURIComponent(importedBatch)}`)}>
+                Review import
+              </a>
+            {/if}
+          </p>{/if}
+        {#if recordedRuleSeed}<button
+            class="button quiet"
+            onclick={() => {
+              ruleSeed = recordedRuleSeed;
+              recordedRuleSeed = null;
+            }}
+          >
+            Create rule from the recorded entry…
+          </button>{/if}
+        {#if view === 'home' && onboarding?.deferred && onboarding.step !== 'complete'}
+          <section class="classification-invitation" aria-label="Coinz setup">
+            <p>Pick up setup where you left off.</p>
+            <button class="button" disabled={checkingOnboarding} onclick={resumeOnboarding}>
+              Resume setup
             </button>
-          </div>
-        </section>
-      {/if}
-      {#if view === 'organize'}<ClassificationManager
-          {catalog}
-          {sources}
-          onchanged={changed}
-          onunauthorized={sessionExpired}
-        />
-      {:else if view === 'home'}<Dashboard
-          onunauthorized={sessionExpired}
-          {refresh}
-          onadd={() => void openEntry()}
-          onimport={() => (importOpen = true)}
-        />
-      {:else if view === 'insights'}<Insights {refresh} {catalog} onunauthorized={sessionExpired} />
-      {:else if view === 'budgets'}<Budgets onunauthorized={sessionExpired} />
-      {:else if view === 'entries'}<EntriesWorkspace
-          onunauthorized={sessionExpired}
-          {sources}
-          {catalog}
-          oncatalogchanged={reloadCatalog}
-          always={alwaysSelection}
-          {refresh}
-          onchanged={changed}
-          oncreaterule={createRuleFromEntry}
-        />
-      {:else}<ImportHistory
-          onunauthorized={sessionExpired}
-          {refresh}
-          onchanged={changed}
-          onimport={() => (importOpen = true)}
-        />{/if}
+          </section>
+        {/if}
+        {#if onboardingError}
+          <p class="error" role="alert">
+            {onboardingError}
+            <button
+              class="button quiet"
+              disabled={checkingOnboarding}
+              onclick={onboarding?.deferred ? resumeOnboarding : loadOnboarding}
+            >
+              Retry setup
+            </button>
+          </p>
+        {/if}
+        {#if view === 'organize'}<ClassificationManager
+            {catalog}
+            {sources}
+            onchanged={changed}
+            oncatalogchanged={reloadCatalog}
+            onunauthorized={sessionExpired}
+          />
+        {:else if view === 'home'}<Dashboard
+            bind:reportFailed
+            onunauthorized={sessionExpired}
+            {refresh}
+            {catalog}
+            onadd={openEntry}
+            onimport={openImport}
+          />
+        {:else if view === 'insights'}<Insights
+            {refresh}
+            {catalog}
+            onunauthorized={sessionExpired}
+          />
+        {:else if view === 'budgets'}<Budgets
+            {refresh}
+            owner={user.id}
+            onunauthorized={sessionExpired}
+          />
+        {:else if view === 'entries'}<EntriesWorkspace
+            bind:reportFailed
+            onunauthorized={sessionExpired}
+            {sources}
+            {catalog}
+            oncatalogchanged={reloadCatalog}
+            onsourcecreated={addTransactionSource}
+            always={alwaysSelection}
+            {refresh}
+            onchanged={changed}
+            oncreaterule={createRuleFromEntry}
+          />
+        {:else if view === 'imports'}<ImportHistory
+            onunauthorized={sessionExpired}
+            {refresh}
+            onchanged={changed}
+            initialBatch={page.url.searchParams.get('batch') ?? ''}
+            bind:busy={importRemovalBusy}
+          />{/if}
+      </div>
       <footer>coinz · Small steps. Fewer financial mysteries.</footer>
     </main>
   </div>
 {/if}
 
-{#if user && importOpen}
-  <ImportDialog
+{#if entryOpen}
+  <TransactionEditor
     {sources}
     {catalog}
+    {refresh}
+    onsourcecreated={addTransactionSource}
     oncatalogchanged={reloadCatalog}
-    initialSource=""
-    onclose={() => {
-      importOpen = false;
-      void loadData();
-    }}
-    onimported={async (result) => {
-      notice = `Import complete: ${result.added} added, ${result.matched} matched, ${result.known} already processed, ${result.excluded} left for later.`;
-      await loadData();
-    }}
+    onunauthorized={sessionExpired}
+    refreshFailed={Boolean(error) || reportFailed}
+    onrecorded={recordedEntry}
+    onclose={() => (entryOpen = false)}
   />
 {/if}
-
-<dialog
-  bind:this={sourceDialog}
-  oncancel={(event) => {
-    if (busy) event.preventDefault();
-  }}
-  aria-labelledby="source-title"
->
-  <form onsubmit={saveSource}>
-    <div class="dialog-heading">
-      <div>
-        <p class="eyebrow">WHERE IT CAME FROM</p>
-        <h2 id="source-title">Add a source</h2>
-      </div>
-      <button
-        type="button"
-        class="button quiet"
-        onclick={() => sourceDialog.close()}
-        disabled={busy}
-        aria-label="Close add source"
-      >
-        Close
-      </button>
-    </div>
-    <label>Source name<input name="name" placeholder="e.g. N26" required maxlength="80" /></label>
-    {#if formError}<p class="error" role="alert">{formError}</p>{/if}
-    <button class="button primary full" disabled={busy || classificationBusy}>
-      {busy ? 'Saving…' : 'Create source'}
-    </button>
-  </form>
-</dialog>
-
-<dialog
-  bind:this={transactionDialog}
-  onclose={() => (entryOpen = false)}
-  oncancel={(event) => {
-    if (busy) event.preventDefault();
-  }}
-  aria-labelledby="transaction-title"
->
-  <form onsubmit={saveEntry}>
-    <div class="dialog-heading">
-      <div>
-        <p class="eyebrow">IN THE NOTEBOOK</p>
-        <h2 id="transaction-title">Add a transaction</h2>
-      </div>
-      <button
-        type="button"
-        class="button quiet"
-        onclick={() => transactionDialog.close()}
-        disabled={busy}
-        aria-label="Close transaction"
-      >
-        Close
-      </button>
-    </div>
-    <div class="kind-selector" aria-label="Transaction type">
-      <label class:chosen={entryKind === 'expense'}>
-        <input type="radio" name="kind" value="expense" bind:group={entryKind} />Expense
-      </label><label class:chosen={entryKind === 'income'}>
-        <input type="radio" name="kind" value="income" bind:group={entryKind} />Income
-      </label>
-    </div>
-    <label>
-      Amount (€)<input bind:value={entryAmount} inputmode="decimal" placeholder="0.00" required />
-    </label>
-    <label>
-      Description<input
-        bind:value={entryDescription}
-        placeholder="What was it for?"
-        required
-        maxlength="200"
-      />
-    </label>
-    <div class="form-row">
-      <label>
-        Date<input type="date" bind:value={entryDate} min="0001-01-01" max="9999-12-31" required />
-      </label>
-    </div>
-    {#if entrySuggestions?.matched_rules.length}<section
-        class="rule-suggestions"
-        aria-label="Rule suggestions"
-      >
-        <RuleExplanation plan={entrySuggestions} {catalog} confirmed={entryCategoryManual} /><button
-          type="button"
-          class="button quiet"
-          disabled={busy}
-          onclick={acceptSuggestions}
-        >
-          Use suggestions for untouched fields
-        </button>
-        <p class="muted">Your manual category and label choices are kept.</p>
-      </section>{/if}
-    {#if suggestionError}<p class="muted" role="status">
-        {suggestionError} You can still record this entry manually.
-      </p>{/if}
-    <ClassificationEditor
-      {catalog}
-      category={draftCategory}
-      labels={draftLabels}
-      name="this entry"
-      idPrefix="new-entry"
-      disabled={busy}
-      onchange={draftClassification}
-      oncatalogchanged={reloadCatalog}
-      onbusy={(value) => (classificationBusy = value)}
-    />
-    <details>
-      <summary>Source (optional)</summary>
-      <label>
-        Source (optional)<select bind:value={entrySource}>
-          <option value="">Manual · no source</option>
-          {#each sources as source (source.id)}<option value={source.id}>
-              {source.name}
-            </option>{/each}
-        </select>
-      </label>
-      <div class="source-help">
-        <p class="form-help">
-          A source records where an entry came from, such as N26 or Erste. You can leave it blank.
-        </p>
-        <button type="button" class="button quiet" onclick={openSource} disabled={busy}>
-          + Add source
-        </button>
-      </div>
-    </details>
-    {#if formError}<p class="error" role="alert">{formError}</p>{/if}
-    <button class="button primary full" disabled={busy || classificationBusy}>
-      {busy ? 'Saving…' : 'Record transaction'}
-    </button>
-  </form>
-</dialog>
 
 {#if ruleSeed}
   <dialog
@@ -723,33 +861,75 @@
     oncancel={(event) => {
       if (ruleBusy) event.preventDefault();
     }}
-    onclose={() => (ruleSeed = null)}
+    onclose={() => {
+      ruleSeed = null;
+      editingImportDraft = null;
+    }}
   >
     <RuleEditor
       {catalog}
       {sources}
       seed={ruleSeed}
+      oncatalogchanged={reloadCatalog}
       onunauthorized={sessionExpired}
-      onclose={() => (ruleSeed = null)}
-      onsaved={() => changed('Rule saved. Existing entries stay unchanged.')}
+      onclose={() => ruleDialog?.close()}
+      onsaved={async () => {
+        if (editingImportDraft !== null) await removeImportDraft(editingImportDraft, true);
+        else await changed('Rule saved. Existing entries stay unchanged.');
+      }}
       onbusy={(value) => (ruleBusy = value)}
     />
   </dialog>
 {/if}
 
-<dialog bind:this={settingsDialog} class="settings-panel" aria-labelledby="settings-title">
+<dialog
+  oncancel={(event) => {
+    if (backupBusy) event.preventDefault();
+  }}
+  onclose={() => (settingsOpen = false)}
+  bind:this={settingsDialog}
+  class="settings-panel"
+  aria-labelledby="settings-title"
+>
   <div class="dialog-heading">
     <h2 id="settings-title">Settings</h2>
     <button
       type="button"
       class="button quiet"
       onclick={() => settingsDialog.close()}
+      disabled={backupBusy}
       aria-label="Close settings"
     >
       Close
     </button>
   </div>
+  <p class="muted">{settingsSubtitle}</p>
+  <p class="muted">{import.meta.env.VITE_COINZ_BUILD}</p>
+  <h3>Regional preferences</h3>
+  <label>
+    Date format<select
+      value={dateFormat.current}
+      onchange={(event) => dateFormat.select(event.currentTarget.value)}
+    >
+      {#each dates as format (format)}<option>{format}</option>{/each}
+    </select>
+  </label>
+  <label>
+    Number format<select
+      value={numberFormat.current}
+      onchange={(event) => numberFormat.select(event.currentTarget.value)}
+    >
+      {#each numbers as format (format)}<option>{format}</option>{/each}
+    </select>
+  </label>
+  <p class="muted">
+    Date and number formats apply in this browser. Bank files use their import profile.
+  </p>
+  {#if user && settingsOpen}<CurrencyChoice />{/if}
   <h3>Appearance</h3>
+  <div class="palette-setting">
+    <PaletteSelect value={palette} onchange={choosePalette} />
+  </div>
   <label class="setting-toggle">
     <input
       type="checkbox"
@@ -758,25 +938,62 @@
     />Always show selection controls
   </label>
   <p class="muted">Otherwise controls appear on hover or focus. Touch screens always show them.</p>
-  <section aria-labelledby="settings-data-title">
-    <h3 id="settings-data-title">Your data</h3>
-    <p>
-      Download all your entries as CSV, across every date and page. Restore the file through Import
-      CSV.
-    </p>
-    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Axum serves this download outside SvelteKit routes. -->
-    <a class="button" href="/api/exports/entries.csv" download>Export all entries</a>
-    <p class="muted">
-      Includes entry categories, labels and optional sources. Profiles, rules, budgets and original
-      import history are not included.
-    </p>
-    {#key user?.id}
-      <SettingsPortability onrestored={loadData} onunauthorized={sessionExpired} />
-    {/key}
-  </section>
+  {#key settingsOpen ? user?.id : null}
+    {#if user && settingsOpen}
+      <AccountBackup
+        username={user.username}
+        disabled={importOpen || settingsBusy || importRemovalBusy}
+        bind:busy={backupBusy}
+        onreplaced={accountReplaced}
+        onunauthorized={sessionExpired}
+      />
+    {/if}
+    <SettingsPortability
+      bind:busy={settingsBusy}
+      disabled={backupBusy}
+      importInProgress={importOpen}
+      onrestored={loadData}
+      onunauthorized={sessionExpired}
+      onrestoreentries={() => {
+        settingsDialog.close();
+        startImport(true);
+      }}
+    />
+  {/key}
 </dialog>
 
 <style>
+  .topbar .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .profile-icon {
+    display: none;
+    width: 20px;
+    height: 20px;
+  }
+  @media (max-width: 620px) {
+    .user-menu summary {
+      justify-content: center;
+      min-width: 44px;
+    }
+    .user-name,
+    .user-menu summary > span[aria-hidden] {
+      display: none;
+    }
+    .profile-icon {
+      display: block;
+    }
+  }
+  .import-page {
+    max-width: 76rem;
+  }
+  .import-receipt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
   .user-menu {
     position: relative;
     display: block;
@@ -805,6 +1022,9 @@
     gap: 0.5rem;
   }
 
+  .palette-setting {
+    margin-bottom: 1rem;
+  }
   .settings-panel {
     margin: 0 0 0 auto;
     height: 100svh;

@@ -199,8 +199,6 @@
 }
 .classification-setup {
   margin-bottom: 1.5rem;
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid var(--line);
 }
 .classification-setup p {
   margin: 0.5rem 0;
@@ -269,4 +267,16 @@
   min-width: 44px;
   justify-content: center;
   color: var(--muted);
+}
+
+.organize-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+}
+.classification-library li.editing {
+  background: var(--soft);
 }
