@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const overview = (page: Page) => page.getByRole('heading', { name: 'The bigger picture.' });
 
@@ -224,26 +224,32 @@ test('large signed CHF figures stay together and marking a transfer clears spend
   await dialog.getByLabel('Amount (CHF)').fill('90071992547409.91');
   await dialog.getByLabel('Description').fill('Movement between accounts');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-  const net = page.getByTestId('net');
-  async function checkNet() {
+  async function checkNet(net: Locator) {
     await expect(net).toHaveText('−CHF 90,071,992,547,409.91');
-    expect(
-      await net.evaluate((element) => {
+    await expect(async () => {
+      const { lines, width } = await net.evaluate((element) => {
         const range = document.createRange();
         range.selectNodeContents(element);
-        const lines = range.getClientRects();
-        return lines.length === 1 && lines[0].left >= 0 && lines[0].right <= innerWidth;
-      }),
-    ).toBe(true);
+        return {
+          lines: Array.from(range.getClientRects(), ({ left, right }) => ({ left, right })),
+          width: innerWidth,
+        };
+      });
+      expect(lines).toHaveLength(1);
+      expect(lines[0].left).toBeGreaterThanOrEqual(0);
+      expect(lines[0].right).toBeLessThanOrEqual(width);
+    }).toPass({ timeout: 5000 });
   }
-  await checkNet();
+  // Both views show the same amount during navigation.
+  await checkNet(page.getByRole('region', { name: 'Recorded activity' }).getByTestId('net'));
   await page.getByRole('link', { name: 'View all' }).click();
-  await checkNet();
+  const totals = page.getByLabel('Filtered totals', { exact: true });
+  await checkNet(totals.getByTestId('net'));
   await page.getByRole('button', { name: 'Edit transaction: Movement between accounts' }).click();
   await dialog.getByRole('checkbox', { name: 'Internal transfer' }).check();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.locator('.entry-row')).toContainText('Internal transfer');
-  await expect(net).toHaveText('CHF 0.00');
-  await expect(page.getByTestId('spending')).toHaveText('CHF 0.00');
+  await expect(totals.getByTestId('net')).toHaveText('CHF 0.00');
+  await expect(totals.getByTestId('spending')).toHaveText('CHF 0.00');
   await page.screenshot({ path: info.outputPath('transfer.png'), fullPage: true });
 });
