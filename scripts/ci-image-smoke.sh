@@ -36,6 +36,18 @@ wait_for_health() {
   return 1
 }
 
+stop_cleanly() {
+  local exit_code
+  # A restart alone hides the previous exit status, including a forced SIGKILL.
+  time docker stop --timeout 5 "$container" >/dev/null
+  exit_code=$(docker inspect --format '{{.State.ExitCode}}' "$container")
+  if [[ "$exit_code" != 0 ]]; then
+    echo "Expected a clean Docker stop, got exit code $exit_code." >&2
+    docker logs "$container" >&2
+    return 1
+  fi
+}
+
 wait_for_health
 docker exec "$container" curl --fail --silent \
   http://127.0.0.1:3000/ >/dev/null
@@ -64,7 +76,15 @@ csrf=$(login)
 entry=$(request transactions --header "X-CSRF-Token: $csrf" \
   --json '{"amount":"12.34","kind":"expense","description":"Synthetic restart","date":"2026-03-07"}' \
   | jq -er .id)
-docker restart --time 5 "$container" >/dev/null
+stop_cleanly
+# This volume has just one writer. Check cleanup before SQLite can recover on reopen.
+docker run --rm --network none --read-only --volumes-from "$container:ro" \
+  --entrypoint /bin/sh "$image" -ec '
+    test -s /data/coinz.sqlite3
+    test ! -e /data/coinz.sqlite3-wal
+    test ! -e /data/coinz.sqlite3-shm
+  '
+docker start "$container" >/dev/null
 wait_for_health
 jar=/tmp/after.cookies
 login >/dev/null
@@ -73,3 +93,4 @@ request 'entries?start=2026-03-07&end=2026-03-07' | jq -e --arg id "$entry" '
   .entries[0].description == "Synthetic restart" and .entries[0].date == "2026-03-07" and
   .entries[0].amount_cents == "-1234" and .totals.net_cents == "-1234"
 ' >/dev/null
+stop_cleanly

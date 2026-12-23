@@ -67,7 +67,9 @@ build `linux/amd64` and `linux/arm64` images. Both use the static frontend that
 passed browser checks in the same workflow run. A local Docker build generates
 its own frontend. Each image must start against a fresh
 disposable database, serve the API and static UI, create a synthetic user,
-sign in and record a €12.34 expense. After restart it signs in with a new
+sign in and record a €12.34 expense. Docker stops the container with a five-second
+timeout. The check requires exit code zero and verifies that the single-writer
+database has no remaining WAL or shared-memory file before reopening it. After restart it signs in with a new
 cookie jar and checks the same entry ID, date, description, amount and net. The smoke test uses no network and cleans up its container
 and anonymous data volume. Both images must pass before the combined image publishes. Development pushes produce these tags:
 
@@ -223,6 +225,24 @@ tokens and financial data.
 If the failure occurs before a request reaches Coinz, investigate it in the
 reverse proxy or client. A 5xx response generated there may have no corresponding
 Coinz event.
+
+## Graceful shutdown
+
+The image runs `/app/coinz serve` directly as PID 1. Docker sends SIGTERM to
+that process. SIGTERM and Ctrl-C both tell Axum to stop accepting connections
+and finish active requests. Coinz then closes its SQLite pool and logs
+`coinz stopped, SQLite pool closed` at INFO before exiting with status zero.
+A stalled request can still exhaust Docker's grace period.
+
+For a scheduled backup, pause incoming traffic and stop all other writers,
+including CLI jobs. For example, run `docker compose stop --timeout 45 coinz`
+and check `docker compose ps -a coinz` for exit code zero before copying the
+[whole volume](#updates-and-recovery). A successful stop command alone can hide
+a forced kill. On a nonzero exit, fail the backup preparation and investigate.
+Restart the service even if the backup fails.
+
+Older images may handle only Ctrl-C. Check the image digest and
+[upgrade compatibility](#updates-and-recovery) before changing versions.
 
 ## Private runtime
 

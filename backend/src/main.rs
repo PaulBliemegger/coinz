@@ -200,19 +200,50 @@ async fn serve(data_dir: &Path, bind: &str, config: Config) -> Result<(), &'stat
     {
         return Err("invalid_origin");
     }
+    let shutdown = shutdown_signal().map_err(|_| "signal_init")?;
     let pool = db::connect(data_dir).await.map_err(|_| "database_init")?;
-    let app = coinz::app(pool, config).await.map_err(|_| "app_init")?;
+    let app = coinz::app(pool.clone(), config)
+        .await
+        .map_err(|_| "app_init")?;
     let listener = tokio::net::TcpListener::bind(bind)
         .await
         .map_err(|_| "listener_bind")?;
     let listen_address = listener.local_addr().map_err(|_| "listener_address")?;
     tracing::info!(%listen_address, "coinz is ready");
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
+    let result = axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            shutdown.await;
+            tracing::info!("shutdown requested, draining HTTP requests");
         })
-        .await
-        .map_err(|_| "serve")
+        .await;
+    pool.close().await;
+    result.map_err(|_| "serve")?;
+    tracing::info!("coinz stopped, SQLite pool closed");
+    Ok(())
+}
+
+#[cfg(unix)]
+fn shutdown_signal() -> io::Result<impl Future<Output = ()>> {
+    use tokio::signal::unix::{SignalKind, signal};
+
+    // Register before startup work so container PID 1 can receive Docker's stop signal.
+    let mut terminate = signal(SignalKind::terminate())?;
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    Ok(async move {
+        tokio::select! {
+            _ = terminate.recv() => {},
+            _ = interrupt.recv() => {},
+        }
+    })
+}
+
+#[cfg(not(unix))]
+fn shutdown_signal() -> io::Result<impl Future<Output = ()>> {
+    Ok(async {
+        if tokio::signal::ctrl_c().await.is_err() {
+            tracing::error!("failed to listen for Ctrl-C");
+        }
+    })
 }
 
 #[cfg(test)]
