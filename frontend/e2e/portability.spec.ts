@@ -56,6 +56,7 @@ test('all-entry CSV download restores classification and optional sources throug
     .getByRole('link', { name: 'Transactions' })
     .click();
   await page.getByRole('link', { name: 'Imports', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Imports', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download Entry CSV', exact: true })).toHaveCount(
     0,
   );
