@@ -22,6 +22,7 @@ quickcheck:
 
 check: quickcheck
 	node --test scripts/release.test.mjs
+	bash scripts/ci-image-push.test.sh
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 	cargo test --workspace --locked
 	pnpm --dir frontend check

@@ -74,6 +74,8 @@ and anonymous data volume. Both images must pass before the combined image publi
 - `ghcr.io/<owner>/<repository>:dev` follows the latest successful run.
 - `ghcr.io/<owner>/<repository>:sha-<full-commit-sha>` identifies the checked commit.
 
+If the registry reports `unknown blob`, CI retries the same smoke-tested image
+after 10 seconds and then 30 seconds. Other push failures stop immediately.
 Architecture-specific `sha-<full-commit-sha>-amd64`/`-arm64` tags are staging images;
 one can exist even if the other architecture fails. Use the combined image for
 deployment. The publish job summary includes its registry digest. Pin that digest
