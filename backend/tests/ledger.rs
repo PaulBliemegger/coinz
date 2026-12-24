@@ -71,6 +71,32 @@ struct Client {
 
 impl Client {
     async fn call(&mut self, method: &str, path: &str, data: Option<Value>) -> (StatusCode, Value) {
+        if method != "GET" && path.starts_with("/api/transactions/") {
+            let mut revisions = json!({});
+            for page in 1.. {
+                let (_, rows) = self
+                    .send(
+                        "GET",
+                        &format!("/api/entries?page_size=100&page={page}"),
+                        None,
+                        true,
+                        ORIGIN,
+                    )
+                    .await;
+                let Some(entries) = rows["entries"].as_array() else {
+                    break;
+                };
+                for row in entries {
+                    revisions[row["id"].as_str().unwrap()] = row["revision"].clone();
+                }
+                if page >= rows["pages"].as_u64().unwrap() {
+                    break;
+                }
+            }
+            return self
+                .request(method, path, data, true, ORIGIN, Some(revisions))
+                .await;
+        }
         self.send(method, path, data, true, ORIGIN).await
     }
     async fn send(
@@ -81,10 +107,24 @@ impl Client {
         csrf: bool,
         origin: &str,
     ) -> (StatusCode, Value) {
+        self.request(method, path, data, csrf, origin, None).await
+    }
+    async fn request(
+        &mut self,
+        method: &str,
+        path: &str,
+        data: Option<Value>,
+        csrf: bool,
+        origin: &str,
+        revisions: Option<Value>,
+    ) -> (StatusCode, Value) {
         let mut request = Request::builder()
             .method(method)
             .uri(path)
             .header("origin", origin);
+        if let Some(revisions) = revisions {
+            request = request.header("x-coinz-revisions", revisions.to_string());
+        }
         if let Some(cookie) = &self.cookie {
             request = request.header("cookie", cookie);
         }
@@ -150,389 +190,171 @@ fn entry(source: Option<&str>, date: &str, amount: &str, kind: &str) -> Value {
     json!({ "source_id": source, "date": date, "amount": amount, "kind": kind, "description": "Synthetic entry" })
 }
 
-#[tokio::test]
-async fn sessions_rotate_persist_and_require_csrf() {
-    let h = Harness::new().await;
-    let mut anonymous = Client {
-        app: h.app.clone(),
-        cookie: None,
-        csrf: None,
-    };
-    for path in ["/api/sources", "/api/transactions", "/api/summary"] {
-        assert_eq!(
-            anonymous.call("GET", path, None).await.0,
-            StatusCode::UNAUTHORIZED
-        );
-    }
-    anonymous.call("GET", "/api/session", None).await;
-    let old_cookie = anonymous.cookie.clone();
-    let login = json!({ "username": "alice", "password": PASSWORD });
-    assert_eq!(
-        anonymous
-            .send("POST", "/api/login", Some(login.clone()), false, ORIGIN)
-            .await
-            .0,
-        StatusCode::FORBIDDEN
-    );
-    assert_eq!(
-        anonymous
-            .send(
-                "POST",
-                "/api/login",
-                Some(login.clone()),
-                true,
-                "https://elsewhere.test"
-            )
-            .await
-            .0,
-        StatusCode::FORBIDDEN
-    );
-    assert_eq!(
-        anonymous
-            .call(
-                "POST",
-                "/api/login",
-                Some(json!({ "username": "alice", "password": "wrong" }))
-            )
-            .await
-            .0,
-        StatusCode::UNAUTHORIZED
-    );
-    assert_eq!(
-        anonymous.call("POST", "/api/login", Some(login)).await.0,
-        StatusCode::OK
-    );
-    assert_ne!(old_cookie, anonymous.cookie);
-    let mut stale = Client {
-        app: h.app.clone(),
-        cookie: old_cookie,
-        csrf: None,
-    };
-    assert!(stale.call("GET", "/api/session", None).await.1["user"].is_null());
-    // A new connection and router use the on-disk session, not process memory.
-    let reopened = db::connect(h._directory.path()).await.unwrap();
-    anonymous.app = coinz::app(reopened, config()).await.unwrap();
-    assert_eq!(
-        anonymous.call("GET", "/api/session", None).await.1["user"]["username"],
-        "alice"
-    );
-    let logged_in_cookie = anonymous.cookie.clone();
-    assert_eq!(
-        anonymous.call("POST", "/api/logout", None).await.0,
-        StatusCode::NO_CONTENT
-    );
-    anonymous.cookie = logged_in_cookie;
-    assert_eq!(
-        anonymous.call("GET", "/api/sources", None).await.0,
-        StatusCode::UNAUTHORIZED
-    );
+const SMALL_IMPORT_CSV: &str = include_str!("fixtures/import-regression.csv");
+const SMALL_OVERLAP_CSV: &str = include_str!("fixtures/import-regression-overlap.csv");
+
+fn import_input(source: &str, csv: &str, decisions: Value) -> Value {
+    json!({"source_id":source,"csv":csv,"decisions":decisions})
 }
 
-#[tokio::test]
-async fn manual_tracking_works_without_sources_balances_or_opening_dates() {
-    let h = Harness::new().await;
-    let mut alice = h.client("alice").await;
-    assert_eq!(alice.call("GET", "/api/sources", None).await.1, json!([]));
-    // Omitted and explicit-null source are both supported.
-    let mut income = entry(None, "2026-11-02", "2000", "income");
-    income.as_object_mut().unwrap().remove("source_id");
-    assert_eq!(
-        alice
-            .call("POST", "/api/transactions", Some(income))
-            .await
-            .0,
-        StatusCode::CREATED
-    );
-    let expense = alice.entry(None, "2026-11-03", "12,34", "expense").await;
-    alice.entry(None, "2026-12-01", "999", "income").await;
-    alice.entry(None, "2020-01-01", "10", "expense").await;
-    let summary = alice
-        .call("GET", "/api/summary?month=2026-11", None)
-        .await
-        .1;
-    assert_eq!(summary["income_cents"], "200000");
-    assert_eq!(summary["spending_cents"], "1234");
-    assert_eq!(summary["net_cents"], "198766");
-    assert_eq!(summary["transaction_count"], 2);
-    let rows = alice
-        .call("GET", "/api/transactions?month=2026-11", None)
-        .await
-        .1;
-    assert!(rows[0]["source_id"].is_null());
-    assert!(rows[0]["source_name"].is_null());
-    assert_eq!(
-        alice
-            .call(
-                "PUT",
-                &format!("/api/transactions/{expense}"),
-                Some(entry(None, "2026-11-03", "13.34", "expense"))
-            )
-            .await
-            .0,
-        StatusCode::NO_CONTENT
-    );
-    assert_eq!(
-        alice
-            .call("GET", "/api/summary?month=2026-11", None)
-            .await
-            .1["spending_cents"],
-        "1334"
-    );
-    assert_eq!(
-        alice
-            .call("DELETE", &format!("/api/transactions/{expense}"), None)
-            .await
-            .0,
-        StatusCode::NO_CONTENT
-    );
-    assert_eq!(
-        alice
-            .call("GET", "/api/summary?month=2026-11", None)
-            .await
-            .1["spending_cents"],
-        "0"
-    );
-}
-
-#[tokio::test]
-async fn source_metadata_filters_entries_and_can_be_attached_or_removed() {
-    let h = Harness::new().await;
-    let mut alice = h.client("alice").await;
-    let source = alice.source("N26").await;
-    let manual = alice.entry(None, "2026-11-01", "20", "expense").await;
-    alice
-        .entry(Some(&source), "2026-11-01", "10", "expense")
-        .await;
-    let path = format!("/api/summary?month=2026-11&source_id={source}");
-    assert_eq!(
-        alice.call("GET", &path, None).await.1["spending_cents"],
-        "1000"
-    );
-    assert_eq!(
-        alice
-            .call("GET", "/api/summary?month=2026-11", None)
-            .await
-            .1["spending_cents"],
-        "3000"
-    );
-    assert_eq!(
-        alice
-            .call(
-                "PUT",
-                &format!("/api/transactions/{manual}"),
-                Some(entry(Some(&source), "2026-11-01", "20", "expense"))
-            )
-            .await
-            .0,
-        StatusCode::NO_CONTENT
-    );
-    assert_eq!(
-        alice.call("GET", &path, None).await.1["spending_cents"],
-        "3000"
-    );
-    assert_eq!(
-        alice
-            .call(
-                "PUT",
-                &format!("/api/transactions/{manual}"),
-                Some(entry(None, "2026-11-01", "20", "expense"))
-            )
-            .await
-            .0,
-        StatusCode::NO_CONTENT
-    );
-    assert_eq!(
-        alice.call("GET", &path, None).await.1["spending_cents"],
-        "1000"
-    );
-    let rows = alice
+async fn import_ok(client: &mut Client, source: &str, csv: &str, decisions: Value) -> Value {
+    let (status, result) = client
         .call(
-            "GET",
-            &format!("/api/transactions?month=2026-11&source_id={source}"),
-            None,
-        )
-        .await
-        .1;
-    assert_eq!(rows[0]["source_name"], "N26");
-    assert_eq!(rows.as_array().unwrap().len(), 1);
-    let sources = alice.call("GET", "/api/sources", None).await.1;
-    assert!(sources[0].get("balance_cents").is_none());
-}
-
-#[tokio::test]
-async fn sources_and_sourceless_entries_are_isolated_between_users() {
-    let h = Harness::new().await;
-    let mut alice = h.client("alice").await;
-    let mut bob = h.client("bob").await;
-    let source = alice.source("N26").await;
-    let transaction = alice.entry(None, "2026-11-02", "10", "expense").await;
-    let bob_source = bob.source("Erste").await;
-    assert_eq!(
-        bob.call("GET", "/api/transactions?month=2026-11", None)
-            .await
-            .1,
-        json!([])
-    );
-    assert_eq!(
-        bob.call("GET", "/api/summary?month=2026-11", None).await.1["transaction_count"],
-        0
-    );
-    for path in [
-        format!("/api/summary?month=2026-11&source_id={source}"),
-        format!("/api/transactions?month=2026-11&source_id={source}"),
-    ] {
-        assert_eq!(bob.call("GET", &path, None).await.0, StatusCode::NOT_FOUND);
-    }
-    assert_eq!(
-        bob.call(
             "POST",
-            "/api/transactions",
-            Some(entry(Some(&source), "2026-11-02", "99", "expense"))
+            "/api/imports/commit",
+            Some(import_input(source, csv, decisions)),
         )
-        .await
-        .0,
-        StatusCode::NOT_FOUND
-    );
-    assert_eq!(
-        bob.call(
-            "PUT",
-            &format!("/api/transactions/{transaction}"),
-            Some(entry(Some(&bob_source), "2026-11-02", "99", "income"))
-        )
-        .await
-        .0,
-        StatusCode::NOT_FOUND
-    );
-    assert_eq!(
-        bob.call("DELETE", &format!("/api/transactions/{transaction}"), None)
-            .await
-            .0,
-        StatusCode::NOT_FOUND
-    );
-    assert_eq!(
-        alice
-            .call("GET", "/api/summary?month=2026-11", None)
-            .await
-            .1["spending_cents"],
-        "1000"
-    );
+        .await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    result
 }
 
-#[tokio::test]
-async fn invalid_inputs_and_retired_balance_routes_do_not_mutate_data() {
-    let h = Harness::new().await;
-    let mut alice = h.client("alice").await;
-    for body in [
-        entry(None, "2026-11-02", "0", "expense"),
-        entry(None, "2026-11-02", "-1", "expense"),
-        entry(None, "2026-11-02", "12.345", "income"),
-        entry(None, "2026-11-31", "1", "expense"),
-        entry(None, "2026-11-01", "92233720368547758.08", "income"),
-    ] {
-        assert_eq!(
-            alice.call("POST", "/api/transactions", Some(body)).await.0,
-            StatusCode::UNPROCESSABLE_ENTITY
-        );
-    }
-    for (method, path, body) in [
-        ("GET", "/api/accounts", None),
-        ("POST", "/api/accounts", Some(json!({"name":"Retired"}))),
-        ("GET", "/api/accounts/anything/snapshots", None),
+fn profile_layout() -> Value {
+    json!({"date":"Booking date", "amount":"Value", "description":"Name", "external_id":"ID", "delimiter":";", "date_format":"DD.MM.YYYY", "decimal":",", "grouping":"."})
+}
+
+async fn classification_item(client: &mut Client, kind: &str, name: &str) -> String {
+    let (status, value) = client
+        .call(
+            "POST",
+            "/api/classification",
+            Some(json!({"kind":kind,"name":name,"color":"blue"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{value}");
+    value["id"].as_str().unwrap().to_owned()
+}
+async fn classify(client: &mut Client, input: Value) {
+    let (status, value) = client
+        .call("POST", "/api/transactions/classify", Some(input))
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{value}");
+}
+
+fn classified_entry_input(label: &str) -> Value {
+    json!({"description":"Synthetic classified entry","date":"2026-11-01","amount":"9","kind":"expense","label_ids":[label]})
+}
+
+async fn label_rule(
+    client: &mut Client,
+    name: &str,
+    category: &str,
+    labels: &[&str],
+    source: Option<&str>,
+) -> String {
+    let (status,value)=client.call("POST","/api/rules",Some(json!({"name":name,"operator":"contains_word","pattern":"coffee","category_id":category,"label_ids":labels,"source_id":source,"enabled":true}))).await;
+    assert_eq!(status, StatusCode::CREATED, "{value}");
+    value["id"].as_str().unwrap().into()
+}
+
+impl Client {
+    async fn export_csv(&self) -> (StatusCode, String) {
+        let mut request = Request::builder().uri("/api/exports/entries.csv");
+        if let Some(cookie) = &self.cookie {
+            request = request.header("cookie", cookie);
+        }
+        let response = self
+            .app
+            .clone()
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let status = response.status();
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        if status == StatusCode::OK {
+            assert_eq!(
+                response.headers()["content-type"],
+                "text/csv; charset=utf-8"
+            );
+            assert!(
+                response.headers()["content-disposition"]
+                    .to_str()
+                    .unwrap()
+                    .contains("attachment")
+            );
+        }
         (
-            "POST",
-            "/api/accounts/anything/snapshots",
-            Some(json!({"as_of_date":"2026-11-01","balance":"100"})),
-        ),
-        ("DELETE", "/api/accounts/anything/snapshots/anything", None),
-    ] {
-        assert_eq!(
-            alice.call(method, path, body).await.0,
-            StatusCode::NOT_FOUND
-        );
-    }
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM transactions")
-            .fetch_one(&h.pool)
-            .await
+            status,
+            String::from_utf8(
+                response
+                    .into_body()
+                    .collect()
+                    .await
+                    .unwrap()
+                    .to_bytes()
+                    .to_vec(),
+            )
             .unwrap(),
-        0
-    );
+        )
+    }
 }
 
-#[tokio::test]
-async fn migration_preserves_sources_entries_and_retired_balance_records() {
-    let directory = tempfile::tempdir().unwrap();
-    let pool = sqlx::sqlite::SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect_with(
-            sqlx::sqlite::SqliteConnectOptions::new()
-                .filename(directory.path().join("synthetic.sqlite3"))
-                .create_if_missing(true)
-                .foreign_keys(true),
-        )
-        .await
-        .unwrap();
-    sqlx::raw_sql(include_str!("../migrations/0001_ledger.sql"))
-        .execute(&pool)
-        .await
-        .unwrap();
-    sqlx::query(
-        "INSERT INTO users(id,username,password_hash) VALUES('u','synthetic','not-a-login-hash')",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-    sqlx::query("INSERT INTO accounts(id,user_id,name,opening_date,opening_cents) VALUES('a','u','Synthetic N26','2026-11-01',100000)").execute(&pool).await.unwrap();
-    sqlx::query("INSERT INTO transactions(id,user_id,account_id,date,description,amount_cents) VALUES('t','u','a','2026-11-03','Synthetic',-1234)").execute(&pool).await.unwrap();
-    sqlx::raw_sql(include_str!("../migrations/0002_balance_snapshots.sql"))
-        .execute(&pool)
-        .await
-        .unwrap();
-    sqlx::query("INSERT INTO balance_snapshots(id,account_id,user_id,as_of_date,balance_cents) VALUES('s','a','u','2026-11-03',98766)").execute(&pool).await.unwrap();
-    let mut tx = pool.begin().await.unwrap();
-    sqlx::raw_sql(include_str!(
-        "../migrations/0003_optional_transaction_sources.sql"
-    ))
-    .execute(&mut *tx)
-    .await
-    .unwrap();
-    tx.commit().await.unwrap();
-    assert_eq!(
-        sqlx::query_scalar::<_, String>("SELECT name FROM transaction_sources WHERE id='a'")
-            .fetch_one(&pool)
-            .await
-            .unwrap(),
-        "Synthetic N26"
-    );
-    let row: (i64, String, String) = sqlx::query_as(
-        "SELECT amount_cents, source_id, description FROM transactions WHERE id='t'",
-    )
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-    assert_eq!(row, (-1234, "a".into(), "Synthetic".into()));
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT balance_cents FROM balance_snapshots WHERE id='s'")
-            .fetch_one(&pool)
-            .await
-            .unwrap(),
-        98766
-    );
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>(
-            "SELECT opening_cents FROM legacy_opening_balances WHERE account_id='a'"
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap(),
-        100000
-    );
-    sqlx::query("INSERT INTO transactions(id,user_id,date,description,amount_cents) VALUES('m','u','2026-11-04','Manual',-100)").execute(&pool).await.unwrap();
-    assert!(
-        sqlx::query("PRAGMA foreign_key_check")
-            .fetch_all(&pool)
-            .await
-            .unwrap()
-            .is_empty()
-    );
+fn csv_records(input: &str) -> Vec<Vec<String>> {
+    csv::Reader::from_reader(input.as_bytes())
+        .records()
+        .map(|r| r.unwrap().iter().map(str::to_owned).collect())
+        .collect()
 }
+
+fn settings_fixture() -> Value {
+    json!({
+        "format":"coinz-settings","version":1,"setup_complete":true,
+        "classifications":[
+            {"id":"1d7e0230-fbad-4039-b5e6-183e553b4970","kind":"category","name":"Dining","color":"clay","archived":true},
+            {"id":"2d7e0230-fbad-4039-b5e6-183e553b4970","kind":"label","name":"Trip","color":"blue","archived":false}
+        ],
+        "sources":[
+            {"id":"3d7e0230-fbad-4039-b5e6-183e553b4970","name":"Same source name"},
+            {"id":"4d7e0230-fbad-4039-b5e6-183e553b4970","name":"Same source name"}
+        ],
+        "profiles":[{"name":"Synthetic bank","layout":{"date":"Date","amount":"Amount","description":"Text","external_id":null,"delimiter":";","date_format":"DD.MM.YYYY","decimal":",","grouping":"."}}],
+        "rules":[{"name":"Paused dining","operator":"contains","pattern":"Coffee","source_id":"3d7e0230-fbad-4039-b5e6-183e553b4970","category_id":"1d7e0230-fbad-4039-b5e6-183e553b4970","label_ids":["2d7e0230-fbad-4039-b5e6-183e553b4970"],"enabled":false,"pause_reason":"Target archived."},
+        {"name":"No remaining actions","operator":"equals","pattern":"Old target","source_id":null,"category_id":null,"label_ids":[],"enabled":false,"pause_reason":"Target deleted."}],
+        "budgets":[{"month":"2026-11","savings_cents":"12345","categories":[{"category_id":"1d7e0230-fbad-4039-b5e6-183e553b4970","amount_cents":"0"}],"income":[{"name":"Salary","amount_cents":"9223372036854775807","complete":false,"entry_refs":["5d7e0230-fbad-4039-b5e6-183e553b4970"]}]}]
+    })
+}
+
+#[path = "ledger/backup.rs"]
+mod backup;
+
+#[path = "ledger/treatments.rs"]
+mod treatments;
+
+#[path = "ledger/onboarding.rs"]
+mod onboarding;
+
+#[path = "ledger/auth.rs"]
+mod sessions;
+
+#[path = "ledger/entries.rs"]
+mod entries;
+
+#[path = "ledger/imports.rs"]
+mod imports;
+
+#[path = "ledger/history.rs"]
+mod history;
+
+#[path = "ledger/profiles.rs"]
+mod profiles;
+
+#[path = "ledger/budgets.rs"]
+mod budgets;
+
+#[path = "ledger/reports.rs"]
+mod reports;
+
+#[path = "ledger/classification.rs"]
+mod classification;
+
+#[path = "ledger/rules.rs"]
+mod rules;
+
+#[path = "ledger/portability.rs"]
+mod portability;
+
+#[path = "ledger/accounts.rs"]
+mod accounts;
+
+#[path = "ledger/currency.rs"]
+mod currency;

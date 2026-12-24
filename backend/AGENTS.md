@@ -30,8 +30,9 @@ instructions cover Rust implementation choices.
 - Use parameterized SQL. Multi-step financial mutations and their invariant checks
   belong in one transaction; serialize SQLite writes when validation depends on
   the current stored state. Roll back the whole operation on failure.
-- Add versioned migrations with schema changes. Before v1.0 a documented reset can
-  be appropriate, but never reset a database implicitly during startup.
+- Keep the [v0.2.0 baseline](../docs/architecture.md#guardrails) and all released
+  migrations immutable. Add incremental migrations for schema changes. Never
+  reset a database implicitly during startup.
 - Return safe, actionable client errors. Log diagnostic causes without passwords,
   cookies, session tokens, uploaded rows, or other private financial details.
 - API money fields are decimal strings of integer cents; avoid JSON-number loss

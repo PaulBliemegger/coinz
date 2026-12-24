@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 const root = resolve('..');
 const binary = join(root, 'target/release/coinz');
@@ -10,7 +11,25 @@ const data = mkdtempSync(join(tmpdir(), 'coinz-e2e-'));
 const testEnv = { ...process.env, TOKIO_WORKER_THREADS: '2' };
 const passwordFile = join(data, 'synthetic-password');
 writeFileSync(passwordFile, 'synthetic-browser-password\n', { mode: 0o600 });
-for (const username of ['desktop-user', 'phone-user']) {
+const projects = ['desktop', 'phone'];
+const regularUsers = projects.flatMap((project) =>
+  ['user', 'keyboard', 'refund', 'backup', 'settings-source', 'settings-restore'].map(
+    (suffix) => `${project}-${suffix}`,
+  ),
+);
+const firstRunUsers = projects.flatMap((project) =>
+  [
+    'large',
+    'regional',
+    'palette',
+    'empty',
+    'starters',
+    'restore-entry',
+    'restore-overview',
+    'existing',
+  ].map((suffix) => `${project}-setup-${suffix}`),
+);
+for (const username of [...regularUsers, ...firstRunUsers]) {
   const passwordInput = openSync(passwordFile, 'r');
   const result = spawnSync(
     binary,
@@ -30,6 +49,26 @@ for (const username of ['desktop-user', 'phone-user']) {
     );
   }
 }
+// Standard journeys use accounts that have already finished setup. First-run journeys own separate users.
+const database = new DatabaseSync(join(data, 'coinz.sqlite3'));
+const finishSetup = database.prepare(
+  `INSERT INTO account_onboarding(user_id,step,deferred)
+   SELECT id,'complete',0 FROM users WHERE username=?`,
+);
+for (const username of regularUsers) finishSetup.run(username);
+database.exec(`
+  INSERT INTO transaction_sources(id,user_id,name) SELECT username,id,'Wallet' FROM users WHERE username LIKE '%-keyboard';
+  INSERT INTO classifications(id,user_id,kind,name,name_key,color)
+  SELECT username,id,'category','Food','food','sage' FROM users WHERE username LIKE '%-keyboard'
+  UNION ALL SELECT username || '-label',id,'label','Trip','trip','blue' FROM users WHERE username LIKE '%-keyboard';
+  INSERT INTO classifications(id,user_id,kind,name,name_key,color)
+  SELECT username,id,'category','Existing groceries','existing groceries','sage'
+  FROM users WHERE username LIKE '%-setup-existing';
+  INSERT INTO transactions(id,user_id,date,description,amount_cents,origin)
+  SELECT username,id,'2026-03-01','Existing synthetic purchase',-1200,'manual'
+  FROM users WHERE username LIKE '%-setup-existing';
+`);
+database.close();
 const child = spawn(binary, ['serve'], {
   cwd: root,
   stdio: 'inherit',

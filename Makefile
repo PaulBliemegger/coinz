@@ -1,4 +1,6 @@
-.PHONY: setup dev backend frontend quickcheck check format hooks browser-install
+.PHONY: setup dev backend frontend quickcheck check format hooks browser-install browser-build browser-test browser-debug
+
+PLAYWRIGHT_ARGS ?=
 
 setup:
 	pnpm --dir frontend install --frozen-lockfile
@@ -13,11 +15,14 @@ frontend:
 	pnpm --dir frontend dev
 
 quickcheck:
+	node scripts/version.mjs
 	cargo fmt --all --check
 	pnpm --dir frontend format:check
 	pnpm --dir frontend lint
 
 check: quickcheck
+	node --test scripts/release.test.mjs
+	bash scripts/ci-image-push.test.sh
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 	cargo test --workspace --locked
 	pnpm --dir frontend check
@@ -37,3 +42,13 @@ hooks:
 
 browser-install:
 	pnpm --dir frontend exec playwright install chromium
+
+browser-build:
+	pnpm --dir frontend build
+	cargo build --release --locked
+
+browser-test: browser-build
+	pnpm --dir frontend exec playwright test $(PLAYWRIGHT_ARGS)
+
+browser-debug: browser-build
+	pnpm --dir frontend exec playwright test --debug $(PLAYWRIGHT_ARGS)

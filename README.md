@@ -2,213 +2,149 @@
 
 A personal finance notebook: clear spending insights, warm colors, and occasional
 dry humor. Rust/Axum serves a static SvelteKit interface and stores data in SQLite.
+One deployed container serves both the API and frontend.
 
-## Current state
+coinz helps you understand recorded spending and make monthly plans from manual
+entries or CSV imports. It is a self-hosted app for personal use, with local
+accounts and no external bank connection.
 
-Implemented: local user creation, login/logout, isolated user data, manual income
-and expenses without setup, optional source metadata, editing/deleting entries,
-month/source filters, and recorded monthly income/spending/net totals.
+The repository contains:
 
-The core is Transactions, Insights, and Planning. Richer insights, labels, CSVs,
-and planning remain future work; no empty placeholder screens are added. Bank
-balance tracking and reconciliation are not required. A balance-based What-if
-calculator may follow when useful. See [product scope](docs/product.md) and the
-[planning direction](docs/specs/planning.md).
+- `backend/`: Rust API, financial rules, SQLite schema and integration tests.
+- `frontend/`: Svelte/TypeScript interface, unit tests and browser journeys.
+- `docs/`: product scope, feature contracts and development/deployment guides.
+- `examples/`: synthetic import files and a walkthrough.
+- `scripts/`: development launcher, container smoke test and release checks.
 
-Migration 0003 preserves old account names/IDs as transaction sources and makes the
-entry source optional. Old opening figures and snapshots remain stored but have
-no active screen/API and do not affect reports. Back up private data before
-reviewing/deploying changes; the agent does not inspect your running database.
+## What works
 
-Rust tests/lint, frontend checks/tests, and native production builds pass. Browser
-journeys remain unverified: the sandbox denies the synthetic server's local socket.
-An earlier Docker image built successfully; this revision has not been deployed or
-verified against a running container by the agent. This is an early development
-version.
+- Local users, cookie sessions and isolated private data.
+- Manual income/expenses, optional sources, inline editing and filtered entries.
+- Categories, coloured labels and local description rules.
+- CSV import profiles, guided mapping, duplicate review and protected batch removal.
+- Monthly/yearly reporting, category spending and Insights charts.
+- Monthly budgets, savings reservations and expected-income receipt matching.
+- Per-user account backup and restore, Entry CSV and versioned Settings JSON.
+- Light/dark appearance and responsive desktop/phone workflows.
+- [One currency per account](docs/specs/manual-ledger.md#regional-preferences-and-currency), browser-local date and number formats, transfers and linked refunds.
 
-## Real data privacy
+Reports describe recorded entries, not live bank balances. Bank sync, recurring plans
+and file-managed YAML profiles remain deferred. See [product scope](docs/product.md) and the
+[feature specifications](docs/specs/README.md) for boundaries and behavior.
 
-Before entering real finances, read [privacy and development isolation](docs/privacy.md).
-Use a development VM with synthetic data and a separate private runtime. The
-current agent permissions, Git ignore rules, and default Compose network do not
-guarantee that real data is inaccessible or unable to leave the laptop. Do not
-expose the private database, app, logs, browser profile, or host Docker daemon to
-the development agent.
+## Review a CSV import
 
-## Run with Docker Compose
+1. Open **Transactions → Import CSV**. Choose a saved profile or map Date, Amount,
+   and Description, then choose **Review entries**.
+2. Check any possible duplicates and the category or label suggestions from
+   existing rules.
+3. If you see **Suggested groups**, open one to inspect the entries that share
+   a phrase. Choose or create a category to assign it to the whole group.
+4. Import the selected entries. On the receipt, open any rule draft you want to
+   reuse, preview its matches, and save it for future suggestions.
 
-Requirements: Docker Engine with the Compose and Buildx plugins. Check:
+To try a group, use two uncategorized rows on different dates with descriptions
+like `MARKET NORTH 201` and `MARKET NORTH 202`. See the
+[synthetic example files](examples/imports/README.md) for CSV layouts and the
+[labeling rules spec](docs/specs/labeling-rules.md#import-review-and-consistency)
+for the exact grouping and rule behavior.
 
-```sh
-docker version
-docker compose version
-docker buildx version
-```
+## Docker setup
 
-If Compose is missing, follow Docker's [Linux Compose installation guide](https://docs.docker.com/compose/install/linux/).
-For an Engine installation, use the [distribution-specific instructions](https://docs.docker.com/engine/install/),
-including the Compose and Buildx packages. Temporary standalone tools used during
-agent verification do not install those plugins on your host.
-
-On Linux Mint/Ubuntu with the distribution's `docker.io` engine, the matching
-packages are `docker-compose-v2` and `docker-buildx` (installed through apt).
-The names `docker-compose-plugin` and `docker-buildx-plugin` belong to Docker's
-own repository. Keep the engine and plugins on a consistent package source.
-For Mint, Docker's Ubuntu repository uses `UBUNTU_CODENAME` (e.g. `noble`), not
-Mint's `VERSION_CODENAME` (e.g. `zena`); a Debian repository with suite `zena`
-will fail. The distribution packages do not require adding Docker's repository.
-
-From the repository root:
+Requirements: Docker Engine with the Compose and Buildx plugins. From the
+repository root:
 
 ```sh
 docker compose build
-docker compose run --rm coinz create-user wabo
+docker compose run --rm coinz create-user alex
 docker compose up -d
 ```
 
-The user-creation command prompts for a password and confirmation (12–128
-characters). Choose your own username; there are no default credentials or public
-registration. Open [http://localhost:3000](http://localhost:3000) and log in.
-Use that exact hostname: the configured origin is `http://localhost:3000`.
+Replace `alex` with your username. Enter a password when prompted, then open
+[http://localhost:3000](http://localhost:3000) using that exact hostname. The
+supplied Compose configuration builds from source and binds to loopback.
+SQLite data persists in the `coinz-data` named volume mounted at `/data`.
 
-```sh
-docker compose ps
-docker compose logs -f coinz
-docker compose down
-```
+Stop the app with `docker compose down`; the volume is retained. Update a local
+source build with `docker compose up -d --build`.
 
-Compose binds the app to your laptop's loopback interface. SQLite lives in the
-`coinz-data` named volume mounted at `/data`, independently of the container.
-`docker compose down` preserves it. Adding `--volumes` removes its data.
-Development without Docker uses a separate database under `data/`.
+See the [changelog](CHANGELOG.md) and [stable release procedure](docs/deployment.md#stable-release-procedure)
+for pinned images, upgrades and recovery. Read [privacy](docs/privacy.md) before using real
+data; the development agent must stay separate from the private runtime.
 
-To update after source changes, run `docker compose up -d --build`. Migrations run
-on startup. Before v1.0, schema compatibility across development changes is not
-guaranteed; take a backup before updating data you want to keep.
+For forgotten passwords use [password reset](docs/deployment.md#local-password-reset).
+[Account administration](docs/deployment.md#local-account-administration) covers
+listing users, clearing a ledger and removing a login.
 
 ## Local development
 
-Requirements: Bash, Make, a C compiler/build tools for SQLite, rustup, Node
-**24.22.3**, and pnpm **11.25.0**. The Rust version is pinned in
-[rust-toolchain.toml](rust-toolchain.toml); rustup installs/selects it when Cargo
-runs in this checkout. `.node-version` records the tested Node version.
-
-Install rustup using the [official Rust instructions](https://www.rust-lang.org/tools/install)
-and Node using your usual version manager or [Node downloads](https://nodejs.org/en/download).
-With Node installed, install the pinned package manager:
+Requirements: Bash, Make, C build tools for SQLite, rustup, Node **24.22.3** and
+pnpm **11.25.0**. Rust is pinned by [rust-toolchain.toml](rust-toolchain.toml).
 
 ```sh
 npm install --global pnpm@11.25.0
 make setup
-cargo run -- create-user wabo
+cargo run --locked -- create-user alex
 make dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). The frontend proxies `/api` to
-Rust on `127.0.0.1:3000`; `make dev` configures the matching frontend origin.
-Ctrl-C stops the development launcher. You can instead run `make backend` and
-`make frontend` in separate terminals.
+Use a synthetic username and enter a test password when prompted. There are no
+default credentials. Open [http://localhost:5173](http://localhost:5173) using that exact
+hostname. Native development stores its database under `data/` by default.
 
-The initial Rust build downloads and compiles dependencies and can take several
-minutes. Later builds reuse `target/`. No external database server is needed.
-Temporary `/tmp/coinz-*` tools used during agent verification are not prerequisites
-and are not a persistent installation on your laptop.
+Try **Import CSV** with the checked-in [synthetic demo](examples/imports/README.md).
+The walkthrough includes profile mappings, rules, expected totals and an overlap
+file. Use synthetic data in the development checkout.
 
-After initializing Git, enable the included pre-commit hook:
+For prerequisites, browser debugging and disposable database resets, see
+[development](docs/development.md). For container builds and published images,
+see [deployment](docs/deployment.md).
 
-```sh
-make hooks
-```
-
-It runs the fast checks on the working tree. No Git initialization, commit, remote,
-or hook installation has been performed automatically.
-
-## Tests and checks
+## Checks
 
 ```sh
-make format          # Apply Rust and frontend formatting
-make quickcheck      # Formatting checks and frontend lint
-make browser-install # One-time Chromium download for Playwright
-make check           # Lint, tests, type checks, builds, desktop/phone journeys
+make quickcheck      # Release version, formatting and frontend lint
+make browser-install # One-time Chromium download
+make check           # Lint, tests, type checks, production builds and browser journeys
 ```
 
-Browser installation may report missing Linux system libraries; install the
-packages requested by Playwright for your distribution. If you already have a
-compatible Chromium browser, select its executable explicitly:
+See [verification status](docs/development.md#verification-status) for check results
+and limitations. Before upgrading an existing installation, follow the
+[upgrade checklist](docs/deployment.md#upgrade-checklist).
 
-```sh
-PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/absolute/path/to/chromium make check
-```
+## Keeping your data
 
-Individual checks:
+Use **Settings → Account backup** for [complete account recovery](docs/specs/data-portability.md#account-backup).
+The unencrypted file includes import history. Restoring replaces the signed-in
+user’s saved financial data while keeping their login.
 
-```sh
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-pnpm --dir frontend check
-pnpm --dir frontend test
-```
+**Settings → Export and Restore** offers Entry CSV and Settings JSON downloads.
+For a fresh installation, create a login, restore Settings JSON into the empty
+account, then restore Entry CSV. The files exclude credentials and original
+import history. See [data portability](docs/specs/data-portability.md) and
+[database backups and upgrades](docs/deployment.md#updates-and-recovery).
 
-To run only browser tests, first build the artifacts they serve:
+Before entering real finances, read [privacy and development isolation](docs/privacy.md).
+Keep the private runtime, financial data, logs and authenticated browser separate
+from the development agent. Repository rules and ignore files do not enforce
+that isolation on their own.
 
-```sh
-pnpm --dir frontend build
-cargo build --release --locked
-pnpm --dir frontend test:e2e
-```
+## Documentation
 
-Playwright uses `127.0.0.1:4100`, synthetic credentials, and a temporary database.
-It does not use your development or Compose database. Close anything already
-using port 4100. Failure traces/screenshots go under `frontend/test-results/`.
+Each document owns one kind of information. Link to it rather than copying its
+rules into another guide.
 
-A restricted agent sandbox must permit local sockets/listening and browser
-processes for these tests. A startup timeout alone does not prove an app bug.
-See [agent test permissions](docs/agent-testing.md). Tests run in your own terminal
-are independent of the agent's sandbox policy.
+| Document | Purpose |
+| --- | --- |
+| [Development](docs/development.md) | Local setup, checks, browser debugging, schema resets and verification status |
+| [Deployment](docs/deployment.md) | Container images, CI delivery, configuration and private runtime operations |
+| [Product](docs/product.md) | Goals, boundaries and next steps |
+| [Feature specs](docs/specs/README.md) | Observable behavior, API contracts and acceptance coverage |
+| [Architecture](docs/architecture.md) | Structure and material technical decisions |
+| [Design](docs/design.md) | Visual and interaction principles |
+| [Privacy](docs/privacy.md) | Private runtime and development isolation |
+| [Feature workflow](docs/feature-workflow.md) | Small implementation slices, reviews and temporary handovers |
+| [Agent instructions](AGENTS.md) | Standing collaboration and coding rules, with scoped backend/frontend guidance |
 
-## Configuration
-
-Pass these environment variables directly to the process, or in Compose's
-`environment` section. The backend does not automatically load `.env` files.
-
-| Variable | Native default | Purpose |
-| --- | --- | --- |
-| `COINZ_DATA_DIR` | `data` | SQLite directory; Compose uses `/data` |
-| `COINZ_BIND` | `127.0.0.1:3000` | Listener; container uses `0.0.0.0:3000` |
-| `COINZ_ORIGIN` | `http://localhost:3000` | Exact browser origin for write requests |
-| `COINZ_STATIC_DIR` | `frontend/build` | Built frontend; container uses `/app/frontend` |
-| `COINZ_COOKIE_SECURE` | `false` | Set `true` when accessed through HTTPS |
-| `RUST_LOG` | `coinz=info,tower_http=info` | Backend logging filter |
-
-Passwords can also be supplied via stdin using `create-user USER --password-stdin`.
-Use that with a password manager or secret source; avoid putting passwords in
-command arguments or shell history.
-
-## Later homelab deployment
-
-Keep the same image and a persistent SQLite directory on the NAS's local disk.
-Place an HTTPS reverse proxy in front of the app, set `COINZ_ORIGIN` to its actual
-browser origin, and set `COINZ_COOKIE_SECURE=true`. Adjust Compose networking so
-that proxy can reach the container; the supplied port mapping is laptop-only.
-The origin and cookie settings must match how you access the app.
-
-The homelab repo can own deployment overrides and image selection, while this
-repo owns application code and its Dockerfile. A sibling checkout or a separately
-built image is sufficient initially; a Git submodule is not required.
-
-For a straightforward backup, stop all coinz processes that use the database and
-copy the complete data directory/volume, including any SQLite WAL sidecars. Keep
-the backup private. Restore into an empty data volume with ownership writable by
-UID/GID `10001:10001`, then start the matching app version. Test restore before
-relying on homelab data. Do not copy only a running SQLite main file.
-
-## Working on the project
-
-- [Overall guidelines](AGENTS.md), [backend guidelines](backend/AGENTS.md), and
-  [frontend guidelines](frontend/AGENTS.md).
-- [Architecture and repo structure](docs/architecture.md).
-- [Product scope](docs/product.md) and [specification index](docs/specs/README.md).
-
-Update the relevant specification and acceptance tests in the same change as
-behavior. Keep setup commands here and executable commands in the Makefile;
-feature documents link to them instead of maintaining their own setup copies.
+[Makefile](Makefile) owns executable development/check targets. Detailed feature
+behavior belongs in its spec; the README remains the entry point.

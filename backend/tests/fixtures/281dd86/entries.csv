@@ -1,0 +1,2 @@
+date,amount,description,category,labels,source,entry_ref,source_ref,origin
+2026-11-03,42.01,Salary,Dining,"[""Trip""]",Same source name,5d7e0230-fbad-4039-b5e6-183e553b4970,3d7e0230-fbad-4039-b5e6-183e553b4970,manual

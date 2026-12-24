@@ -24,6 +24,8 @@ use uuid::Uuid;
 pub struct User {
     pub id: String,
     pub username: String,
+    pub currency: String,
+    pub currency_locked: bool,
 }
 
 pub fn hash_password(password: &str) -> std::result::Result<String, String> {
@@ -33,20 +35,49 @@ pub fn hash_password(password: &str) -> std::result::Result<String, String> {
         .map_err(|error| error.to_string())
 }
 
+async fn validated_hash(
+    password: &str,
+) -> std::result::Result<String, Box<dyn std::error::Error + Send + Sync>> {
+    if !(12..=128).contains(&password.chars().count()) {
+        return Err("Password must contain 12–128 characters.".into());
+    }
+    let password = password.to_owned();
+    let hash = tokio::task::spawn_blocking(move || hash_password(&password)).await??;
+    Ok(hash)
+}
+
+pub async fn reset_password(
+    pool: &SqlitePool,
+    username: &str,
+    password: &str,
+) -> std::result::Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let username = normalize_username(username).map_err(|error| error.1)?;
+    let hash = validated_hash(password).await?;
+    let result = sqlx::query(
+        "UPDATE users SET password_hash=?, session_version=session_version+1 WHERE username=?",
+    )
+    .bind(hash)
+    .bind(username)
+    .execute(pool)
+    .await?;
+    if result.rows_affected() != 1 {
+        return Err("No such local user.".into());
+    }
+    Ok(())
+}
+
 pub async fn create_user(
     pool: &SqlitePool,
     username: &str,
     password: &str,
 ) -> std::result::Result<User, Box<dyn std::error::Error + Send + Sync>> {
     let username = normalize_username(username).map_err(|error| error.1)?;
-    if !(12..=128).contains(&password.chars().count()) {
-        return Err("Password must contain 12–128 characters.".into());
-    }
-    let password = password.to_owned();
-    let hash = tokio::task::spawn_blocking(move || hash_password(&password)).await??;
+    let hash = validated_hash(password).await?;
     let user = User {
         id: Uuid::new_v4().to_string(),
         username,
+        currency: crate::currency::euro(),
+        currency_locked: false,
     };
     sqlx::query("INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)")
         .bind(&user.id)
@@ -57,7 +88,7 @@ pub async fn create_user(
     Ok(user)
 }
 
-fn normalize_username(username: &str) -> Result<String> {
+pub(crate) fn normalize_username(username: &str) -> Result<String> {
     let username = username.trim().to_ascii_lowercase();
     if username.is_empty()
         || username.len() > 80
@@ -77,8 +108,10 @@ pub async fn user(session: &Session, pool: &SqlitePool) -> Result<User> {
         .get::<String>("user_id")
         .await?
         .ok_or_else(AppError::unauthorized)?;
-    sqlx::query_as::<_, User>("SELECT id, username FROM users WHERE id = ?")
+    let version = session.get::<i64>("session_version").await?.unwrap_or(0);
+    sqlx::query_as::<_, User>("SELECT id, username,currency,currency_locked FROM users WHERE id = ? AND session_version=?")
         .bind(id)
+        .bind(version)
         .fetch_optional(pool)
         .await?
         .ok_or_else(AppError::unauthorized)
@@ -95,7 +128,14 @@ async fn csrf_token(session: &Session) -> Result<String> {
 
 pub async fn session_info(State(state): State<AppState>, session: Session) -> Result<Json<Value>> {
     let user = match session.get::<String>("user_id").await? {
-        Some(_) => Some(user(&session, &state.pool).await?),
+        Some(_) => match user(&session, &state.pool).await {
+            Ok(user) => Some(user),
+            Err(error) if error.0 == StatusCode::UNAUTHORIZED => {
+                session.flush().await?;
+                None
+            }
+            Err(error) => return Err(error),
+        },
         None => None,
     };
     Ok(Json(
@@ -115,20 +155,21 @@ pub async fn login(
     Json(input): Json<Login>,
 ) -> Result<Json<Value>> {
     let invalid = || {
-        AppError(
+        AppError::new(
             StatusCode::UNAUTHORIZED,
-            "Username or password is incorrect.".into(),
+            "Username or password is incorrect.",
         )
     };
     if input.password.len() > 512 || input.username.len() > 80 {
         return Err(invalid());
     }
     let username = normalize_username(&input.username).map_err(|_| invalid())?;
-    let record: Option<(String, String, String)> =
-        sqlx::query_as("SELECT id, username, password_hash FROM users WHERE username = ?")
-            .bind(username)
-            .fetch_optional(&state.pool)
-            .await?;
+    let record: Option<(String, String, String, i64)> = sqlx::query_as(
+        "SELECT id, username, password_hash,session_version FROM users WHERE username = ?",
+    )
+    .bind(username)
+    .fetch_optional(&state.pool)
+    .await?;
     let hash = record
         .as_ref()
         .map(|row| row.2.clone())
@@ -145,14 +186,16 @@ pub async fn login(
     if !valid {
         return Err(invalid());
     }
-    let (id, username, _) = record.ok_or_else(invalid)?;
+    let (id, _, _, version) = record.ok_or_else(invalid)?;
     session.cycle_id().await?;
     session.insert("user_id", &id).await?;
+    // Use the version read with the verified hash, even if a reset raced login.
+    session.insert("session_version", version).await?;
     session
         .insert("csrf_token", Uuid::new_v4().to_string())
         .await?;
     Ok(Json(
-        json!({ "user": User { id, username }, "csrf_token": csrf_token(&session).await? }),
+        json!({ "user": user(&session,&state.pool).await?, "csrf_token": csrf_token(&session).await? }),
     ))
 }
 
@@ -167,6 +210,14 @@ pub async fn csrf(
     request: Request<Body>,
     next: Next,
 ) -> Result<Response> {
+    // A tab keeps its login token even when another tab replaces the shared cookie.
+    if let Some(token) = request.headers().get("x-coinz-session") {
+        let expected = session.get::<String>("csrf_token").await?;
+        if expected.as_deref().is_none_or(|value| token != value) {
+            return Err(AppError::unauthorized());
+        }
+        user(&session, &state.pool).await?;
+    }
     if !matches!(
         *request.method(),
         axum::http::Method::GET | axum::http::Method::HEAD | axum::http::Method::OPTIONS
@@ -180,17 +231,36 @@ pub async fn csrf(
             .headers()
             .get("origin")
             .is_none_or(|value| value.to_str().is_ok_and(|origin| origin == state.origin));
-        if !origin_ok
-            || expected
-                .as_deref()
-                .zip(supplied)
-                .is_none_or(|(a, b)| a != b)
-        {
-            return Err(AppError(
+        if !origin_ok {
+            return Err(AppError::new(
                 StatusCode::FORBIDDEN,
-                "Your session changed. Refresh the page and try again.".into(),
+                format!(
+                    "This address does not match the configured app address. Open {} and try again.",
+                    state.origin
+                ),
+            ));
+        }
+        if expected
+            .as_deref()
+            .zip(supplied)
+            .is_none_or(|(a, b)| a != b)
+        {
+            return Err(AppError::new(
+                StatusCode::FORBIDDEN,
+                "Your session changed. Refresh the page and try again.",
             ));
         }
     }
-    Ok(next.run(request).await)
+    // A different tab may have chosen a currency and saved data during this read.
+    let displayed = (request.method() == axum::http::Method::GET)
+        .then(|| request.headers().get("x-coinz-currency").cloned())
+        .flatten();
+    let response = next.run(request).await;
+    if response.status().is_success()
+        && let Some(expected) = displayed
+        && expected != user(&session, &state.pool).await?.currency.as_str()
+    {
+        return Err(crate::currency::changed());
+    }
+    Ok(response)
 }

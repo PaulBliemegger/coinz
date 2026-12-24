@@ -2,41 +2,33 @@
 
 ## Purpose
 
-coinz helps one person understand spending and make plans. Its core questions are
-“Where does my money go?”, “Which patterns can I change?”, and “What would this
-choice cost over the coming months?” Bank apps remain the place to check actual
-account balances. Building and learning are also part of the project's value.
+Coinz is a private, self-hosted notebook for one person to understand recorded
+income and spending and make realistic monthly plans in [one account currency](specs/manual-ledger.md#regional-preferences-and-currency). It should be quick
+to use on a phone or laptop and reliable on modest hardware.
+The bank remains authoritative for balances.
+
+The everyday questions are “Where did my money go?” and “How does this month
+compare with my plan?” Understanding longer-term patterns and exploring the
+future cost of a decision are directions for later development.
 
 ## Current implementation
 
-Local user creation, login/logout, isolated private data, manual income/expenses,
-editing/deleting entries, monthly summaries, month/source filters, and exact money
-handling. A source is optional provenance metadata, not a bank ledger. A new user
-can record an entry immediately without setup. The warm Sunday Studio palette
-and restrained dry humor remain the visual direction.
+- **Overview** shows recorded monthly activity, spending by category and plan
+  comparisons. Trends adds annual views and spending splits. Reports link
+  back to the underlying [ledger entries](specs/reporting.md).
+- **Transactions** combines manual entry and editing, a searchable Ledger,
+  Imports and Organise. Users can defer [setup](specs/onboarding.md), record
+  an expense without a source or category, and organise it later.
+- **Budget** supports [monthly plans](specs/planning.md), category targets,
+  savings reservations, expected income, receipt matching and copying a plan.
 
-The account/snapshot interface and API are retired. Existing account identities
-become transaction sources; old opening amounts and snapshots are preserved as
-inactive legacy records. See the [manual-ledger spec](specs/manual-ledger.md).
-Planning, imports, labels, and richer insights are not yet implemented.
-
-## Core experience
-
-- **Transactions:** record or import income and expenses, label them, and filter
-  by period and source. Routine manual entry should stay short.
-- **Insights:** explore period income/spending/net, merchants, labels, recurring
-  costs, and comparisons. Charts link to their underlying transactions.
-- **Planning:** monthly expected income/spending, budget targets, recurring
-  commitments, and one-off choices. See the [planning direction](specs/planning.md).
-
-These are product responsibilities, not a requirement to add empty navigation
-pages. Evolve screens through working slices and actual use. No dashboard-builder
-framework, native client, or game engine is needed.
+The [specification index](specs/README.md) tracks implemented behavior and
+acceptance examples. The [design guide](design.md) covers appearance and interaction.
 
 ## Sources, not balance-bearing accounts
 
-Preserve where imported entries came from: for example, a distinct N26 or Erste
-export stream. Sources help with filtering, duplicate matching, and eventual
+Preserve where imported entries came from: for example, a distinct bank export
+stream. Sources help with filtering, duplicate matching, and eventual
 transfer recognition. Two accounts at the same bank can have distinct sources.
 Manual entries can omit a source; a source can be attached or removed later.
 
@@ -57,52 +49,110 @@ explicit available amount/date plus future assumptions; it is not a prerequisite
 for planning. Historical reconstructed balances and ongoing reconciliation are
 out of the core scope. Historical monthly income/spending/net need no balance anchor.
 
-## Labels and insights
+## Categories, labels, and insights
 
-Start with multiple labels per transaction, not a mandatory category tree. Combined
-any/all-label filters count a transaction once. Separate label totals may overlap;
-do not add them as a spending total or render them as exclusive pie slices.
-Choose additional views based on useful questions raised by actual use.
-
-Transfers between the owner's accounts should ultimately be excluded from income
-and spending, while linked refunds reduce the relevant spending. Dedicated types
-and matching rules for these are deferred; do not silently reinterpret today's
-ordinary entries. Define these before importing data that would misstate reports.
+Each entry has one category bucket (Uncategorized allowed) plus optional labels.
+Categories partition spending; labels express overlapping connections such as an
+occasion or subscription. No mandatory category hierarchy. Sources stay optional
+and secondary. Setup is skippable; recording never depends on organization.
+[Categories and labels](specs/classification.md) owns management, assignment,
+filtering, import-review drafts and overlap semantics.
+[Local labeling rules](specs/labeling-rules.md) owns deterministic suggestions,
+conflicts and explicit history application. [Reporting](specs/reporting.md) defines the
+current Overview and Trends views. Label analysis remains proposed.
 
 ## Imports and historical data
 
-Support EUR CSVs from N26 and Erste initially. Preview and validate rows before an
-atomic commit; remember mappings for repeat imports. Implement adapters from wholly
-synthetic examples matching the format, never by reading private bank exports.
+The importer supports the [example CSV format](specs/csv-import.md) and
+[reusable import profiles](specs/import-profiles.md) for different layouts.
+Add bank-specific adapters only when a demonstrated format cannot be mapped.
+Preview and validate rows before an atomic commit. Develop format support
+with wholly synthetic examples.
 
 Prefer stable bank IDs scoped to the source. Track file/row provenance for repeat
 files. Identical purchases can be legitimate: ambiguous overlaps and manual/import
 matches need review rather than silent deletion. Matching preserves user labels
-and notes. Changing a source does not prove two purchases are the same.
+and notes. Batch-removal ownership and edited-entry protection are defined in
+[import history](specs/import-history.md). Changing a source does not prove two
+purchases are the same.
 
-The old Excel material includes both summaries and individual entries. Summary
-coverage must remain separate so it cannot be added to detailed entries it already
-includes. A one-off migration is acceptable; no general spreadsheet engine is needed.
+For spreadsheet history, import individual transactions separately from summary
+figures. Including a subtotal alongside its transactions would double-count them.
+See [spreadsheet preparation](specs/import-profiles.md#spreadsheet-preparation).
 
-## Delivery sequence
+[Account backup](specs/data-portability.md#account-backup) restores one user's
+financial data and import history into an existing login.
+Per-user entry CSV export and restoration through import review are implemented.
+Versioned per-user settings JSON supports empty-account restoration before CSV; full database recovery
+remains a separate operational backup concern. See [entry export and reimport](specs/data-portability.md).
 
-1. Finish the spending-first manual workflow and its verification.
-2. Add the first CSV source with preview, duplicate review, and necessary transfer
-   treatment. Refine daily entry and source behavior using synthetic fixtures.
-3. Add labels, bulk organization, useful insight reports, and the second CSV source.
-4. Migrate useful historical Excel material without overlapping totals, when needed.
-5. Implement monthly budgets/planning, commitments, and one-off scenarios. Consider
-   a balance-based calculator only when it answers a concrete decision.
-6. Iterate using feedback. Optional humor/rewards must not become finance-core data
-   dependencies; reward reviewing/organizing, never income/spending amounts.
+## v0.2.0 release scope
+
+The goal is to rely on Coinz for an ordinary month and recover from a mistake
+or a failed upgrade. The following journeys define acceptance. See [verification status](development.md#verification-status) for outstanding checks.
+
+- **Record quickly.** From Overview or Ledger, record two purchases entirely
+  by keyboard, keeping the date and clearing the first purchase's details.
+  Verify both appear exactly once. See [#31](https://github.com/PaulBliemegger/coinz/issues/31).
+- **Keep existing categories.** Allow an [optional Category column](specs/import-profiles.md#optional-category-column)
+  in CSV profiles so users can retain classifications from another tool.
+- **Trust the month.** Review an overlapping CSV, keep two legitimate identical
+  purchases and explain each duplicate warning, including capped candidate lists.
+  Implement [explicit transfers and linked refunds](specs/manual-ledger.md#transfers-and-refunds)
+  consistently across the ledger, reports and budgets.
+- **Plan and check spending.** Copy a plan, adjust it, save it and trace a
+  difference back to entries. Align the budget request size with documented
+  plan limits so a supported plan can be edited and saved again.
+- **Recover an account.** Add a versioned per-user backup with a preview and
+  explicit replacement confirmation. Restore import history, duplicate evidence
+  and budget links without changing credentials or another account. Keep Entry
+  CSV and Settings JSON for portability. See [#23](https://github.com/PaulBliemegger/coinz/issues/23).
+  Provide a local owner-operated password reset that invalidates existing sessions.
+- **Upgrade safely.** Preserve data through versioned migrations by default.
+  Verify a synthetic login and transaction survive a container restart in CI.
+  Document how to [verify backups, recovery and restart behavior](deployment.md#upgrade-checklist)
+  on a self-hosted installation.
+- **Deliver a stable version.** Keep checked development images. Validate a
+  deliberate version bump for main, smoke-test both architectures and publish
+  a versioned image, digest, Git tag, GitHub Release and latest on success.
+  Show version information in Settings and document pinned upgrades and rollback.
+
+Keep intermittent
+[first-request failures](https://github.com/PaulBliemegger/coinz/issues/16)
+under observation until there is evidence to resolve them.
+
+## After v0.2.0
+
+Use Coinz for a full monthly cycle before expanding scope. Note which entries
+need repetitive corrections, which figures are hard to explain and which tasks
+feel slow. Choose the next improvement from those observations.
+
+Larger-ledger import and export optimisation, recurring commitments, scenario
+forecasting, richer comparisons, file-managed profiles and direct spreadsheet
+integration remain deferred. No future release is committed to these features.
+
+### Possible extensions
+
+These are ideas to evaluate separately if a real need emerges.
+
+- **Desktop use.** Try a standalone build with local storage and an optional
+  connection to a self-hosted Coinz API. Keep the database local to the service.
+  A public demo could use disposable synthetic data. Operating a hosted service
+  for real finances would require a separate security, cost and support decision.
+- **Household expenses.** Explore sharing selected expenses and reimbursements
+  while keeping personal ledgers private by default.
+- **Investments.** Planning contributions fits the monthly budget. Portfolio
+  valuation, market data and performance tracking belong in a separate tool.
 
 ## Boundaries and maintenance
 
-Initially one person, EUR, laptop/phone browser access, Docker Compose, later NAS.
-Logins and user ownership remain required. Bank API sync, multi-currency, investments,
-net worth, native apps, offline sync, household sharing, public signup, and deployment
-automation are deferred. Pre-v1.0 compatibility is not required, but data must never
-be reset implicitly. Keep private runtime data inaccessible to the development
+The supported setup is a browser and a private Docker Compose deployment.
+Logins and user ownership remain required. Bank API sync, mixed-currency accounts, currency conversion, investments,
+net worth, native apps, offline sync, household sharing, and public signup are
+deferred. GitHub checks and multi-platform development and [stable image delivery](deployment.md#stable-release-procedure) are defined; private
+deployment remains an explicit owner action. See [deployment](deployment.md) for image delivery/runtime operations and
+[development](development.md#verification-status) for verification status.
+Any incompatible upgrade needs a documented recovery path. Never reset data implicitly. Keep private runtime data inaccessible to the development
 agent; [privacy requirements](privacy.md) take precedence over convenient debugging.
 
 [Feature specs](specs/README.md) own detailed behavior and acceptance evidence;
