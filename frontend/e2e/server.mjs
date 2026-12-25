@@ -13,7 +13,7 @@ const passwordFile = join(data, 'synthetic-password');
 writeFileSync(passwordFile, 'synthetic-browser-password\n', { mode: 0o600 });
 const projects = ['desktop', 'phone'];
 const regularUsers = projects.flatMap((project) =>
-  ['user', 'keyboard', 'refund', 'backup', 'settings-source', 'settings-restore'].map(
+  ['transfer', 'user', 'keyboard', 'refund', 'backup', 'settings-source', 'settings-restore'].map(
     (suffix) => `${project}-${suffix}`,
   ),
 );

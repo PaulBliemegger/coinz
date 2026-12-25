@@ -381,3 +381,17 @@ can use the account's saved onboarding choice after sign-in. If storage is
 unreadable, Settings can apply a choice for the current page session.
 The desktop and phone journeys in `frontend/e2e/palette.spec.ts` exercise these
 paths. The [design guide](../design.md#evolution) links to the color and mark references.
+
+## Bulk transfer correction
+
+Select up to 100 displayed entries. Mark as internal transfer or Remove transfer
+status previews eligible, unchanged and protected counts and the changes to gross
+income, spending and net across dates. Both sides stay separate. Linked refunds,
+their purchases and expected-income receipts are protected. Confirm only after
+review. To reverse, select affected entries under All and choose the other action.
+
+POST /api/transactions/transfer-preview takes ids and is_transfer plus the
+existing revision header. POST /api/transactions/transfer also requires the review
+token. The server repeats ownership, revision and link checks under the write lock.
+A stale selection requires fresh review. Only transfer status changes. Existing
+edit tracking protects the batch and bank evidence still identifies repeat imports.

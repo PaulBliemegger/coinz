@@ -15,6 +15,7 @@ mod refunds;
 pub mod reports;
 pub mod rules;
 pub mod settings_portability;
+mod transfers;
 
 use axum::{
     Router,
@@ -87,6 +88,8 @@ pub async fn app(
                 .delete(ledger::delete_transaction),
         )
         .route("/transactions/bulk-delete", post(ledger::bulk_delete))
+        .route("/transactions/transfer-preview", post(transfers::preview))
+        .route("/transactions/transfer", post(transfers::apply))
         .route("/transactions/{id}/provenance", get(ledger::provenance))
         .route(
             "/classification",
