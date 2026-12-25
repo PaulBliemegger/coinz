@@ -115,7 +115,10 @@ are independent of the agent's sandbox policy.
 
 The [v0.2.0 baseline](architecture.md#guardrails) replaces every earlier
 development history, including the six-migration build. Never edit released SQL
-or migration metadata. Put the next schema change in `0002_<description>.sql`.
+or migration metadata. Migration `0002_transfer_rules.sql` upgrades v0.2.0 in place.
+Existing rules default to no transfer action. Back up before upgrading. For rollback
+restore the pre-upgrade backup alongside the previous binary as described in
+[updates and recovery](deployment.md#updates-and-recovery). Never remove SQLx history.
 For retained data follow the [separate-volume transition](deployment.md#upgrades-that-require-a-clean-database).
 
 For disposable local development data using the default `data` directory,

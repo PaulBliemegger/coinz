@@ -4,6 +4,7 @@
   import { onDestroy, tick } from 'svelte';
   import { api, ApiError, type Source } from '#lib/api.ts';
   import { money } from '#lib/money.ts';
+  import TransferImpactView, { type TransferImpact } from '../ledger/TransferImpact.svelte';
   import LabelChip from '#lib/features/classification/LabelChip.svelte';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
   import RuleEditor from './RuleEditor.svelte';
@@ -54,7 +55,13 @@
     data: {
       affected_entries: number;
       token: string;
-      examples: { entry: RuleExample; category_id: string | null; label_ids: string[] }[];
+      transfers: TransferImpact;
+      examples: {
+        mark_transfer: boolean;
+        entry: RuleExample;
+        category_id: string | null;
+        label_ids: string[];
+      }[];
     };
   } | null>(null);
   $effect(() => {
@@ -144,6 +151,7 @@
         source_id: rule.source_id,
         category_id: rule.category_id,
         label_ids: rule.label_ids,
+        mark_transfer: rule.mark_transfer,
         enabled: !rule.enabled,
         revision: rule.revision,
       });
@@ -291,7 +299,9 @@
                 : ''}
             </p>
             <div class="classification-line">
-              {#if rule.category_id}<span>
+              {#if rule.mark_transfer}<strong>
+                  Internal transfer
+                </strong>{/if}{#if rule.category_id}<span>
                   {catalog.categories.find((c) => c.id === rule.category_id)?.name ??
                     'Category unavailable'}
                 </span>{/if}{#each catalog.labels.filter( (l) => rule.label_ids.includes(l.id) ) as item (item.id)}<LabelChip
@@ -349,17 +359,26 @@
         </li>{/each}
     </ul>
   {/if}
-  {#if review}<section class="rule-editor" aria-label="Apply rule to history">
+  {#if review}{@const impact = review.data.transfers}
+    <section class="rule-editor" aria-label="Apply rule to history">
       <h3 bind:this={historyHeading} tabindex="-1">{review.rule.name} · existing entries</h3>
       <p>
         {review.data.affected_entries} entries would change across all recorded history. Only Uncategorized
         entries receive a category; existing categories and labels are preserved. Missing labels are added.
       </p>
+      {#if impact.affected_entries || impact.blocked || impact.already_correct}
+        <TransferImpactView {impact} />
+        <p class="muted">
+          Marked entries stay in Ledger and leave recorded totals and Budget. Reverse using Remove
+          transfer status in Ledger.
+        </p>
+      {/if}
       {#each review.data.examples as change (change.entry.id)}<div class="rule-example">
           <div>
             <span>{change.entry.description} · {dateLabel(change.entry.date)}</span>
             <p class="muted">
-              {change.category_id
+              {#if change.mark_transfer}Mark as internal transfer ·
+              {/if}{change.category_id
                 ? `Category → ${catalog.categories.find((c) => c.id === change.category_id)?.name ?? 'Unavailable'}`
                 : 'Keep existing category'}{change.label_ids.length
                 ? ` · Add labels: ${change.label_ids.map((id) => catalog.labels.find((l) => l.id === id)?.name ?? 'Unavailable').join(', ')}`

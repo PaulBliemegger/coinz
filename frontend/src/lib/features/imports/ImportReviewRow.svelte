@@ -22,6 +22,7 @@
     oncatalogchanged,
     classification,
     discardedClassification,
+    ontransfer,
     onclassification,
     onclassificationbusy,
     selected,
@@ -41,6 +42,7 @@
     oncatalogchanged: () => Promise<void>;
     classification?: ImportClassificationDraft;
     discardedClassification?: boolean;
+    ontransfer: (mark: boolean) => void;
     onclassification: (change: ClassificationChange) => Promise<void>;
     onclassificationbusy: (busy: boolean) => void;
     selected: boolean;
@@ -73,7 +75,11 @@
   );
   const labels = $derived(catalog.labels.filter((l) => classification?.label_ids.includes(l.id)));
   const hasClassification = $derived(
-    Boolean(classification?.category_id || classification?.label_ids.length),
+    Boolean(
+      classification?.mark_transfer ||
+      classification?.category_id ||
+      classification?.label_ids.length,
+    ),
   );
   let text = $state('');
   let input = $state<HTMLInputElement>();
@@ -250,22 +256,34 @@
         plan={row.rule_suggestions}
         {catalog}
         confirmed={Boolean(row.csv_category || classification?.category_confirmed)}
-      /><button
-        type="button"
-        class="button quiet"
-        disabled={blocked}
-        onclick={async () => {
-          if (!row.csv_category && !classification?.category_confirmed)
-            await onclassification({ action: 'set_category', category_id: null });
-          if (!classification?.labels_confirmed)
-            await onclassification({
-              action: 'remove_labels',
-              label_ids: row.rule_suggestions?.label_ids ?? [],
-            });
-        }}
-      >
-        Remove suggestions
-      </button>
+      />
+      {#if row.rule_suggestions.mark_transfer}
+        <label data-entry-controls class="setup-choice">
+          <input
+            type="checkbox"
+            disabled={blocked}
+            checked={classification?.mark_transfer ?? false}
+            onchange={(e) => ontransfer(e.currentTarget.checked)}
+          />Internal transfer · exclude from totals and Budget
+        </label>
+      {/if}
+      {#if row.rule_suggestions.category_candidates.length || row.rule_suggestions.label_ids.length}
+        <button
+          type="button"
+          class="button quiet"
+          disabled={blocked}
+          onclick={async () => {
+            if (!row.csv_category && !classification?.category_confirmed)
+              await onclassification({ action: 'set_category', category_id: null });
+            if (!classification?.labels_confirmed)
+              await onclassification({
+                action: 'remove_labels',
+                label_ids: row.rule_suggestions?.label_ids ?? [],
+              });
+          }}
+        >
+          Remove suggestions
+        </button>{/if}
     </div>
   {/if}
   {#if row.description_error}<p class="row-error">

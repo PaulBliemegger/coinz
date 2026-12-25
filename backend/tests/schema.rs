@@ -230,3 +230,26 @@ async fn refund_links_enforce_ownership_and_track_both_revisions() {
         ["p"]
     );
 }
+
+#[tokio::test]
+async fn existing_rules_do_not_gain_transfer_actions_on_upgrade() {
+    let directory = tempfile::tempdir().unwrap();
+    let options = SqliteConnectOptions::new()
+        .filename(directory.path().join("coinz.sqlite3"))
+        .create_if_missing(true);
+    let pool = SqlitePool::connect_with(options).await.unwrap();
+    let mut baseline = sqlx::migrate!("./migrations");
+    baseline.migrations.to_mut().retain(|m| m.version == 1);
+    baseline.run(&pool).await.unwrap();
+    sqlx::query("INSERT INTO users(id,username,password_hash) VALUES('u','synthetic','unused-synthetic-hash')").execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO classifications(id,user_id,name,name_key,kind,color) VALUES('c','u','Travel','travel','category','sage')").execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO label_rules(id,user_id,name,operator,pattern,category_id,enabled) VALUES('r','u','Train','contains','rail','c',1)").execute(&pool).await.unwrap();
+    pool.close().await;
+    let upgraded = db::connect(directory.path()).await.unwrap();
+    let row: (bool, bool, String) =
+        sqlx::query_as("SELECT enabled,mark_transfer,category_id FROM label_rules WHERE id='r'")
+            .fetch_one(&upgraded)
+            .await
+            .unwrap();
+    assert_eq!(row, (true, false, "c".into()));
+}

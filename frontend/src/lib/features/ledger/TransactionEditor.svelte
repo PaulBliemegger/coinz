@@ -123,11 +123,11 @@
   );
 
   $effect(() => {
-    if (entry || draft.purchase || draft.transfer) return;
+    suggestions = null;
+    if (entry || draft.purchase) return;
     void refresh;
     const description = draft.description.trim();
     const source = draft.source;
-    suggestions = null;
     suggestionError = '';
     if (!description || description.length > 200) return;
     let active = true;
@@ -406,10 +406,17 @@
       {#if suggestions?.matched_rules.length}
         <section class="rule-suggestions" aria-label="Rule suggestions">
           <RuleExplanation plan={suggestions} {catalog} confirmed={categoryManual} />
-          <button type="button" class="button quiet" onclick={acceptSuggestions}>
-            Use suggestions for untouched fields
-          </button>
-          <p class="muted">Your manual category and label choices are kept.</p>
+          {#if suggestions.mark_transfer}
+            <p>
+              Suggested internal transfer. Check Internal transfer below to exclude this entry from
+              totals and Budget.
+            </p>
+          {/if}
+          {#if suggestions.category_candidates.length || suggestions.label_ids.length}
+            <button type="button" class="button quiet" onclick={acceptSuggestions}>
+              Use suggestions for untouched fields
+            </button>
+            <p class="muted">Your manual category and label choices are kept.</p>{/if}
         </section>
       {/if}
       {#if suggestionError}<p class="muted" role="status">

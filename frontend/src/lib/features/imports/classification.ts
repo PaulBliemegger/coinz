@@ -2,6 +2,7 @@ import type { RuleSuggestions } from '#lib/features/rules/types.ts';
 import type { ClassificationChange } from '#lib/features/classification/types.ts';
 
 export interface ImportClassificationDraft {
+  mark_transfer?: boolean;
   category_id: string | null;
   label_ids: string[];
   category_confirmed?: boolean;

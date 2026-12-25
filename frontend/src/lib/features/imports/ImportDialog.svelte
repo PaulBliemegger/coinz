@@ -179,7 +179,7 @@
       ? [...new Set([...editingRecords, record])]
       : editingRecords.filter((id) => id !== record);
   }
-  const selection = $derived(importSelection(displayRows, selected, decisions));
+  const selection = $derived(importSelection(displayRows, selected, decisions, classifications));
   const claimed = $derived(
     new Set(
       displayRows
@@ -717,6 +717,10 @@
             {oncatalogchanged}
             classification={classifications[row.record]}
             discardedClassification={discardedClassifications[row.record]}
+            ontransfer={(mark) => {
+              const draft = classifications[row.record] ?? { category_id: null, label_ids: [] };
+              classifications[row.record] = { ...draft, mark_transfer: mark };
+            }}
             onclassification={(change) => editClassification(row.record, change)}
             onclassificationbusy={(value) => setClassificationBusy(row.record, value)}
             draft={descriptions[row.record]}
@@ -948,6 +952,12 @@
               Choose a category for {ruleConflicts.length} selected {ruleConflicts.length === 1
                 ? 'entry'
                 : 'entries'} needing review.
+            </p>{/if}
+          {@const marked = selection.additions.filter(
+            (row) => classifications[row.record]?.mark_transfer,
+          ).length}
+          {#if marked}<p>
+              {marked} internal {marked === 1 ? 'transfer' : 'transfers'} excluded from totals
             </p>{/if}
           <div class="selected-totals">
             <div>

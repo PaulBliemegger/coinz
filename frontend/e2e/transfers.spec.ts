@@ -35,4 +35,59 @@ test('review and reverse both legs without hiding a gross change', async ({ page
     await expect(page.locator('.entry-row')).toHaveCount(2);
     await expect(all).not.toBeChecked();
   }
+  await page.getByRole('link', { name: 'Organise', exact: true }).click();
+  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await page.getByRole('button', { name: '+ New rule', exact: true }).click();
+  const editor = page.getByRole('region', { name: 'New rule', exact: true });
+  await editor.getByLabel('Rule name', { exact: true }).fill('Owned space');
+  await editor.getByLabel('Match condition').selectOption('contains');
+  await editor.getByLabel('Description text to match').fill('Move');
+  await editor.getByLabel('Suggest internal transfer').check();
+  await editor.getByRole('button', { name: 'Save rule' }).click();
+  await page.getByRole('button', { name: 'Preview history Owned space' }).click();
+  const history = page.getByRole('region', { name: 'Apply rule to history' });
+  await expect(history).toContainText('2 transfer changes');
+  await history.getByRole('button', { name: 'Apply to 2 existing entries' }).click();
+  await expect(history).not.toBeVisible();
+  const profile = await page.request.post('/api/imports/profiles', {
+    headers,
+    data: {
+      name: 'Monthly',
+      layout: {
+        date: 'date',
+        description: 'description',
+        amount: 'amount',
+        external_id: 'external_id',
+        delimiter: ',',
+        date_format: 'YYYY-MM-DD',
+        decimal: '.',
+        grouping: '',
+      },
+    },
+  });
+  expect(profile.ok()).toBeTruthy();
+  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  const review = page.getByRole('region', { name: 'Import CSV', exact: true });
+  await review
+    .getByLabel('CSV file')
+    .setInputFiles({
+      name: 'second.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        'date,description,amount,external_id\n2027-01-02,Move to savings,-150,cc\n2027-01-03,Move supplies,-150,dd\n',
+      ),
+    });
+  await review.getByRole('button', { name: 'Review entries', exact: true }).click();
+  const offers = review.getByLabel(/Internal transfer · exclude/);
+  await expect(offers).toHaveCount(2);
+  await expect(offers.first()).not.toBeChecked();
+  await offers.first().check();
+  await offers.last().check();
+  await offers.last().uncheck();
+  await expect(review.locator('.selected-totals')).toContainText('€150.00');
+  await review.getByRole('button', { name: /^Import 2 / }).click();
+  await expect(review).not.toBeVisible();
+  await page.goto('/entries?all=true');
+  await expect(page.getByTestId('spending')).toHaveText('€150.00');
+  await expect(page.locator('.entry-row').filter({ hasText: 'Internal transfer' })).toHaveCount(3);
 });

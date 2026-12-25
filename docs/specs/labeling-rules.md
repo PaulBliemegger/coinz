@@ -8,7 +8,7 @@ and label meaning, assignment, archival, and deletion.
 
 ## Rule definition and management
 
-Organize → Rules lists owned rules with conditions, category/label actions,
+Organise → Rules lists owned rules with conditions, category, label and transfer actions,
 active/paused state, and editing controls. New/Edit opens an inline form. A rule
 has a name (1–60 trimmed characters), a Rule status, one description condition,
 optional source restriction, and at least one action. Source is shown with the
@@ -22,8 +22,7 @@ requires one alphanumeric word; punctuation and non-alphanumeric characters mark
 word boundaries. It matches “COFFEE-shop” but not “coffeeshop”. Unicode canonical
 equivalence and locale-specific case folding are not promised.
 
-Actions set a category (or leave it unchanged) and/or add distinct labels (up to
-100). The rule form uses searchable category and label pickers. Create an item
+Actions can suggest an internal transfer alone or alongside a category and up to 100 distinct labels. The rule form uses searchable category and label pickers. Create an item
 from search to add it to the shared catalog and select it in the rule draft.
 Canceling the rule leaves the new item available. Active rules must target
 active owned items. Paused rules may retain archived targets for editing.
@@ -56,9 +55,9 @@ if suggestion reads fail. General entry-creation API calls do not run rules sile
 After successful manual entry, a contextual Create rule action opens a prefilled
 rule draft. In Entries, select one transaction and choose Create rule from this
 entry under Actions. The draft uses the exact description with Equals and the
-chosen category/labels.
+chosen category/labels. A Ledger transfer also seeds the transfer action.
 The user can broaden it, preview, save, or cancel. Entry-origin drafts use a dialog;
-Organize uses the inline editor. Neither path silently learns or saves a rule.
+Organise uses the inline editor. Neither path silently learns or saves a rule.
 
 ### Rule drafts from imports
 
@@ -90,7 +89,7 @@ temporary and available from the current receipt.
 
 ### Rule suggestions from recorded history
 
-**Find rule suggestions** in Organize → Rules scans recorded entries on request.
+**Find rule suggestions** in Organise → Rules scans recorded entries on request.
 It checks all sources and source-free manual entries, including earlier imports.
 The short list uses repeated whole descriptions and shared literal phrases of
 two to four words from different uncategorized descriptions. Single generic
@@ -115,6 +114,14 @@ rules and entries intact. Saving, previewing historical changes, and confirming
 those changes are separate actions.
 
 ## Import review and consistency
+
+A matching transfer rule offers a separate unchecked Internal transfer control.
+Leaving it off declines the suggestion without changing categories, labels or
+duplicate decisions. Accepting excludes that addition from the selected and
+recorded gross amounts. Changing the description requires fresh consent.
+Commit verifies the rules revision and match against the reviewed description
+and source. For manual entries use the existing Internal transfer checkbox.
+
 
 Preview evaluates rules for eligible new/possible-duplicate rows and returns a
 ruleset revision. Suggested classifications seed local drafts for new rows and
@@ -154,6 +161,12 @@ Initial rule assignments are part of the creating import's revision baseline;
 subsequent manual or explicit historical-rule changes are protected edits.
 
 ## Applying to existing history
+
+Transfer rules include already marked entries in review. The preview distinguishes
+status changes from already correct and protected entries and reports the effect
+on income, spending and net. A protected entry is skipped for the entire combined
+action. Other matching entries can still receive missing classifications.
+Use [Ledger correction](manual-ledger.md#bulk-transfer-correction) to undo a mark.
 
 Preview history is a separate explicit action for an enabled rule. It covers all
 owned recorded history in that rule's source scope. Only Uncategorized entries

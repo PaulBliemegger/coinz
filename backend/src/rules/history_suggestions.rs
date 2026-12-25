@@ -49,7 +49,7 @@ pub async fn list(
 ) -> Result<Json<Vec<HistorySuggestion>>> {
     let user = auth::user(&session, &state.pool).await?;
     let mut tx = state.pool.begin().await?;
-    let entries = recorded_entries(&mut tx, &user.id, None).await?;
+    let entries = recorded_entries(&mut tx, &user.id, None, false).await?;
     let rules = snapshot(&mut tx, &user.id).await?;
     tx.commit().await?;
     let suggestions = tokio::task::spawn_blocking(move || build(&entries, &rules))

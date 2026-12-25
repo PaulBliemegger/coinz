@@ -117,6 +117,7 @@
     ruleSeed = {
       description: entry.description,
       category_id: entry.category?.id ?? null,
+      mark_transfer: entry.is_transfer,
       label_ids: entry.labels.map((l) => l.id),
     };
   }

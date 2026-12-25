@@ -274,3 +274,11 @@ budget edits; reports expose their count rather than presenting a complete resto
 A purchase can carry several labels. Use the existing [Ledger filter](specs/reporting.md#entries)
 and its all-page spending total for a monthly label view. A union counts each
 transaction once. Separate label totals cannot form slices of a spending chart.
+
+### Confirm transfer suggestions separately
+
+Description rules can match purchases as well as movements between owned accounts.
+Excluding a transaction changes gross figures even when opposite legs cancel.
+[Transfer rules](specs/labeling-rules.md#applying-to-existing-history) therefore need
+an explicit choice during import or a separate historical confirmation. Both bulk
+paths use the same eligibility checks and recompute impact under the write lock.

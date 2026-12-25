@@ -47,11 +47,14 @@
   let categoryId = $state('');
   let labelIds = $state<string[]>([]);
   let sourceId = $state('');
+  let transfer = $state(false);
   let enabled = $state(true);
   let pending = $state<'preview' | 'save' | null>(null);
   let classificationBusy = $state(false);
   const locked = $derived(pending !== null || classificationBusy);
-  const ready = $derived(Boolean(name.trim() && pattern.trim() && (categoryId || labelIds.length)));
+  const ready = $derived(
+    Boolean(name.trim() && pattern.trim() && (transfer || categoryId || labelIds.length)),
+  );
   const category = $derived(catalog.categories.find((item) => item.id === categoryId) ?? null);
   const labels = $derived(catalog.labels.filter((item) => labelIds.includes(item.id)));
   let error = $state('');
@@ -65,6 +68,7 @@
     pattern,
     category_id: categoryId || null,
     label_ids: labelIds,
+    mark_transfer: transfer,
     source_id: sourceId || null,
     enabled,
     revision: initial?.revision,
@@ -82,6 +86,7 @@
     categoryId = initial?.category_id ?? seed?.category_id ?? '';
     labelIds = [...(initial?.label_ids ?? seed?.label_ids ?? [])];
     sourceId = initial?.source_id ?? seed?.source_id ?? '';
+    transfer = initial?.mark_transfer ?? seed?.mark_transfer ?? false;
     enabled = initial?.enabled ?? true;
   });
   async function classify(change: ClassificationChange) {
@@ -188,6 +193,13 @@
 
     <fieldset class="rule-fields">
       <legend>Apply to matches</legend>
+      <label class="setup-choice">
+        <input type="checkbox" disabled={locked} bind:checked={transfer} />Suggest internal transfer
+      </label>
+      {#if transfer}<p class="muted">
+          Confirm each transfer during import to exclude it from income, spending and Budget. Use
+          Preview history separately for recorded entries.
+        </p>{/if}
       <ClassificationEditor
         {catalog}
         {category}

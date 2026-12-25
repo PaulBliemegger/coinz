@@ -78,6 +78,7 @@ pub(crate) async fn snapshot(conn: &mut SqliteConnection, owner: &str) -> Result
                 category_id: r.category_id,
                 label_ids: r.label_ids,
                 enabled: r.enabled,
+                mark_transfer: r.mark_transfer,
                 pause_reason: r.pause_reason,
             })
         })
@@ -232,9 +233,9 @@ async fn restore_settings(
     };
     for rule in &settings.rules {
         let id = Uuid::new_v4().to_string();
-        sqlx::query("INSERT INTO label_rules(id,user_id,name,operator,pattern,source_id,category_id,enabled,pause_reason) VALUES(?,?,?,?,?,?,?,?,?)")
+        sqlx::query("INSERT INTO label_rules(id,user_id,name,operator,pattern,source_id,category_id,enabled,pause_reason,mark_transfer) VALUES(?,?,?,?,?,?,?,?,?,?)")
             .bind(&id).bind(&user.id).bind(rule.name.trim()).bind(rule.operator.as_str()).bind(rule.pattern.trim())
-            .bind(rule.source_id.as_ref().map(|id| mapped(&sources,id)).transpose()?).bind(rule.category_id.as_ref().map(|id| mapped(&ids,id)).transpose()?).bind(rule.enabled).bind(&rule.pause_reason).execute(&mut *tx).await?;
+            .bind(rule.source_id.as_ref().map(|id| mapped(&sources,id)).transpose()?).bind(rule.category_id.as_ref().map(|id| mapped(&ids,id)).transpose()?).bind(rule.enabled).bind(&rule.pause_reason).bind(rule.mark_transfer).execute(&mut *tx).await?;
         for label in &rule.label_ids {
             sqlx::query("INSERT INTO label_rule_labels(rule_id,user_id,label_id) VALUES(?,?,?)")
                 .bind(&id)
