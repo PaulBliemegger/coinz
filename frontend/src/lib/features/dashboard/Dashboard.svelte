@@ -226,7 +226,6 @@
   <section class="ledger" aria-labelledby="latest-heading">
     <div class="section-heading">
       <h2 id="latest-heading">Latest entries · all dates</h2>
-      <span class="muted">Across all dates</span>
     </div>
     {#if !report.latest.length}<div class="empty-state">
         <h3>{copy.firstEntry}</h3>

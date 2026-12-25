@@ -333,7 +333,7 @@
             </button><button
               class="button quiet"
               disabled={busy || scanning || editorOpen || !rule.enabled}
-              onclick={() => previewHistory(rule)}
+              onclick={(event) => previewHistory(rule, event.currentTarget)}
             >
               Preview history<span class="sr-only"> {rule.name}</span>
             </button><button

@@ -11,6 +11,10 @@ test('keyboard entry retains only the date and separates saves from refresh fail
     }
     await expect(target).toBeFocused();
   }
+  if (info.project.name === 'phone')
+    await page.addInitScript(() =>
+      Object.defineProperty(crypto, 'randomUUID', { value: undefined }),
+    );
   await page.goto('/');
   await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-keyboard');
   await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
@@ -123,6 +127,10 @@ test('keyboard entry retains only the date and separates saves from refresh fail
 test('lost creation response retries once and preserves a second identical purchase', async ({
   page,
 }, info) => {
+  if (info.project.name === 'phone')
+    await page.addInitScript(() =>
+      Object.defineProperty(crypto, 'randomUUID', { value: undefined }),
+    );
   await page.goto('/');
   await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-keyboard');
   await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
