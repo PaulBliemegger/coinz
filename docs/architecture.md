@@ -207,18 +207,22 @@ scaffolding directories, generic utility collections, and required layers.
 
 ## Decision records
 
-Keep the rationale above while it is short. Introduce `docs/decisions/` only when
-an important tradeoff needs a longer durable explanation (for example changing
-storage or adding synchronization). Record context, choice, consequences, and
-supersession; do not duplicate feature specifications or add records for routine
-implementation choices.
+Give each material decision a searchable heading here. Explain the constraint,
+choice and consequences, and link to the relevant spec or test. When a decision
+changes, identify what it supersedes. Reserve `docs/decisions/` for longer
+tradeoffs such as changing storage or adding synchronization. Keep routine
+implementation details in the code and observable behavior in feature specs.
+
+### Report transfers and refunds consistently
 
 The ledger_activity view resolves refund categories through the original
 purchase without rewriting either entry. The reportable_transactions view
-excludes marked transfers. Reports use the spending flag with signed cents
+excludes marked transfers. [Reports](specs/reporting.md) use the spending flag with signed cents
 to distinguish a refund from income, even when monthly spending is negative.
 
-Budget storage uses owned month revisions, optional category target rows and named
+### Keep plans separate from recorded entries
+
+[Budget storage](specs/planning.md#api-and-evidence) uses owned month revisions, optional category target rows and named
 expected income with unique per-owner receipt links. Saves validate
 the complete draft under the SQLite write lock. Receipt totals are read from the
 current ledger, with explicit calendar cutoffs; plans never create ledger entries.
@@ -226,14 +230,18 @@ Category deletion includes affected budgets in its review fingerprint and advanc
 plan revisions. Average report rounding is performed on the backend so category
 slices reconcile to the displayed average total.
 
-Import sources are nullable, with evidence/history ownership enforced by foreign
+### Preserve evidence for imports without a source
+
+[Import sources](specs/csv-import.md#imports-without-a-source) are nullable, with evidence/history ownership enforced by foreign
 keys. Import evidence uses an explicit non-null scope key for uniqueness
 when source is null. Unspecified imports only auto-recognize exact file/row
 repeats; cross-file matches stay suggestions. Explicit sources retain stable-ID
 matching. No implicit source rows are created. Receipt link changes advance
 transaction edit revisions only when the association actually changes.
 
-Portable entry CSV uses the existing import parser/review/commit flow with an
+### Reuse import review for portable entries
+
+[Portable entry CSV](specs/data-portability.md#csv-contract) uses the existing import parser/review/commit flow with an
 explicit native header. The schema stores per-owner entry/source reference
 aliases separately from bank evidence, allowing fresh-install IDs without losing
 portable identity. Export reads all owned entries and classification in one
@@ -242,10 +250,14 @@ write lock, preserves origin and saved assignments, and protects current edits b
 comparing reference matches to live fields. Normal bank import limits and routes
 remain unchanged; bounded native restore endpoints accept larger snapshots.
 
-Account setup progress is stored per user independently of Settings JSON. The
+### Track setup progress separately
+
+[Account setup progress](specs/onboarding.md#api-and-verification) is stored per user independently of Settings JSON. The
 settings restore and starter setup operations record the corresponding progress
 transition under the same SQLite write lock as their data changes. Existing
 accounts acquire progress lazily without modifying their entries or setup.
+
+### Validate full account replacement
 
 [Account backup](specs/data-portability.md#account-backup) uses an explicit
 allowlist, a single read snapshot and a trial restore into migrated in-memory
@@ -255,6 +267,8 @@ validation. Assignment triggers run before restoring edit revisions so batch
 protection survives. Extend the manifest and round-trip tests with persisted
 features. Keep shipped file versions readable when the schema changes.
 
+### Recheck local account changes before committing
+
 [Local account administration](deployment.md#local-account-administration)
 shares the backup manifest and its child-first cleanup. The CLI releases the
 read transaction before prompting and checks the owner, session version and
@@ -262,7 +276,9 @@ data fingerprint under a write lock. Reset changes the internal owner ID after
 cleanup so a request authorized before reset cannot repopulate the new ledger.
 Deletion removes the owner in the same transaction.
 
-Settings portability uses typed version-1 JSON and an empty-account restore guard,
+### Restore settings into an empty account
+
+[Settings portability](specs/data-portability.md#settings-json) uses typed version-1 JSON and an empty-account restore guard,
 rechecked under `BEGIN IMMEDIATE`, avoiding speculative merge/overwrite semantics.
 All local relationship IDs are remapped to new owned IDs. The schema stages
 expected-income portable receipt references until CSV restoration reconnects them

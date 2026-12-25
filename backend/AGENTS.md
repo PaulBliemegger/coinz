@@ -41,9 +41,7 @@ instructions cover Rust implementation choices.
 
 ## Verification
 
-Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked --
--D warnings`, and `cargo test --workspace --locked`. The full `make check` adds
-frontend and browser verification.
+Follow the [shared check sequence](../AGENTS.md#verification).
 
 - Unit-test calculation and parsing edge cases; use real temporary SQLite
   databases for persistence, rollback, and ownership behavior.
