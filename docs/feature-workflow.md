@@ -32,24 +32,30 @@ independent review; a fresh review is optional for risky changes.
 
 ## Hand off a pull request
 
-When authorized to open a pull request, use a feature branch and open one PR per
-issue against `dev`. Summarize the implemented behavior and the checks run in the
-PR description. A single commit's message can supply the change summary. For
-several commits, summarize their combined effect. Agents publish the feature
-branch for review. The owner reviews the PR, checks it locally, and merges it
-to `dev`.
+When authorized, use a feature branch and target `dev` directly so the PR runs
+CI. Group issues when they share a workflow, need integrated verification and
+can be reviewed and reverted together. Keep independent or higher-risk work
+separate when that makes review safer. Use focused commits for each outcome.
+
+Link each issue to its changes and acceptance evidence in the PR. Verify the
+combined diff under the [shared check sequence](../AGENTS.md#verification).
+If work spans multiple PRs, test the integrated result before declaring it
+complete. Distinguish proposed changes from merged work in the tracker.
+The owner reviews and merges. A push to `dev` triggers image delivery.
 
 ## Hand over unfinished work
 
 The feature spec is the durable product record. Only when work is unfinished,
-put operational context in one temporary `docs/handoffs/<feature>.md`:
+record the remaining work once in the existing tracker or a temporary
+`docs/handoffs/<feature>.md`:
 
 - Goal, current state, next action, explicit non-goals and remaining acceptance cases.
 - Relevant source/spec/design paths and unresolved decisions.
 - Branch/worktree, base commit and current commit state, when applicable.
 - Exact checks/results, known findings and synthetic screenshot locations.
 
-Link to existing rules instead of copying them. Delete the handover when resolved.
+Link to existing rules instead of copying them. Delete temporary handover
+files when resolved.
 Generated Playwright output belongs in ignored `frontend/test-results/`; copy only
 intentionally maintained synthetic references into the design documentation.
 Keep standing conventions in agent instructions and behavior in specs. Add extra

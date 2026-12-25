@@ -48,9 +48,7 @@ these instructions cover Svelte and TypeScript implementation choices.
 
 ## Verification
 
-From the repo root: `pnpm --dir frontend format:check`, `pnpm --dir frontend lint`,
-`pnpm --dir frontend check`, `pnpm --dir frontend test`, and
-`pnpm --dir frontend build`. Use `make check` for the complete suite.
+Follow the [shared check sequence](../AGENTS.md#verification).
 
 - Unit-test meaningful frontend logic such as exact money formatting, not Svelte's
   own bindings. Use Playwright for complete flows against the real Rust backend.

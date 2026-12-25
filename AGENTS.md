@@ -10,6 +10,10 @@ documents and their source/configuration references.
 
 ## Collaboration
 
+- Reuse shared context across related tasks. Read the relevant sections for each
+  change and refresh them when the checkout, scope or available context changes.
+  Use the existing issue or tracker for progress. Summarize outcomes and blockers
+  instead of repeating plans or full command logs.
 - Make routine implementation decisions and finish the agreed work. Explain
   material tradeoffs. Ask short questions when the answer changes product scope.
 - Work in small vertical slices with concrete acceptance examples. Maintain only
@@ -61,18 +65,19 @@ documents and their source/configuration references.
 
 ## Verification
 
-Run `make quickcheck` for formatting/frontend lint and `make check` for the full
-suite, including Rust lint/tests, frontend type/unit checks, production builds,
-and Playwright journeys. `make format` applies formatting. See
-`docs/development.md` for prerequisites, commands and current verification status.
-Do not claim the full suite passed if browser or other required checks could not run.
-
+- During implementation, run focused checks for each change. Review the diff
+  and rerun affected checks after fixes. Keep acceptance evidence per issue.
+- For code changes, use `make quickcheck` before committing (the optional hook
+  runs it). Run `make check` on the complete implementation before pushing for
+  review or handing it off. It includes quickcheck, builds and browser journeys.
+  Related slices delivered together share this full run. Verify the combined
+  result again if it changes. See [development](docs/development.md#tests-and-checks).
+- Report failed, skipped or unavailable checks and distinguish local evidence
+  from CI. A partial run never establishes a full pass.
 - For documentation-only changes, check relative links and section anchors,
   verify commands/claims against source and configuration, and run
   `git diff --check`. Application tests/builds are not required unless application
   code, dependencies, executable scripts or build/test configuration also change.
-- Pre-commit checks should be quick. Run the full checks before handing off a
-  completed implementation slice, and report any failures or unavailable checks.
 - Prefer Rust unit tests for calculations and parsing, temporary SQLite database
   integration tests for persistence and ownership, and a few Playwright journeys.
 - Cover repeat imports, overlapping exports, valid identical purchases, manual
