@@ -58,6 +58,8 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await page.screenshot({ path: info.outputPath('add-transaction.png') });
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).not.toBeVisible();
+  if (page.viewportSize()!.width <= 760)
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
   const row = page
     .getByRole('list', { name: 'Recorded entries' })
@@ -111,6 +113,8 @@ test('categories and labels stay distinct through editing, filtering and archivi
     page.getByRole('button', { name: 'Restore Italy fixture', exact: true }),
   ).toBeVisible();
   await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  if (page.viewportSize()!.width <= 760)
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
   await expect(
     page.getByRole('button', { name: 'Remove label Italy fixture', exact: true }),

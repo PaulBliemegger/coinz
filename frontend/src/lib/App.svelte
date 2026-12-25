@@ -667,7 +667,7 @@
       {/if}
       <div hidden={importOpen}>
         <div class="page-heading">
-          <div>
+          <div class:sr-only={transactionView}>
             <h1>
               {view === 'home'
                 ? 'The bigger picture.'

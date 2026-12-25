@@ -226,6 +226,8 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   );
   await page.screenshot({ path: info.outputPath('dashboard-light.png'), fullPage: true });
   await page.getByRole('link', { name: 'View all' }).click();
+  if (page.viewportSize()!.width <= 760)
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Custom', exact: true })).toBeChecked();
   const salaryRow = page.getByRole('button', { name: 'Edit transaction: Salary', exact: true });
   const salaryPosition = () =>
@@ -457,6 +459,8 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
   await expect(page.locator('.entry-row').first()).toContainText('05.11.2026');
   await sort.selectOption('newest');
   await expect(page.locator('.entry-row').first()).toContainText('05.11.2026');
+  if (page.viewportSize()!.width <= 760)
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Year', exact: true }).check();
   await page.getByRole('spinbutton', { name: 'Year', exact: true }).fill('2026');
   await expect(page.getByText('32 matching', { exact: true })).toBeVisible();
@@ -716,6 +720,8 @@ test('overlapping imports retain one creator and disclose cross-import removals'
     'Later addition',
   );
   await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  if (page.viewportSize()!.width <= 760)
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
   await expect(page.getByText('1 matching', { exact: true })).toBeVisible();
   await expect(page.getByTestId('spending')).toHaveText('€3.00');

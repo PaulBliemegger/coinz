@@ -137,3 +137,11 @@ The editor slides in from the side on desktop and rises on phones. Selected
 rows change their background and outline without moving their contents.
 Saving plays a short, silent coin animation. Reduced motion disables these
 effects.
+
+## Transactions on phones
+
+The selected Ledger, Imports or Organise tab supplies the visible title. Keep search,
+period, sort, matching count and all-page figures above the list. At 760px and below
+use an inline Filters disclosure so date controls and classification pickers share
+one focus sequence. Applied chips remain outside the collapsed controls. Keep the
+pencil and selection targets 44px and align signed amounts on the right.

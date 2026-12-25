@@ -78,6 +78,8 @@ test('compact entry filters search, combine, clear and retain period and descrip
     amount: '999',
   });
   await page.goto('/entries');
+  if (page.viewportSize()!.width <= 760)
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
   await page.getByLabel('From', { exact: true }).fill('01.11.2026');
   await page.getByLabel('Through', { exact: true }).fill('30.11.2026');
