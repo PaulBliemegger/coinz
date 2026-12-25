@@ -145,3 +145,7 @@ period, sort, matching count and all-page figures above the list. At 760px and b
 use an inline Filters disclosure so date controls and classification pickers share
 one focus sequence. Applied chips remain outside the collapsed controls. Keep the
 pencil and selection targets 44px and align signed amounts on the right.
+
+Give Expected income, Set aside for savings and Category targets equal headings
+and surfaces. Open each editor independently. Group the saved comparisons below
+the draft with a visible cutoff and separate the amount still expected.

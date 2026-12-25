@@ -24,3 +24,9 @@ export function readBudgetDraft(id: string): MonthlyDraft | null {
 export function retainBudgetDraft(id: string, draft: MonthlyDraft | null) {
   if (owner === id) retained = draft;
 }
+
+// Keys survive a retained draft but never leave this tab or identify saved records.
+let incomeSequence = 0;
+export function nextIncomeKey() {
+  return String(++incomeSequence);
+}
