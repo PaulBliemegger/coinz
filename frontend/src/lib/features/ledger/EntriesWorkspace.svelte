@@ -1,6 +1,6 @@
 <script lang="ts">
   import { copy } from '#lib/voice.ts';
-  import { dateLabel, currency } from '#lib/regional.ts';
+  import { dateLabel } from '#lib/regional.ts';
   import DateField from '#lib/components/DateField.svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { onMount, tick } from 'svelte';
@@ -33,6 +33,19 @@
     refresh: number;
     onchanged: (notice: string) => Promise<void>;
   } = $props();
+  let expanded = $state(false);
+  let filtersButton: HTMLButtonElement;
+  function reset() {
+    period = 'month';
+    start = end = importBatch = search = appliedSearch = '';
+    selectedMonths = [];
+    categoryIds = [];
+    labelIds = [];
+    labelMatch = 'any';
+    uncategorized = unlabeled = false;
+    entryType = 'all';
+    page = 1;
+  }
   let period = $state('month');
   let importBatch = $state('');
   let year = $state<number | undefined>(Number(localDate().slice(0, 4)));
@@ -70,6 +83,7 @@
     const params = new SvelteURLSearchParams(window.location.search);
     importBatch = params.get('import_batch') ?? '';
     selectedMonths = params.get('months')?.split(',').filter(Boolean) ?? [];
+    labelIds = params.get('label_ids')?.split(',').filter(Boolean) ?? [];
     categoryIds = params.get('category_ids')?.split(',').filter(Boolean) ?? [];
     uncategorized = params.get('uncategorized') === 'true';
     const requestedType = params.get('entry_type');
@@ -175,54 +189,7 @@
     </button>
   </p>
 {/if}
-<section class="workspace-filters" aria-label="Entry filters">
-  <fieldset class="period-pills ledger-pills">
-    <legend class="sr-only">Period</legend>
-    <span class="filter-group-name" aria-hidden="true">Period</span>
-    {#each [['month', 'Current month'], ['year', 'Year'], ['custom', 'Custom']] as [value, label] (value)}
-      <label class:chosen={period === value}>
-        <input
-          type="radio"
-          name="period"
-          {value}
-          bind:group={period}
-          onchange={() => {
-            page = 1;
-            selectedMonths = [];
-          }}
-        />{label}
-      </label>
-    {/each}
-  </fieldset>
-  {#if period === 'year'}<label>
-      Year<input
-        type="number"
-        min="1"
-        max="9999"
-        bind:value={year}
-        onchange={() => {
-          page = 1;
-          selectedMonths = [];
-        }}
-      />
-    </label>{/if}
-  {#if period === 'custom'}<DateField
-      label="From"
-      value={start}
-      onchange={(value) => {
-        start = value;
-        page = 1;
-        selectedMonths = [];
-      }}
-    /><DateField
-      label="Through"
-      value={end}
-      onchange={(value) => {
-        end = value;
-        page = 1;
-        selectedMonths = [];
-      }}
-    />{/if}
+<div class="ledger-controls" class:expanded>
   <form
     class="search-form"
     onsubmit={(event) => {
@@ -232,25 +199,106 @@
     }}
   >
     <label>
-      Search descriptions<input
+      <span class="sr-only">Search descriptions</span><input
         type="search"
         bind:value={search}
         maxlength="200"
         placeholder={copy.search}
       />
     </label><button class="button">Search</button>
+    <button
+      type="button"
+      class="button quiet toggle"
+      aria-expanded={expanded}
+      bind:this={filtersButton}
+      onclick={() => (expanded = !expanded)}
+    >
+      Filters
+    </button>
   </form>
-</section>
-<EntryClassificationFilters
-  {catalog}
-  bind:entryType
-  bind:categoryIds
-  bind:labelIds
-  bind:uncategorized
-  bind:unlabeled
-  bind:labelMatch
-  onchange={() => (page = 1)}
-/>
+  <section class="workspace-filters" aria-label="Entry filters">
+    <fieldset class="period-pills ledger-pills">
+      <legend class="sr-only">Period</legend>
+      <span class="filter-group-name" aria-hidden="true">Period</span>
+      {#each [['month', 'Current month'], ['year', 'Year'], ['custom', 'Custom']] as [value, label] (value)}
+        <label class:chosen={period === value}>
+          <input
+            type="radio"
+            name="period"
+            {value}
+            bind:group={period}
+            onchange={() => {
+              page = 1;
+              selectedMonths = [];
+            }}
+          />{label}
+        </label>
+      {/each}
+    </fieldset>
+    {#if period === 'year'}<label>
+        Year<input
+          type="number"
+          min="1"
+          max="9999"
+          bind:value={year}
+          onchange={() => {
+            page = 1;
+            selectedMonths = [];
+          }}
+        />
+      </label>{/if}
+    {#if period === 'custom'}<DateField
+        label="From"
+        value={start}
+        onchange={(value) => {
+          start = value;
+          page = 1;
+          selectedMonths = [];
+        }}
+      /><DateField
+        label="Through"
+        value={end}
+        onchange={(value) => {
+          end = value;
+          page = 1;
+          selectedMonths = [];
+        }}
+      />{/if}
+  </section>
+  <EntryClassificationFilters
+    {catalog}
+    bind:entryType
+    bind:categoryIds
+    bind:labelIds
+    bind:uncategorized
+    bind:unlabeled
+    bind:labelMatch
+    onchange={() => (page = 1)}
+  />
+  {#if expanded}
+    <div class="mobile-actions">
+      <button class="button" onclick={reset}>Reset</button>
+      <button
+        class="button primary"
+        onclick={() => {
+          expanded = false;
+          filtersButton.focus();
+        }}
+      >
+        Show results
+      </button>
+    </div>
+  {/if}
+</div>
+{#if appliedSearch}<button
+    class="filter-chip"
+    onclick={() => {
+      search = appliedSearch = '';
+      page = 1;
+    }}
+  >
+    Clear search “{appliedSearch}” ×
+  </button>{/if}
 {#if selectedMonths.length}<p class="muted">
     Selected months: {selectedMonths.join(', ')}
     <button
@@ -263,16 +311,6 @@
       Clear month selection
     </button>
   </p>{/if}
-<p class="muted">
-  {period === 'custom' && !start && !end
-    ? 'All recorded history'
-    : period === 'month'
-      ? 'Current calendar month'
-      : period === 'year'
-        ? `Calendar year ${year}`
-        : `${dateLabel(start) || 'Beginning'} – ${dateLabel(end) || 'Latest'}`} · {currency.current} ·
-  Totals cover every matching entry.
-</p>
 {#if error}<p class="error" role="alert">
     Could not refresh Ledger. {error} <button class="button" onclick={() => retry++}>Retry</button>
   </p>
@@ -288,24 +326,45 @@
     aria-label="Filtered totals"
   >
     <span>
-      <small>Recorded spending</small><strong data-testid="spending">
+      <small>Spending</small><strong data-testid="spending">
         {money(data.totals.spending_cents)}
       </strong>
     </span><span>
-      <small>Recorded income</small><strong data-testid="income">
+      <small>Income</small><strong data-testid="income">
         {money(data.totals.income_cents)}
       </strong>
     </span><span>
-      <small>Income minus spending</small><strong data-testid="net">
+      <small>Net</small><strong data-testid="net">
         {money(data.totals.net_cents, true)}
       </strong>
     </span>
   </div>
   <section class="ledger" aria-label="Entries">
     <div class="section-heading">
-      <h2 id="ledger-results" tabindex="-1">The entries</h2>
+      <h2 class="sr-only" id="ledger-results" tabindex="-1">The entries</h2>
       <div class="ledger-list-tools">
-        <span class="muted">{data.totals.transaction_count} matching</span>
+        <div class="match">
+          <div class="scope muted">
+            {period === 'custom' && !start && !end
+              ? 'All recorded history'
+              : period === 'month'
+                ? 'This month'
+                : period === 'year'
+                  ? `Calendar year ${year}`
+                  : `${dateLabel(start) || 'Beginning'} – ${dateLabel(end) || 'Latest'}`}{#if period !== 'month'}<button
+                class="button quiet"
+                aria-label="Clear period"
+                onclick={() => {
+                  period = 'month';
+                  selectedMonths = [];
+                  page = 1;
+                }}
+              >
+                ×
+              </button>{/if}
+          </div>
+          <span>{data.totals.transaction_count} matching</span>
+        </div>
         <label>
           <span class="sr-only">Sort entries</span>
           <select
@@ -317,7 +376,7 @@
           >
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
-            <option value="highest">Highest amount first</option>
+            <option value="highest">Highest amount</option>
           </select>
         </label>
       </div>
@@ -387,3 +446,86 @@
     }}
   />
 {/if}
+
+<style>
+  .toggle,
+  .mobile-actions {
+    display: none;
+  }
+  .ledger-list-tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .match {
+    font-size: 0.875rem;
+  }
+  .scope {
+    display: flex;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+  .scope button {
+    min-width: 44px;
+  }
+  .search-form {
+    margin: 0;
+    gap: 0.4rem;
+  }
+  .search-form label {
+    flex: 1;
+    min-width: 0;
+  }
+  .section-heading {
+    margin: 0;
+  }
+  @media (min-width: 761px) {
+    .ledger-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .search-form {
+      order: 1;
+      flex: 1;
+      min-width: 17rem;
+      width: auto;
+    }
+    .ledger-controls :global(.entry-classification-filters),
+    .mobile-actions {
+      order: 2;
+      width: 100%;
+      margin: 0;
+    }
+  }
+  @media (max-width: 760px) {
+    .toggle,
+    .mobile-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .ledger-controls:not(.expanded) .workspace-filters,
+    .ledger-controls:not(.expanded) :global(.entry-filter-controls) {
+      display: none;
+    }
+    .ledger-controls:not(.expanded) :global(.entry-classification-filters) {
+      margin: 0;
+    }
+    .search-form .button {
+      padding-inline: 0.55rem;
+    }
+    .result-totals {
+      margin: 0.5rem 0;
+    }
+    .ledger-list-tools label {
+      max-width: 52%;
+    }
+    .ledger-list-tools select {
+      width: 100%;
+    }
+    .match {
+      flex: 1;
+      min-width: 7rem;
+    }
+  }
+</style>

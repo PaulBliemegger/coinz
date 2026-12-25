@@ -253,6 +253,8 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await dialog.getByRole('button', { name: 'Close transaction', exact: true }).click();
   await dialog.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  if (page.viewportSize()!.width <= 760)
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
   const row = page
     .getByRole('list', { name: 'Recorded entries' })

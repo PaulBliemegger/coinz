@@ -115,8 +115,11 @@ are independent of the agent's sandbox policy.
 
 The [v0.2.0 baseline](architecture.md#guardrails) replaces every earlier
 development history, including the six-migration build. Never edit released SQL
-or migration metadata. Put the next schema change in `0002_<description>.sql`.
-For retained data follow the [separate-volume transition](deployment.md#upgrades-that-require-a-clean-database).
+or migration metadata. Migration `0002_transfer_rules.sql` upgrades v0.2.0 in place.
+Existing rules default to no transfer action. Back up before upgrading. For rollback
+restore the pre-upgrade backup alongside the previous binary as described in
+[updates and recovery](deployment.md#updates-and-recovery). Never remove SQLx history.
+For retained data from incompatible pre-baseline versions follow the [separate-volume transition](deployment.md#upgrades-that-require-a-clean-database).
 
 For disposable local development data using the default `data` directory,
 stop `make dev` with Ctrl-C, then run from the repository root:
@@ -155,6 +158,24 @@ SQLx history intentionally differs. The CLI rejected populated synthetic
 six-version histories in WAL and DELETE mode with unchanged database bytes.
 
 ## Verification status
+
+### 2026-12-25, v0.2.1 implementation branch
+
+`make quickcheck` and a fresh `make check` passed, including release checks,
+Clippy, 95 Rust tests, Svelte diagnostics (zero errors or warnings), 24 frontend
+tests, both production builds and 96 Playwright cases across desktop and phone.
+The first browser run exposed five failures in checks using the previous
+Ledger and CSV layouts. Updated those journeys to exercise the new controls.
+Independent review also found stale choices after duplicate decisions. Regression
+cases cover switching to a match and returning to a previously edited addition.
+
+Used Node 24.24, pnpm 11.25, Rust 1.100 and headless Chromium 158 via
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` with synthetic fixtures. Checked layouts
+from 320 to 1440 CSS pixels. At 390 × 844 the Ledger went from zero complete
+entries to three before scrolling. Physical phone keyboards, browser zoom and
+a live host upgrade still need device or operator verification.
+
+### Earlier v0.2.0 stabilization
 
 2026-12-19, v0.2.0 stabilization with Node 24.22.3 and pnpm 11.25.0.
 `make quickcheck` passed. The first `make check` failed the currency versus

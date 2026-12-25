@@ -565,8 +565,12 @@ pub async fn commit(
                     input.source_id.clone()
                 };
                 let origin = row.portable.as_ref().map_or("csv", |m| m.origin.as_str());
-                sqlx::query("INSERT INTO transactions(id,user_id,source_id,date,description,amount_cents,origin) VALUES(?,?,?,?,?,?,?)")
-                    .bind(&id).bind(&user.id).bind(&source).bind(&row.date).bind(&description).bind(row.cents).bind(origin).execute(&mut *tx).await?;
+                let mark_transfer = input
+                    .classifications
+                    .get(&row.record)
+                    .is_some_and(|draft| draft.mark_transfer);
+                sqlx::query("INSERT INTO transactions(id,user_id,source_id,date,description,amount_cents,origin,is_transfer) VALUES(?,?,?,?,?,?,?,?)")
+                    .bind(&id).bind(&user.id).bind(&source).bind(&row.date).bind(&description).bind(row.cents).bind(origin).bind(mark_transfer).execute(&mut *tx).await?;
                 if let Some(metadata) = &row.portable {
                     portable::apply(&mut tx, &user.id, &id, metadata).await?;
                 } else {
@@ -621,10 +625,12 @@ pub async fn commit(
                 // Initial assignments are part of the import, not subsequent edits.
                 history::link(&mut tx, &batch, &user.id, &id, "added").await?;
                 outcome.added += 1;
-                if row.cents > 0 {
-                    income.push(row.cents);
-                } else {
-                    spending.push(-row.cents);
+                if !mark_transfer {
+                    if row.cents > 0 {
+                        income.push(row.cents);
+                    } else {
+                        spending.push(-row.cents);
+                    }
                 }
                 let month = row.date[..7].to_owned();
                 if outcome

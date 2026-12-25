@@ -59,6 +59,15 @@
   let hoveredColumn = $state<number | null>(null);
   let focusedColumn = $state<number | null>(null);
   const descriptions = $derived(descriptionHeaders(layout));
+  function example(field: Field) {
+    const first = sample?.sample[0];
+    if (!first || !sample) return '';
+    const headers = sample.headers;
+    return (field === 'description' ? descriptions : [layout[field]])
+      .map((name) => first[headers.indexOf(name)]?.trim())
+      .filter(Boolean)
+      .join(' — ');
+  }
   function fieldForHeader(header: string): Field | undefined {
     if (header === layout.date) return 'date';
     if (header === layout.amount) return 'amount';
@@ -180,10 +189,13 @@
             {layout[field] ? 'Mapped' : 'Choose column'}
           </span>
         </span>
-        <span class="field-column">
+        <span class="field-column" class:empty={!layout[field]}>
           {(field === 'description' ? descriptions.join(' — ') : layout[field]) ||
             'Select a CSV header below'}
         </span>
+        {#if layout[field] && example(field)}<span class="sample-value">
+            Sample · {example(field)}
+          </span>{/if}
       </button>
     {/each}
   </div>
@@ -619,12 +631,42 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  .sample-value {
+    display: none;
+  }
   @media (max-width: 520px) {
     .fields {
       grid-template-columns: minmax(0, 1fr);
     }
     .field {
-      min-height: 88px;
+      min-height: 48px;
+      padding: 0.45rem 0.65rem;
+      gap: 0.15rem;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: stretch;
+    }
+    .fields {
+      gap: 0.4rem;
+    }
+    .field-column {
+      font-size: 0.94rem;
+    }
+    .field:not([aria-pressed='true']) .field-column:has(+ .sample-value),
+    .sample-value {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sample-value {
+      display: block;
+      font-size: 0.875rem;
+    }
+    .field-column.empty {
+      display: none;
+    }
+    .mapping-prompt {
+      padding: 0.5rem;
+      margin: 0;
     }
     .entry-preview li {
       flex-wrap: wrap;

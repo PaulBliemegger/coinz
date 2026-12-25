@@ -222,6 +222,9 @@ explanations. Monthly plans retain savings, category targets (including explicit
 zero), expected-income names, amounts, completion flags and portable receipt
 references. Runtime IDs and editor revisions are regenerated.
 References in the file are local relationship keys, never ownership credentials.
+Settings JSON and full account backups preserve the rule action `mark_transfer`.
+Version 1 files without this field restore it as false. Entry CSV still omits transfer status.
+
 Paused rules left without actions after target deletion are preserved for repair.
 Single-column profiles from earlier version 1 exports still restore. A snapshot
 with multiple description columns requires a release that supports the

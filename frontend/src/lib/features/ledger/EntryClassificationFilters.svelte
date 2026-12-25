@@ -56,13 +56,17 @@
   }
   async function focusTrigger(kind: 'category' | 'label') {
     await tick();
-    root.querySelector<HTMLButtonElement>(`[data-filter-trigger="${kind}"]`)?.focus();
+    focusControl(root.querySelector(`[data-filter-trigger="${kind}"]`));
+  }
+  function focusControl(control: HTMLElement | null) {
+    if (control?.getClientRects().length) control.focus();
+    else root.closest('.ledger-controls')?.querySelector<HTMLButtonElement>('.toggle')?.focus();
   }
   async function removeType() {
     entryType = 'all';
     onchange();
     await tick();
-    root.querySelector<HTMLInputElement>('input[value="all"]')?.focus();
+    focusControl(root.querySelector('input[value="all"]'));
   }
   function clear() {
     categoryIds = [];

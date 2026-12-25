@@ -4,6 +4,7 @@ export function importSelection(
   rows: ImportRow[],
   selected: number[],
   choices: Record<number, string>,
+  drafts: Record<number, { mark_transfer?: boolean }> = {},
 ) {
   const additions = rows.filter(
     (row) =>
@@ -14,7 +15,9 @@ export function importSelection(
   const matches = rows.filter(
     (row) => row.status === 'review' && choices[row.record]?.startsWith('match:'),
   );
-  const amounts = additions.map((row) => BigInt(row.amount_cents));
+  const amounts = additions
+    .filter((row) => !drafts[row.record]?.mark_transfer)
+    .map((row) => BigInt(row.amount_cents));
   return {
     additions,
     matches,

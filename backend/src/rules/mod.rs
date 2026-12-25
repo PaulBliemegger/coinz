@@ -29,6 +29,7 @@ pub struct Rule {
     pub source_id: Option<String>,
     pub category_id: Option<String>,
     pub enabled: bool,
+    pub mark_transfer: bool,
     pub revision: i64,
     pub pause_reason: Option<String>,
     #[sqlx(skip)]
@@ -50,6 +51,8 @@ pub struct Definition {
     #[serde(default)]
     label_ids: Vec<String>,
     enabled: bool,
+    #[serde(default)]
+    mark_transfer: bool,
     revision: Option<i64>,
 }
 impl Rule {
@@ -85,7 +88,7 @@ pub async fn bump(conn: &mut SqliteConnection, owner: &str) -> Result<()> {
 }
 pub async fn snapshot(conn: &mut SqliteConnection, owner: &str) -> Result<Snapshot> {
     let revision = revision(conn, owner).await?;
-    let mut rules: Vec<Rule> = sqlx::query_as("SELECT id,name,operator,pattern,source_id,category_id,enabled,revision,pause_reason FROM label_rules WHERE user_id=? ORDER BY name,id").bind(owner).fetch_all(&mut *conn).await?;
+    let mut rules: Vec<Rule> = sqlx::query_as("SELECT id,name,operator,pattern,source_id,category_id,enabled,mark_transfer,revision,pause_reason FROM label_rules WHERE user_id=? ORDER BY name,id").bind(owner).fetch_all(&mut *conn).await?;
     for rule in &mut rules {
         rule.label_ids = sqlx::query_scalar("SELECT label_id FROM label_rule_labels WHERE rule_id=? AND user_id=? ORDER BY label_id").bind(&rule.id).bind(owner).fetch_all(&mut *conn).await?;
     }
@@ -113,9 +116,9 @@ async fn validate(
         ));
     }
     classification::validate_ids(&input.label_ids, true)?;
-    if input.category_id.is_none() && input.label_ids.is_empty() {
+    if !input.mark_transfer && input.category_id.is_none() && input.label_ids.is_empty() {
         return Err(AppError::invalid(
-            "Choose a category or at least one label.",
+            "Choose a category, a label or the internal transfer action.",
         ));
     }
     if let Some(id) = &input.source_id {
@@ -175,7 +178,7 @@ pub async fn create(
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let (name, pattern) = validate(&mut tx, &user.id, &input).await?;
     let id = Uuid::new_v4().to_string();
-    sqlx::query("INSERT INTO label_rules(id,user_id,name,operator,pattern,source_id,category_id,enabled) VALUES(?,?,?,?,?,?,?,?)").bind(&id).bind(&user.id).bind(name).bind(input.operator.as_str()).bind(pattern).bind(&input.source_id).bind(&input.category_id).bind(input.enabled).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO label_rules(id,user_id,name,operator,pattern,source_id,category_id,enabled,mark_transfer) VALUES(?,?,?,?,?,?,?,?,?)").bind(&id).bind(&user.id).bind(name).bind(input.operator.as_str()).bind(pattern).bind(&input.source_id).bind(&input.category_id).bind(input.enabled).bind(input.mark_transfer).execute(&mut *tx).await?;
     write_labels(&mut tx, &user.id, &id, &input.label_ids).await?;
     bump(&mut tx, &user.id).await?;
     tx.commit().await?;
@@ -202,7 +205,7 @@ pub async fn update(
         ));
     }
     let (name, pattern) = validate(&mut tx, &user.id, &input).await?;
-    sqlx::query("UPDATE label_rules SET name=?,operator=?,pattern=?,source_id=?,category_id=?,enabled=?,revision=revision+1,pause_reason=NULL WHERE id=? AND user_id=?").bind(name).bind(input.operator.as_str()).bind(pattern).bind(&input.source_id).bind(&input.category_id).bind(input.enabled).bind(&id).bind(&user.id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE label_rules SET name=?,operator=?,pattern=?,source_id=?,category_id=?,enabled=?,mark_transfer=?,revision=revision+1,pause_reason=NULL WHERE id=? AND user_id=?").bind(name).bind(input.operator.as_str()).bind(pattern).bind(&input.source_id).bind(&input.category_id).bind(input.enabled).bind(input.mark_transfer).bind(&id).bind(&user.id).execute(&mut *tx).await?;
     write_labels(&mut tx, &user.id, &id, &input.label_ids).await?;
     bump(&mut tx, &user.id).await?;
     tx.commit().await?;
@@ -245,6 +248,7 @@ pub async fn delete(
 
 #[derive(Clone, Serialize)]
 pub struct MatchedRule {
+    mark_transfer: bool,
     id: String,
     name: String,
     operator: String,
@@ -254,6 +258,7 @@ pub struct MatchedRule {
 }
 #[derive(Default, Clone, Serialize)]
 pub struct Suggestions {
+    pub mark_transfer: bool,
     pub revision: i64,
     pub category_id: Option<String>,
     pub category_candidates: Vec<String>,
@@ -275,6 +280,7 @@ pub fn suggest(snapshot: &Snapshot, description: &str, source: Option<&str>) -> 
         .collect();
     Suggestions {
         revision: snapshot.revision,
+        mark_transfer: hits.iter().any(|r| r.mark_transfer),
         category_id: if categories.len() == 1 {
             categories.first().cloned()
         } else {
@@ -292,6 +298,7 @@ pub fn suggest(snapshot: &Snapshot, description: &str, source: Option<&str>) -> 
             .iter()
             .map(|r| MatchedRule {
                 id: r.id.clone(),
+                mark_transfer: r.mark_transfer,
                 name: r.name.clone(),
                 operator: r.operator.clone(),
                 pattern: r.pattern.clone(),

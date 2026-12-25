@@ -110,9 +110,7 @@
   }
 </script>
 
-{#if !selected}
-  <ImportProfiles {refresh} {onunauthorized} />
-{:else}
+{#if selected}
   <button
     class="button quiet"
     disabled={busy}
@@ -299,12 +297,23 @@
     aria-labelledby="import-history-heading"
     aria-busy={loading}
   >
-    <h2 id="import-history-heading">Import history</h2>
+    <div class="section-heading">
+      <h2 id="import-history-heading">Import history</h2>
+      <a href="#import-profiles-heading" class="button quiet">Saved profiles ↓</a>
+    </div>
     {@render historyContent()}
   </section>
+  <ImportProfiles {refresh} {onunauthorized} />
 {/if}
 
 <style>
+  .history-card .section-heading {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .history-card {
+    margin-bottom: 1rem;
+  }
   .history-card .batch-list li {
     padding: 0.85rem 0;
     border-top: 1px solid var(--line);

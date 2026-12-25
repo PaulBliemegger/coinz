@@ -47,6 +47,8 @@ pub struct Profile {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mark_transfer: bool,
     pub name: String,
     pub operator: Operator,
     pub pattern: String,
@@ -176,7 +178,9 @@ impl Settings {
             }
             if rule.enabled
                 && (rule.pause_reason.is_some()
-                    || (rule.category_id.is_none() && rule.label_ids.is_empty()))
+                    || (!rule.mark_transfer
+                        && rule.category_id.is_none()
+                        && rule.label_ids.is_empty()))
             {
                 return Err(invalid());
             }

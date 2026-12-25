@@ -1,5 +1,6 @@
 export type RuleOperator = 'contains' | 'contains_word' | 'equals';
 export interface RuleDefinition {
+  mark_transfer?: boolean;
   name: string;
   operator: RuleOperator;
   pattern: string;
@@ -19,6 +20,7 @@ export interface RuleSnapshot {
   rules: LabelRule[];
 }
 export interface RuleSeed {
+  mark_transfer?: boolean;
   description: string;
   operator?: RuleOperator;
   source_id?: string | null;
@@ -26,12 +28,14 @@ export interface RuleSeed {
   label_ids: string[];
 }
 export interface RuleSuggestions {
+  mark_transfer?: boolean;
   revision: number;
   category_id: string | null;
   category_candidates: string[];
   label_ids: string[];
   conflict: boolean;
   matched_rules: {
+    mark_transfer?: boolean;
     id: string;
     name: string;
     operator: RuleOperator;

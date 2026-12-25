@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { money } from '#lib/money.ts';
+  import { dateLabel, money } from '#lib/money.ts';
   import BudgetVariance from './BudgetVariance.svelte';
   import type { BudgetPlan } from './types.ts';
 
@@ -30,6 +30,7 @@
   {:else if plan.revision === 0}
     <p>No plan</p>
   {:else}
+    <p class="muted">Through {dateLabel(plan.as_of)}</p>
     <dl class="overview-comparisons">
       <div>
         <dt>Spending in budgeted categories</dt>
@@ -75,7 +76,9 @@
       </div>
     </dl>
   {/if}
-  <a class="button quiet plan-link" href={resolve(`/budgets?month=${month}`)}>Edit plan</a>
+  <a class="button quiet plan-link" href={resolve(`/budgets?month=${month}`)}>
+    {plan?.revision === 0 ? 'Create plan' : 'Edit plan'}
+  </a>
 </div>
 
 <style>

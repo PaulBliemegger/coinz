@@ -140,6 +140,7 @@ test('monthly category spending links to its records, including archived and unc
   await expect(page.getByTestId('spending')).toHaveText('€217.50');
   await expect(panel.getByRole('listitem')).toHaveCount(8);
   const planCard = page.getByRole('region', { name: 'Monthly plan' });
+  await expect(planCard).toContainText('Through 30.11.2026');
   await expect(planCard).toContainText('€50.00 over');
   await expect(planCard).toContainText('€50.00 recorded · €0.00 target');
   await expect(planCard.getByRole('link', { name: 'Edit plan', exact: true })).toHaveAttribute(
@@ -234,7 +235,7 @@ test('monthly category spending links to its records, including archived and unc
   await expect(panel.getByRole('status')).toHaveCount(0);
   await chooseMonth(page, '2026', 'November');
 
-  await page.getByRole('link', { name: 'Explore insights' }).click();
+  await page.getByRole('link', { name: 'Explore Trends' }).click();
   await expect(page).toHaveURL(/\/insights\?month=2026-11$/);
   await expect(
     page.getByRole('heading', { name: 'Follow the patterns.', exact: true }),
@@ -248,6 +249,8 @@ test('monthly category spending links to its records, including archived and unc
   await chooseMonth(page, '2026', 'November');
   await panel.getByRole('link', { name: /1 uncategorized spending entry/ }).click();
   await expect(page.getByTestId('spending')).toHaveText('€2.50');
+  if (page.viewportSize()!.width <= 760)
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('button', { name: /^Categories/ }).click();
   await expect(page.getByLabel('Uncategorized', { exact: true })).toBeChecked();
   await page.getByRole('link', { name: 'Overview', exact: true }).click();
@@ -486,6 +489,8 @@ test('monthly category spending links to its records, including archived and unc
     .filter({ hasText: 'November 2026' })
     .getByRole('link', { name: '€200.00', exact: true })
     .click();
+  if (page.viewportSize()!.width <= 760)
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Income', exact: true })).toBeChecked();
   await expect(page.getByTestId('income')).toHaveText('€200.00');
   await expect(page.getByTestId('spending')).toHaveText('€0.00');
@@ -496,6 +501,8 @@ test('monthly category spending links to its records, including archived and unc
   await categoryTrend
     .getByRole('link', { name: /^Expenses, Insights fixture 0, November 2026:/ })
     .click();
+  if (page.viewportSize()!.width <= 760)
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Expenses', exact: true })).toBeChecked();
   await expect(page.getByTestId('spending')).toHaveText('€60.00');
   await expect(page.getByLabel('From', { exact: true })).toHaveValue('01.11.2026');

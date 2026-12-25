@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { reportMonth, chooseMonth } from './month-navigation.ts';
+  import { spendingEntriesPath } from './category-spending.ts';
   import { copy } from '#lib/voice.ts';
   import LabelChip from '#lib/features/classification/LabelChip.svelte';
   import { resolve } from '$app/paths';
@@ -28,7 +30,7 @@
     onadd: () => void;
     onimport: () => void;
   } = $props();
-  let month = $state(localDate().slice(0, 7));
+  let month = $state(reportMonth(new URL(window.location.href)) ?? localDate().slice(0, 7));
   let data = $state<DashboardData | null>(null);
   let report = $derived(data?.month === month ? data : null);
   let plan = $state<BudgetPlan | null>(null);
@@ -119,7 +121,7 @@
 </script>
 
 <div class="month-toolbar">
-  <MonthPicker value={month} onchange={(value) => (month = value)} />
+  <MonthPicker value={month} onchange={(value) => (month = chooseMonth(value))} />
   <div class="dashboard-actions">
     <button class="button" onclick={onimport}>Import CSV</button>
     <button
@@ -188,8 +190,29 @@
   </div>
 {/if}
 {#if report && !error}
+  {#if catalog.labels.length}
+    <details class="label-spending">
+      <summary>Spending by label · {monthLabel(month)}</summary>
+      <p class="muted">
+        Labels can overlap. Open one in Ledger to see its total and entries. Choose Match any there
+        to count shared purchases once.
+      </p>
+      <div>
+        {#each catalog.labels as label (label.id)}
+          <a
+            class="button quiet"
+            href={resolve(
+              `${spendingEntriesPath(month)}&label_ids=${encodeURIComponent(label.id)}`,
+            )}
+          >
+            {label.name}{label.archived ? ' · Archived' : ''}
+          </a>
+        {/each}
+      </div>
+    </details>
+  {/if}
   <a class="view-all" href={resolve(`/insights?month=${report.month}`)}>
-    Explore insights <span aria-hidden="true">→</span>
+    Explore Trends <span aria-hidden="true">→</span>
   </a>
   <p class="data-note">
     Figures include all entries dated in the displayed month, including future-dated entries.
@@ -202,8 +225,7 @@
 
   <section class="ledger" aria-labelledby="latest-heading">
     <div class="section-heading">
-      <h2 id="latest-heading">Latest entries</h2>
-      <span class="muted">Across all dates</span>
+      <h2 id="latest-heading">Latest entries · all dates</h2>
     </div>
     {#if !report.latest.length}<div class="empty-state">
         <h3>{copy.firstEntry}</h3>
@@ -240,6 +262,25 @@
 {/if}
 
 <style>
+  .label-spending {
+    margin-top: 1rem;
+  }
+  .label-spending summary {
+    cursor: pointer;
+    min-height: 44px;
+    font-weight: 600;
+    align-content: center;
+  }
+  .label-spending div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .label-spending a {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
   .month-toolbar {
     display: flex;
     flex-wrap: wrap;

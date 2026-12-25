@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chooseMonth } from '../dashboard/month-navigation.ts';
   import { onMount, tick } from 'svelte';
   import { api, ApiError, type DashboardData } from '#lib/api.ts';
   import { localDate, money } from '#lib/money.ts';
@@ -17,7 +18,7 @@
   let expanded = $state<string | null>(null);
   let budgetHeading: HTMLHeadingElement;
   async function selectBudgetMonth(value: string) {
-    month = value;
+    month = chooseMonth(value);
     splitMonth = value;
     expanded = value;
     await tick();
@@ -74,7 +75,7 @@
             onchange={(event) => {
               const year = Number(event.currentTarget.value);
               if (Number.isInteger(year) && year >= 1 && year <= 9999) {
-                month = `${String(year).padStart(4, '0')}${month.slice(4)}`;
+                month = chooseMonth(`${String(year).padStart(4, '0')}${month.slice(4)}`);
                 splitMonth = month;
               } else event.currentTarget.value = String(Number(month.slice(0, 4)));
             }}
@@ -108,7 +109,7 @@
           {onunauthorized}
           bind:expanded
           onselect={(value) => {
-            month = value;
+            month = chooseMonth(value);
             splitMonth = value;
           }}
         />
@@ -117,7 +118,7 @@
     {#snippet monthlySplits()}
       <ExpenseSplits
         month={splitMonth}
-        onmonthchange={(value) => (splitMonth = value)}
+        onmonthchange={(value) => (splitMonth = chooseMonth(value))}
         {refresh}
         {onunauthorized}
         colorKeys={['uncategorized', ...catalog.categories.map((c) => c.id).sort()]}

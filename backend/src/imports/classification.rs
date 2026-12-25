@@ -9,6 +9,8 @@ use sqlx::SqliteConnection;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Draft {
+    #[serde(default)]
+    pub(super) mark_transfer: bool,
     pub(super) category_id: Option<String>,
     #[serde(default)]
     pub(super) label_ids: Vec<String>,
@@ -82,6 +84,14 @@ pub(super) async fn validate(
         {
             return Err(AppError::invalid(
                 "Classification drafts apply only to additions. Match existing entries without changing their classification.",
+            ));
+        }
+        if draft.mark_transfer
+            && row.status != "known"
+            && (input.rules_revision.is_none() || !row.rule_suggestions.mark_transfer)
+        {
+            return Err(AppError::invalid(
+                "This transfer suggestion changed. Review the import again.",
             ));
         }
         if input.rules_revision.is_some()

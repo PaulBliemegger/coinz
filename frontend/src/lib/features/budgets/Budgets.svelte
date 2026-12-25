@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chooseMonth } from '../dashboard/month-navigation.ts';
   import { symbol } from '#lib/regional.ts';
   import DateField from '#lib/components/DateField.svelte';
   import { api, ApiError } from '#lib/api.ts';
@@ -7,7 +8,7 @@
   import { beforeNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import BudgetVariance from './BudgetVariance.svelte';
-  import { readBudgetDraft, retainBudgetDraft } from './draft.ts';
+  import { nextIncomeKey, readBudgetDraft, retainBudgetDraft } from './draft.ts';
   import { adjacentMonth } from '../ledger/period.ts';
   import MonthPicker from '../dashboard/MonthPicker.svelte';
   import { budgetEntriesPath } from './entry-link.ts';
@@ -28,15 +29,16 @@
   let saving = $state(false);
   let dirty = $state(false);
   let editingIncome = $state(false);
-  let editingAllocation = $state(false);
-  let editing = $derived(editingIncome || editingAllocation);
+  let editingSavings = $state(false);
+  let editingCategories = $state(false);
+  let editing = $derived(editingIncome || editingSavings || editingCategories);
   function openEditors() {
     editingIncome = true;
-    editingAllocation = true;
+    editingSavings = editingCategories = true;
   }
   function closeEditors() {
     editingIncome = false;
-    editingAllocation = false;
+    editingSavings = editingCategories = false;
   }
   let initialized = $state(false);
   let revision = 0;
@@ -60,7 +62,7 @@
     const retained = readBudgetDraft(owner);
     const requested = new URLSearchParams(window.location.search).get('month');
     if (retained) {
-      month = retained.month;
+      month = chooseMonth(retained.month);
       asOf = retained.asOf;
       revision = retained.revision;
       savings = retained.savings;
@@ -119,7 +121,7 @@
       amount: c.budget_cents === null ? '' : amountInput(c.budget_cents),
     }));
     income = next.income.map((i) => ({
-      key: crypto.randomUUID(),
+      key: nextIncomeKey(),
       id: copying ? null : i.id,
       name: i.name,
       amount: amountInput(i.planned_cents),
@@ -256,7 +258,7 @@
         dirty = false;
         closeEditors();
         retainBudgetDraft(owner, null);
-        month = value;
+        month = chooseMonth(value);
         notice = '';
         copyNotice = '';
         copyMonth = '';
@@ -368,13 +370,14 @@
             >
               Edit income
             </button>{/if}
-          {#if editingIncome}<button
+          {#if editingIncome || !income.length}<button
               type="button"
               class="button"
               disabled={income.length >= 100}
               aria-label="Add expected income"
               onclick={async () => {
-                const key = crypto.randomUUID();
+                editingIncome = true;
+                const key = nextIncomeKey();
                 income = [
                   ...income,
                   {
@@ -454,7 +457,7 @@
                     {:else}
                       <span>Receipt unavailable through {dateLabel(asOf)}</span>
                     {/if}
-                    {#if editingIncome}<button
+                    {#if editingIncome || !income.length}<button
                         type="button"
                         class="button quiet"
                         aria-label={receipt
@@ -514,10 +517,10 @@
       <section aria-labelledby="budget-savings-heading" class="savings-section">
         <div class="section-heading">
           <h2 id="budget-savings-heading">Set aside for savings</h2>
-          {#if !editingAllocation}<button
+          {#if !editingSavings}<button
               type="button"
               class="button"
-              onclick={() => (editingAllocation = true)}
+              onclick={() => (editingSavings = true)}
             >
               Edit savings
             </button>{/if}
@@ -526,7 +529,7 @@
           Reserve part of this month's income before allocating spending targets. Moving money
           between your own accounts is a transfer.
         </p>
-        {#if editingAllocation}
+        {#if editingSavings}
           <label class="savings-input">
             Savings amount ({symbol()})<input
               inputmode="decimal"
@@ -535,69 +538,14 @@
             />
           </label>
         {:else}<strong>{money(plan.savings_cents)} reserved</strong>{/if}
-        <div class="allocation-total">
-          {#if !plan.income.length}<strong>Expected income not set</strong>
-          {:else if plan.unallocated_cents.startsWith('-')}
-            <strong>
-              {money(plan.unallocated_cents.slice(1))} more allocated than expected income
-            </strong>
-          {:else}<strong>{money(plan.unallocated_cents)} left to allocate</strong>{/if}
-        </div>
-        <p class="muted">
-          {money(plan.planned_income_cents)} expected income − {money(plan.budget_total_cents)} category
-          targets − {money(plan.savings_cents)} savings. These amounts use the saved plan{dirty
-            ? ' and update after saving'
-            : ''}.
-        </p>
-        <div class="budget-cards" aria-label="Income after spending and savings">
-          <div>
-            <span>After recorded spending and savings</span><strong>
-              {money(plan.from_recorded_cents)}
-            </strong>
-          </div>
-          <div>
-            <span>Including income still expected</span><strong>
-              {money(plan.including_pending_cents)}
-            </strong>
-          </div>
-        </div>
-        <p class="muted">
-          Saved plan and recorded entries through {dateLabel(asOf)}. Recorded income {money(
-            plan.recorded_income_cents,
-          )}
-          − recorded spending {money(plan.spending_cents)} − savings {money(plan.savings_cents)}.
-          The second figure includes {money(plan.pending_income_cents)} still expected. These figures
-          describe recorded activity and planning assumptions.
-        </p>
       </section>
-      <div class="saved-summary" aria-label="Saved budget summary">
-        <div>
-          <small>Spending in budgeted categories</small>
-          {#if plan.categories.some((row) => row.budget_cents !== null)}
-            <BudgetVariance remaining={plan.budget_remaining_cents} {month} />
-            <span>
-              {money(plan.targeted_spending_cents)} recorded · {money(plan.budget_total_cents)} target
-            </span>
-          {:else}<strong>No targets set</strong>{/if}
-        </div>
-        <div>
-          <small>Spending without a target</small><strong>
-            {money(plan.unbudgeted_spending_cents)}
-          </strong>
-        </div>
-      </div>
-      <p class="muted">
-        Saved plan and recorded entries through {dateLabel(asOf)}.{dirty
-          ? ' Save your changes to update these comparisons.'
-          : ''}
-      </p>
       <section aria-labelledby="budget-categories-heading">
         <div class="section-heading">
-          <h2 id="budget-categories-heading">Category budgets</h2>
-          {#if !editingAllocation}<button
+          <h2 id="budget-categories-heading">Category targets</h2>
+          {#if !editingCategories}<button
               type="button"
               class="button"
-              onclick={() => (editingAllocation = true)}
+              onclick={() => (editingCategories = true)}
             >
               Edit categories
             </button>{/if}
@@ -612,7 +560,7 @@
             {#if entry}<div class="budget-category-row">
                 <strong>{row.category.name}{row.category.archived ? ' · Archived' : ''}</strong>
                 <div>
-                  {#if editingAllocation}
+                  {#if editingCategories}
                     <label>
                       Target ({symbol()})<input
                         aria-label={`${row.category.name} budget (${symbol()})`}
@@ -648,6 +596,59 @@
           {/each}
         </div>
       </section>
+      <div class="plan-comparison">
+        <h2>{editing ? 'Saved plan' : 'Plan'} · {monthLabel(month)}</h2>
+        <div class="allocation-total">
+          {#if !plan.income.length}<strong>Expected income not set</strong>
+          {:else if plan.unallocated_cents.startsWith('-')}
+            <strong>
+              {money(plan.unallocated_cents.slice(1))} more allocated than expected income
+            </strong>
+          {:else}<strong>{money(plan.unallocated_cents)} left to allocate</strong>{/if}
+        </div>
+        <p class="muted">
+          {money(plan.planned_income_cents)} expected income − {money(plan.budget_total_cents)} category
+          targets − {money(plan.savings_cents)} savings. These amounts use the saved plan{dirty
+            ? ' and update after saving'
+            : ''}.
+        </p>
+        <h3>Recorded through {dateLabel(asOf)}</h3>
+        <div class="budget-cards" aria-label="Income after spending and savings">
+          <div>
+            <span>After recorded spending and savings</span><strong>
+              {money(plan.from_recorded_cents)}
+            </strong>
+          </div>
+          <div>
+            <span>Including income still expected</span><strong>
+              {money(plan.including_pending_cents)}
+            </strong>
+          </div>
+        </div>
+        <p class="muted">
+          Recorded income {money(plan.recorded_income_cents)}
+          − recorded spending {money(plan.spending_cents)} − savings {money(plan.savings_cents)}.
+          Pending income adds {money(plan.pending_income_cents)} to the second figure.
+        </p>
+
+        <div class="saved-summary" aria-label="Saved budget summary">
+          <div>
+            <small>Spending in budgeted categories</small>
+            {#if plan.categories.some((row) => row.budget_cents !== null)}
+              <BudgetVariance remaining={plan.budget_remaining_cents} {month} />
+              <span>
+                {money(plan.targeted_spending_cents)} recorded · {money(plan.budget_total_cents)} target
+              </span>
+            {:else}<strong>No targets set</strong>{/if}
+          </div>
+          <div>
+            <small>Spending without a target</small><strong>
+              {money(plan.unbudgeted_spending_cents)}
+            </strong>
+          </div>
+        </div>
+        {#if dirty}<p class="muted">Save your changes to update these comparisons.</p>{/if}
+      </div>
       {#if editing}{@render actions()}{/if}
     </fieldset>
   </form>
@@ -766,11 +767,19 @@
     display: block;
     font-size: 1.3rem;
   }
-  .savings-section {
+  .budget-form > section,
+  .plan-comparison {
     background: var(--paper);
     padding: 1rem;
     border: 1px solid var(--line);
     border-radius: 0.65rem;
+  }
+  .budget-form .section-heading {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .plan-comparison h3 {
+    margin-top: 1rem;
   }
   .copy-plan :global(.overview-picker) {
     margin: 0;

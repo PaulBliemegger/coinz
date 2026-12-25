@@ -16,7 +16,9 @@
         : `${plan.matched_rules.length} matching rules`}{confirmed ? ' · Your category kept' : ''}
     </summary>
     {#each plan.matched_rules as rule (rule.id)}<p>
-        {rule.name}: description {operatorNames[rule.operator]} “{rule.pattern}”{rule.category_id
+        {rule.name}: description {operatorNames[rule.operator]} “{rule.pattern}”{rule.mark_transfer
+          ? ' → Internal transfer'
+          : ''}{rule.category_id
           ? ` → ${catalog.categories.find((c) => c.id === rule.category_id)?.name ?? 'Category unavailable'}`
           : ''}.
       </p>{/each}

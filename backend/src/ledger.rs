@@ -262,7 +262,8 @@ pub(crate) async fn check_revisions(
     owner: &str,
     ids: &[String],
     headers: &axum::http::HeaderMap,
-) -> Result<()> {
+) -> Result<Vec<i64>> {
+    let mut checked = Vec::with_capacity(ids.len());
     let revisions = headers
         .get("x-coinz-revisions")
         .and_then(|header| {
@@ -277,6 +278,7 @@ pub(crate) async fn check_revisions(
                 .fetch_optional(&mut *conn)
                 .await?
                 .ok_or_else(AppError::not_found)?;
+        checked.push(current);
         if revisions.get(id) != Some(&current) {
             return Err(AppError::new(
                 StatusCode::CONFLICT,
@@ -284,7 +286,7 @@ pub(crate) async fn check_revisions(
             ));
         }
     }
-    Ok(())
+    Ok(checked)
 }
 
 pub async fn update_transaction(

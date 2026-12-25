@@ -50,7 +50,8 @@ const TABLES: &[Table] = tables![
         category_id,
         enabled,
         revision,
-        pause_reason
+        pause_reason,
+        mark_transfer
     ),
     label_rule_labels(rule_id, label_id),
     budget_months(month, savings_cents, revision),
@@ -252,7 +253,7 @@ fn validate(table: &Table, row: &Record) -> Result<()> {
                     return Err(invalid());
                 }
             }
-            "is_transfer" | "enabled" | "archived" | "complete" | "deferred"
+            "is_transfer" | "mark_transfer" | "enabled" | "archived" | "complete" | "deferred"
                 if !matches!(value, "0" | "1") =>
             {
                 return Err(invalid());
@@ -289,6 +290,17 @@ fn target(table: &'static str, field: &str) -> Option<&'static str> {
     })
 }
 impl Backup {
+    pub(super) fn with_legacy_defaults(mut self) -> Self {
+        if let Some(rules) = self.data.0.get_mut("label_rules") {
+            for rule in rules {
+                rule.0
+                    .entry("mark_transfer".into())
+                    .or_insert_with(|| Some("0".into()));
+            }
+        }
+        self
+    }
+
     fn ids(&self) -> Result<Ids<'_>> {
         if self.format != "coinz-backup" || self.version != 1 {
             return Err(AppError::invalid(

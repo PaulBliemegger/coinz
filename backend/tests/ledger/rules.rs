@@ -652,3 +652,165 @@ async fn archiving_rule_targets_pauses_without_resuming_on_restore() {
         json!([])
     );
 }
+
+#[tokio::test]
+async fn source_specific_transfer_review_accepts_only_explicit_additions_and_preserves_classification()
+ {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let source = alice.source("Card").await;
+    let category = classification_item(&mut alice, "category", "Trips").await;
+    let definition = json!({"name":"Holiday","operator":"contains","pattern":"Holiday Space","source_id":source,"category_id":category,"mark_transfer":true,"enabled":true});
+    let (status, rule) = alice.call("POST", "/api/rules", Some(definition)).await;
+    assert_eq!(status, StatusCode::CREATED, "{rule}");
+    let description = json!({"description":"Move to Holiday Space"});
+    for client in [&mut alice, &mut bob] {
+        assert_eq!(
+            client
+                .call("POST", "/api/rules/suggest", Some(description.clone()))
+                .await
+                .1["mark_transfer"],
+            false
+        );
+    }
+    let csv = "date,description,amount,external_id\n2026-03-01,Move to Holiday Space,-150,a\n2026-03-02,From Holiday Space,150,b\n2026-03-03,Ordinary payment,-150,c\n2026-03-04,Interest,5,d\n";
+    let mut input = import_input(&source, csv, json!([]));
+    let preview = alice
+        .call("POST", "/api/imports/preview", Some(input.clone()))
+        .await
+        .1;
+    let suggested = &preview["rows"][0]["rule_suggestions"];
+    assert_eq!(suggested["matched_rules"][0]["mark_transfer"], true);
+    assert_eq!(suggested["mark_transfer"], true);
+    input["rules_revision"] = preview["rules_revision"].clone();
+    input["classifications"] = json!({"2":{"category_id":category,"mark_transfer":true},"3":{"category_id":category,"mark_transfer":true},"4":{"mark_transfer":true}});
+    assert_eq!(
+        alice
+            .call("POST", "/api/imports/commit", Some(input.clone()))
+            .await
+            .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    input["classifications"]
+        .as_object_mut()
+        .unwrap()
+        .remove("4");
+    let (status, receipt) = alice.call("POST", "/api/imports/commit", Some(input)).await;
+    assert_eq!(status, StatusCode::OK, "{receipt}");
+    assert_eq!(receipt["income_cents"], "500");
+    assert_eq!(receipt["spending_cents"], "15000");
+    let batch = format!(
+        "/api/imports/history/{}",
+        receipt["batch_id"].as_str().unwrap()
+    );
+    assert_eq!(alice.call("GET", &batch, None).await.1["edited"], 0);
+    assert_eq!(
+        import_ok(&mut alice, &source, csv, json!([])).await["known"],
+        4
+    );
+    let next = "date,description,amount,external_id\n2026-04-01,Move to Holiday Space,-500,e\n2026-04-02,Holiday Space,200,f\n";
+    let mut input = import_input(&source, next, json!([]));
+    input["rules_revision"] = preview["rules_revision"].clone();
+    input["classifications"] = json!({"2":{"category_id":category,"mark_transfer":false}});
+    let receipt = alice
+        .call("POST", "/api/imports/commit", Some(input))
+        .await
+        .1;
+    assert_eq!(receipt["spending_cents"], "50000");
+    assert_eq!(receipt["income_cents"], "20000");
+    let entries = alice.call("GET", "/api/entries", None).await.1;
+    assert_eq!(entries["entries"][1]["category"]["id"], category);
+    let draft = json!({"revision":0,"categories":[],"savings":"0","income":[{"name":"Receipt","amount":"200","complete":false,"transaction_ids":[entries["entries"][0]["id"]]}]});
+    assert_eq!(
+        alice
+            .call("PUT", "/api/budgets/2026-04", Some(draft))
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let apply = format!("/api/rules/{}/apply", rule["id"].as_str().unwrap());
+    let path = format!("{apply}-preview");
+    assert_eq!(bob.call("GET", &path, None).await.0, StatusCode::NOT_FOUND);
+    let review = alice.call("GET", &path, None).await.1;
+    assert_eq!(review["affected_entries"], 1, "{review}");
+    assert_eq!(review["transfers"]["already_correct"], 2);
+    assert_eq!(review["transfers"]["blocked"], 1);
+    assert_eq!(review["transfers"]["spending_delta_cents"], "-50000");
+    classify(
+        &mut alice,
+        json!({"ids":[entries["entries"][1]["id"]],"action":"set_category","category_id":null}),
+    )
+    .await;
+    assert_eq!(
+        alice
+            .call("POST", &apply, Some(json!({"token":review["token"]})))
+            .await
+            .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let review = alice.call("GET", &path, None).await.1;
+    assert_eq!(
+        alice
+            .call("POST", &apply, Some(json!({"token":review["token"]})))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let entries = alice.call("GET", "/api/entries", None).await.1;
+    assert_eq!(entries["entries"][0]["is_transfer"], false);
+    assert_eq!(entries["entries"][1]["is_transfer"], true);
+    assert_eq!(entries["entries"][1]["category"]["id"], category);
+    assert_eq!(
+        import_ok(&mut alice, &source, next, json!([])).await["known"],
+        2
+    );
+}
+
+#[tokio::test]
+async fn transfer_only_rule_survives_settings_and_account_restore_with_legacy_defaults() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let definition = json!({"name":"My transfers","operator":"contains","pattern":"Holiday Space","mark_transfer":true,"enabled":true});
+    assert_eq!(
+        alice.call("POST", "/api/rules", Some(definition)).await.0,
+        StatusCode::CREATED
+    );
+    let settings = alice
+        .call("GET", "/api/exports/settings.json", None)
+        .await
+        .1;
+    assert_eq!(
+        bob.call("POST", "/api/settings/restore/commit", Some(settings))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        bob.call("GET", "/api/rules", None).await.1["rules"][0]["mark_transfer"],
+        true
+    );
+    let mut file = backup::export(&mut alice).await;
+    let input = backup::preview(&mut bob, &file).await;
+    assert_eq!(
+        bob.call("POST", "/api/backup/restore", Some(input)).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        bob.call("GET", "/api/rules", None).await.1["rules"][0]["mark_transfer"],
+        true
+    );
+    let old = &mut file["data"]["label_rules"][0];
+    old.as_object_mut().unwrap().remove("mark_transfer");
+    old["enabled"] = json!("0");
+    let input = backup::preview(&mut bob, &file).await;
+    assert_eq!(
+        bob.call("POST", "/api/backup/restore", Some(input)).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        bob.call("GET", "/api/rules", None).await.1["rules"][0]["mark_transfer"],
+        false
+    );
+}

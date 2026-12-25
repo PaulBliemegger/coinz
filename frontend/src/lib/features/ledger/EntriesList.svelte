@@ -5,6 +5,8 @@
     ClassificationCatalog,
     ClassificationChange,
   } from '#lib/features/classification/types.ts';
+  import TransferReview from './TransferReview.svelte';
+  let transferAction = $state<boolean | null>(null);
   import EntryRow from './EntryRow.svelte';
   let {
     entries,
@@ -77,6 +79,7 @@
 
   $effect(() => {
     void refresh;
+    transferAction = null;
     deleteDialog?.close();
     classificationDialog?.close();
     selected = [];
@@ -243,6 +246,12 @@
               {action.label}
             </button>
           {/each}
+          <button class="button quiet" disabled={busy} onclick={() => (transferAction = true)}>
+            Mark as internal transfer
+          </button>
+          <button class="button quiet" disabled={busy} onclick={() => (transferAction = false)}>
+            Remove transfer status
+          </button>
           {#if ruleEntry}
             <button
               type="button"
@@ -272,6 +281,23 @@
   </ul>
 </div>
 
+{#if transferAction !== null}
+  <TransferReview
+    mark={transferAction}
+    entries={selectedEntries}
+    onclose={() => (transferAction = null)}
+    onsaved={async () => {
+      transferAction = null;
+      selected = [];
+      busy = true;
+      try {
+        await onchanged('Transfer status updated.', 'select-displayed-entries');
+      } finally {
+        busy = false;
+      }
+    }}
+  />
+{/if}
 <dialog
   bind:this={deleteDialog}
   id="delete-confirmation"
@@ -450,11 +476,15 @@
     .selection-actions {
       flex-basis: 100%;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
-      gap: 0;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.25rem;
+      margin-block: 0.25rem 0.5rem;
     }
     .selection-actions .button {
-      padding-inline: 0.15rem;
+      padding: 0.35rem 0.15rem;
+      border-radius: 0.4rem;
+      border-color: var(--line);
+      background: var(--paper);
       white-space: normal;
       text-align: center;
     }

@@ -119,6 +119,16 @@ async fn refunds_follow_the_purchase_category_in_the_month_received_and_keep_lin
         patch(&mut alice, &other, link(&buy)).await,
         StatusCode::NO_CONTENT
     );
+    let impact = alice
+        .call(
+            "POST",
+            PREVIEW,
+            Some(json!({"ids":[buy,refund,other],"is_transfer":true})),
+        )
+        .await
+        .1;
+    assert_eq!(impact["blocked"], 3);
+    assert_eq!(impact["affected_entries"], 0);
     let category = classification_item(&mut alice, "category", "Clothing").await;
     classify(
         &mut alice,
@@ -220,4 +230,108 @@ async fn refunds_follow_the_purchase_category_in_the_month_received_and_keep_lin
             .0,
         StatusCode::NO_CONTENT
     );
+}
+
+const PREVIEW: &str = "/api/transactions/transfer-preview";
+const APPLY: &str = "/api/transactions/transfer";
+
+async fn transfer(client: &mut Client, mut input: Value) -> Value {
+    let (status, preview) = client.call("POST", PREVIEW, Some(input.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    input["token"] = preview["token"].clone();
+    assert_eq!(
+        client.call("POST", APPLY, Some(input)).await.0,
+        StatusCode::NO_CONTENT
+    );
+    preview
+}
+
+#[tokio::test]
+async fn monthly_import_bulk_transfers_preserve_recorded_plan_and_bank_evidence() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let source = alice.source("Card").await;
+    let csv = "date,description,amount,external_id\n2026-03-01,Salary,3000,a\n2026-03-02,Interest,5,b\n2026-03-03,Rent,-1000,c\n2026-03-04,Groceries,-200,d\n2026-03-05,Transfer,-150,e\n2026-03-06,Transfer,150,f\n2026-03-07,Savings,-500,g\n";
+    let import = import_ok(&mut alice, &source, csv, json!([])).await;
+    let ledger = "/api/entries?start=2026-03-01&end=2026-03-31";
+    let rows = alice.call("GET", ledger, None).await.1;
+    let id = |i: usize| rows["entries"][i]["id"].clone();
+    let groceries = classification_item(&mut alice, "category", "Food").await;
+    classify(
+        &mut alice,
+        json!({"ids":[id(3)],"action":"set_category","category_id":groceries}),
+    )
+    .await;
+    let draft = json!({"revision":0,"categories":[],"savings":"500","income":[{"name":"Job","amount":"3000","complete":false,"transaction_ids":[id(6)]}]});
+    assert_eq!(
+        alice
+            .call("PUT", "/api/budgets/2026-03", Some(draft))
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let mut input = json!({"ids":[id(0),id(1),id(2),id(6)],"is_transfer":true});
+    assert_eq!(
+        bob.call("POST", PREVIEW, Some(input.clone())).await.0,
+        StatusCode::NOT_FOUND
+    );
+    let provenance = format!("/api/transactions/{}/provenance", id(0).as_str().unwrap());
+    let original = alice.call("GET", &provenance, None).await.1;
+    assert_eq!(original.as_array().unwrap().len(), 1);
+    let before = alice.call("POST", PREVIEW, Some(input.clone())).await.1;
+    assert_eq!(before["affected_entries"], 3);
+    assert_eq!(before["blocked"], 1);
+    assert_eq!(before["income_delta_cents"], "-15000");
+    assert_eq!(before["spending_delta_cents"], "-65000");
+    assert_eq!(before["net_delta_cents"], "50000");
+    input["token"] = before["token"].clone();
+    assert_eq!(
+        patch(
+            &mut alice,
+            id(2).as_str().unwrap(),
+            json!({"field":"transfer","value":true})
+        )
+        .await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        alice.call("POST", APPLY, Some(input.clone())).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        alice.call("GET", ledger, None).await.1["entries"][0]["is_transfer"],
+        false
+    );
+    let impact = transfer(&mut alice, input).await;
+    assert_eq!(impact["already_correct"], 1);
+    assert_eq!(impact["affected_entries"], 2);
+    let plan = alice
+        .call("GET", "/api/budgets/2026-03?as_of=2026-03-31", None)
+        .await
+        .1;
+    assert_eq!(alice.call("GET", &provenance, None).await.1, original);
+    assert_eq!(plan["recorded_income_cents"], "300500");
+    assert_eq!(plan["spending_cents"], "120000");
+    assert_eq!(plan["from_recorded_cents"], "130500");
+    assert_eq!(plan["pending_income_cents"], "0");
+    for (mark, spending) in [(true, "100000"), (false, "120000")] {
+        transfer(&mut alice, json!({"ids":[id(3)],"is_transfer":mark})).await;
+        let result = alice.call("GET", ledger, None).await.1;
+        assert_eq!(result["totals"]["spending_cents"], spending);
+        assert_eq!(result["entries"][3]["category"]["id"], groceries);
+    }
+    assert_eq!(
+        import_ok(&mut alice, &source, csv, json!([])).await["known"],
+        7
+    );
+    let result = alice.call("GET", ledger, None).await.1;
+    assert_eq!(result["entries"].as_array().unwrap().len(), 7);
+    assert_eq!(result["totals"]["income_cents"], "300500");
+    assert_eq!(result["totals"]["net_cents"], "180500");
+    let history = format!(
+        "/api/imports/history/{}",
+        import["batch_id"].as_str().unwrap()
+    );
+    assert_eq!(alice.call("GET", &history, None).await.1["edited"], 5);
 }

@@ -284,3 +284,17 @@ All local relationship IDs are remapped to new owned IDs. The schema stages
 expected-income portable receipt references until CSV restoration reconnects them
 inside its existing transaction. Outstanding receipts survive re-export and block
 budget edits; reports expose their count rather than presenting a complete restore.
+
+### Count shared purchases once in label reports
+
+A purchase can carry several labels. Use the existing [Ledger filter](specs/reporting.md#entries)
+and its all-page spending total for a monthly label view. A union counts each
+transaction once. Separate label totals cannot form slices of a spending chart.
+
+### Confirm transfer suggestions separately
+
+Description rules can match purchases as well as movements between owned accounts.
+Excluding a transaction changes gross figures even when opposite legs cancel.
+[Transfer rules](specs/labeling-rules.md#applying-to-existing-history) therefore need
+an explicit choice during import or a separate historical confirmation. Both bulk
+paths use the same eligibility checks and recompute impact under the write lock.

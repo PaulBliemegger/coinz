@@ -521,3 +521,53 @@ async fn category_spending_preserves_cents_above_javascript_integer_precision() 
         "100.0"
     );
 }
+
+#[tokio::test]
+async fn monthly_cutoff_and_overlapping_label_drills_reconcile() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let travel = classification_item(&mut alice, "label", "Travel").await;
+    let dining = classification_item(&mut alice, "label", "Dining").await;
+    let shared = alice.entry(None, "2026-12-10", "30", "expense").await;
+    let late = alice.entry(None, "2026-12-28", "40", "expense").await;
+    classify(
+        &mut alice,
+        json!({"ids":[shared],"action":"add_labels","label_ids":[travel,dining]}),
+    )
+    .await;
+    classify(
+        &mut alice,
+        json!({"ids":[late],"action":"add_labels","label_ids":[travel]}),
+    )
+    .await;
+    for (day, total) in [(25, "3000"), (31, "7000")] {
+        let (_, plan) = alice
+            .call(
+                "GET",
+                &format!("/api/budgets/2026-12?as_of=2026-12-{day}"),
+                None,
+            )
+            .await;
+        assert_eq!(plan["spending_cents"], total);
+    }
+    let (_, overview) = alice
+        .call("GET", "/api/dashboard?month=2026-12", None)
+        .await;
+    assert_eq!(overview["monthly"]["spending_cents"], "7000");
+    for (ids, page, expected) in [
+        (dining.clone(), 1, "3000"),
+        (travel.clone(), 1, "7000"),
+        (format!("{travel},{dining}"), 2, "7000"),
+    ] {
+        let (_,ledger)=alice.call("GET",&format!("/api/entries?start=2026-12-01&end=2026-12-31&entry_type=spending&label_ids={ids}&label_match=any&page_size=1&page={page}"),None).await;
+        assert_eq!(ledger["totals"]["spending_cents"], expected);
+        assert_eq!(
+            ledger["entries"][0]["amount_cents"],
+            if page == 2 || ids == dining {
+                "-3000"
+            } else {
+                "-4000"
+            }
+        );
+    }
+}

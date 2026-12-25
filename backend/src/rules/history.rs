@@ -2,6 +2,7 @@ use super::{Definition, Rule, snapshot, validate};
 use crate::{
     AppState, auth, classification,
     error::{AppError, Result},
+    transfers::{self, Eligibility, Impact},
 };
 use axum::{
     Json,
@@ -34,6 +35,7 @@ pub(super) async fn recorded_entries(
     conn: &mut SqliteConnection,
     owner: &str,
     source_id: Option<&str>,
+    include_refunds: bool,
 ) -> Result<Vec<RecordedEntry>> {
     Ok(sqlx::query_as(
         "SELECT t.id,t.date,t.description,CAST(t.amount_cents AS TEXT) AS amount_cents,t.revision,
@@ -41,16 +43,14 @@ pub(super) async fn recorded_entries(
          FROM ledger_activity t
          LEFT JOIN entry_categories c ON c.transaction_id=t.id AND c.user_id=t.user_id
          LEFT JOIN classifications category ON category.id=c.category_id AND category.user_id=t.user_id
-         WHERE t.user_id=?1 AND t.purchase_id IS NULL AND (?2 IS NULL OR t.source_id=?2)
+         WHERE t.user_id=?1 AND (?3 OR t.purchase_id IS NULL) AND (?2 IS NULL OR t.source_id=?2)
          ORDER BY t.date DESC,t.id",
     )
     .bind(owner)
     .bind(source_id)
+    .bind(include_refunds)
     .fetch_all(conn)
     .await?)
-}
-async fn examples(conn: &mut SqliteConnection, owner: &str) -> Result<Vec<Example>> {
-    Ok(sqlx::query_as("SELECT id,date,description,CAST(amount_cents AS TEXT) AS amount_cents,revision FROM ledger_activity WHERE user_id=? AND purchase_id IS NULL ORDER BY date DESC,id").bind(owner).fetch_all(conn).await?)
 }
 #[derive(Serialize)]
 pub struct Preview {
@@ -67,7 +67,13 @@ pub async fn preview_definition(
     let user = auth::user(&session, &state.pool).await?;
     let mut tx = state.pool.begin().await?;
     let (_, pattern) = validate(&mut tx, &user.id, &input).await?;
-    let entries = recorded_entries(&mut tx, &user.id, input.source_id.as_deref()).await?;
+    let entries = recorded_entries(
+        &mut tx,
+        &user.id,
+        input.source_id.as_deref(),
+        input.mark_transfer,
+    )
+    .await?;
     let matches: Vec<_> = entries
         .iter()
         .filter(|entry| input.operator.matches(&pattern, &entry.example.description))
@@ -95,36 +101,60 @@ pub async fn preview_definition(
 }
 #[derive(Serialize)]
 pub struct Change {
+    mark_transfer: bool,
     entry: Example,
     category_id: Option<String>,
     label_ids: Vec<String>,
 }
 #[derive(Serialize)]
 pub struct ApplyPreview {
+    transfers: Impact,
     affected_entries: usize,
     token: String,
     examples: Vec<Change>,
 }
-async fn changes(conn: &mut SqliteConnection, owner: &str, rule: &Rule) -> Result<Vec<Change>> {
+#[derive(Default, Serialize)]
+struct Review {
+    transfers: Impact,
+    changes: Vec<Change>,
+    // Bind blocked and already-correct matches to the same preview as eligible entries.
+    matches: Vec<(String, i64)>,
+}
+
+async fn changes(conn: &mut SqliteConnection, owner: &str, rule: &Rule) -> Result<Review> {
     if !rule.enabled {
         return Err(AppError::invalid(
             "Enable this rule before applying it to history.",
         ));
     }
-    let mut result = Vec::new();
-    for entry in examples(conn, owner).await? {
-        let source: Option<String> =
-            sqlx::query_scalar("SELECT source_id FROM transactions WHERE user_id=? AND id=?")
-                .bind(owner)
-                .bind(&entry.id)
-                .fetch_one(&mut *conn)
-                .await?;
-        if !rule.matches(&entry.description, source.as_deref()) {
+    let mut result = Review::default();
+    let entries =
+        recorded_entries(conn, owner, rule.source_id.as_deref(), rule.mark_transfer).await?;
+    for recorded in entries {
+        let entry = recorded.example;
+        if !rule.matches(&entry.description, recorded.source_id.as_deref()) {
             continue;
         }
-        let category = classification::entry_category(conn, owner, &entry.id).await?;
-        let labels = classification::entry_labels(conn, owner, &entry.id).await?;
-        let category_id = if category.is_none() {
+        let mark_transfer = if rule.mark_transfer {
+            result.matches.push((entry.id.clone(), entry.revision));
+            match result
+                .transfers
+                .assess(conn, owner, &entry.id, true)
+                .await?
+            {
+                Eligibility::Blocked => continue,
+                Eligibility::AlreadyCorrect => false,
+                Eligibility::Change => true,
+            }
+        } else {
+            false
+        };
+        let labels = if rule.label_ids.is_empty() {
+            Vec::new()
+        } else {
+            classification::entry_labels(conn, owner, &entry.id).await?
+        };
+        let category_id = if recorded.category_id.is_none() {
             rule.category_id.clone()
         } else {
             None
@@ -135,8 +165,9 @@ async fn changes(conn: &mut SqliteConnection, owner: &str, rule: &Rule) -> Resul
             .filter(|id| !labels.iter().any(|l| &l.id == *id))
             .cloned()
             .collect();
-        if category_id.is_some() || !label_ids.is_empty() {
-            result.push(Change {
+        if mark_transfer || category_id.is_some() || !label_ids.is_empty() {
+            result.changes.push(Change {
+                mark_transfer,
                 entry,
                 category_id,
                 label_ids,
@@ -145,11 +176,7 @@ async fn changes(conn: &mut SqliteConnection, owner: &str, rule: &Rule) -> Resul
     }
     Ok(result)
 }
-async fn review(
-    conn: &mut SqliteConnection,
-    owner: &str,
-    id: &str,
-) -> Result<(String, Vec<Change>)> {
+async fn review(conn: &mut SqliteConnection, owner: &str, id: &str) -> Result<(String, Review)> {
     let snapshot = snapshot(conn, owner).await?;
     let rule = snapshot
         .rules
@@ -157,8 +184,14 @@ async fn review(
         .find(|r| r.id == id)
         .ok_or_else(AppError::not_found)?;
     let changes = changes(conn, owner, rule).await?;
-    let bytes = serde_json::to_vec(&(snapshot.revision, rule.id.as_str(), rule.revision, &changes))
-        .map_err(AppError::internal)?;
+    let bytes = serde_json::to_vec(&(
+        owner,
+        snapshot.revision,
+        rule.id.as_str(),
+        rule.revision,
+        &changes,
+    ))
+    .map_err(AppError::internal)?;
     Ok((format!("{:x}", Sha256::digest(bytes)), changes))
 }
 pub async fn preview_apply(
@@ -170,9 +203,10 @@ pub async fn preview_apply(
     let mut tx = state.pool.begin().await?;
     let (token, changes) = review(&mut tx, &user.id, &id).await?;
     let result = ApplyPreview {
-        affected_entries: changes.len(),
+        transfers: changes.transfers,
+        affected_entries: changes.changes.len(),
         token,
-        examples: changes.into_iter().take(10).collect(),
+        examples: changes.changes.into_iter().take(10).collect(),
     };
     tx.commit().await?;
     Ok(Json(result))
@@ -196,7 +230,10 @@ pub async fn apply(
             "The rule or matching entries changed. Preview history again.",
         ));
     }
-    for change in changes {
+    for change in changes.changes {
+        if change.mark_transfer {
+            transfers::set(&mut tx, &user.id, &change.entry.id, true).await?;
+        }
         if let Some(id) = change.category_id {
             classification::set_category(&mut tx, &user.id, &change.entry.id, Some(&id)).await?;
         }

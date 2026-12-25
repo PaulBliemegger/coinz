@@ -123,11 +123,11 @@
   );
 
   $effect(() => {
-    if (entry || draft.purchase || draft.transfer) return;
+    suggestions = null;
+    if (entry || draft.purchase) return;
     void refresh;
     const description = draft.description.trim();
     const source = draft.source;
-    suggestions = null;
     suggestionError = '';
     if (!description || description.length > 200) return;
     let active = true;
@@ -249,6 +249,21 @@
     }
   }
 
+  function submissionKey() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    // Older browsers may expose secure random bytes without the UUID convenience API.
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
+    return [
+      hex.slice(0, 8),
+      hex.slice(8, 12),
+      hex.slice(12, 16),
+      hex.slice(16, 20),
+      hex.slice(20),
+    ].join('-');
+  }
   async function save(event: SubmitEvent) {
     event.preventDefault();
     if ((entry && !dirty) || saving || confirming || creatingSource || classificationBusy) return;
@@ -274,7 +289,7 @@
           [entry],
         );
       } else {
-        submission ||= crypto.randomUUID();
+        submission ||= submissionKey();
         await recordTransaction(
           {
             ...seed,
@@ -406,10 +421,17 @@
       {#if suggestions?.matched_rules.length}
         <section class="rule-suggestions" aria-label="Rule suggestions">
           <RuleExplanation plan={suggestions} {catalog} confirmed={categoryManual} />
-          <button type="button" class="button quiet" onclick={acceptSuggestions}>
-            Use suggestions for untouched fields
-          </button>
-          <p class="muted">Your manual category and label choices are kept.</p>
+          {#if suggestions.mark_transfer}
+            <p>
+              Suggested internal transfer. Check Internal transfer below to exclude this entry from
+              totals and Budget.
+            </p>
+          {/if}
+          {#if suggestions.category_candidates.length || suggestions.label_ids.length}
+            <button type="button" class="button quiet" onclick={acceptSuggestions}>
+              Use suggestions for untouched fields
+            </button>
+            <p class="muted">Your manual category and label choices are kept.</p>{/if}
         </section>
       {/if}
       {#if suggestionError}<p class="muted" role="status">

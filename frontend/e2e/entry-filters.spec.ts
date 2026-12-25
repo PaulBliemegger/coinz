@@ -78,6 +78,8 @@ test('compact entry filters search, combine, clear and retain period and descrip
     amount: '999',
   });
   await page.goto('/entries');
+  if (page.viewportSize()!.width <= 760)
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
   await page.getByLabel('From', { exact: true }).fill('01.11.2026');
   await page.getByLabel('Through', { exact: true }).fill('30.11.2026');
@@ -157,5 +159,19 @@ test('compact entry filters search, combine, clear and retain period and descrip
   await expect(page.getByTestId('spending')).toHaveText('€0.00');
   await filters.getByRole('button', { name: 'Remove entry type filter' }).click();
   await expect(page.getByTestId('spending')).toHaveText('€43.00');
+  if (info.project.name === 'phone') {
+    await page.getByRole('button', { name: 'Show results' }).click();
+    await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeFocused();
+  }
+  await page.goto('/?month=2026-11');
+  await page.getByText('Spending by label · November 2026').click();
+  await page.getByRole('link', { name: 'Filter recurring', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Remove label filter Filter recurring' }),
+  ).toBeVisible();
+  await expect(page.getByTestId('spending')).toHaveText('€30.00');
+  await expect(page.getByTestId('income')).toHaveText('€0.00');
+  await page.getByRole('link', { name: 'Overview', exact: true }).click();
+  await expect(page.locator('.month-trigger').first()).toContainText('November 2026');
   expect(errors).toEqual([]);
 });

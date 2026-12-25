@@ -32,6 +32,7 @@ impl Upload {
             return Err(AppError::invalid("Choose a backup of at most 32 MiB."));
         }
         serde_json::from_str(&self.file)
+            .map(Backup::with_legacy_defaults)
             .map_err(|_| AppError::invalid("Choose a valid Coinz account backup JSON file."))
     }
 }

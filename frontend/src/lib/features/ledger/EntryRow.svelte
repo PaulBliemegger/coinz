@@ -222,21 +222,33 @@
   }
   @media (max-width: 540px) {
     .entry-row {
-      grid-template-columns: 44px minmax(0, 1fr);
+      grid-template-columns: 44px minmax(0, 1fr) minmax(0, auto);
+      gap: 0.25rem;
+      padding: 0.4rem;
     }
-    .entry-value {
-      grid-column: 2;
-      grid-row: 2;
-      justify-self: start;
+    .entry-row > .entry-value {
+      display: contents;
     }
-    .entry-value.wide {
-      grid-column: 1 / -1;
+    .entry-value .amount {
+      grid-column: 3;
+      grid-row: 1;
+      max-width: 8rem;
     }
-    .amount {
-      text-align: start;
-    }
-    .entry-classification :global(.classification-line) {
+    .entry-value.wide .amount {
+      grid-column: 2/-1;
       grid-row: 3;
+      max-width: 100%;
+    }
+    .entry-value .edit-entry {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .entry-content {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .entry-row:has(.wide) .entry-content {
+      grid-column: 2/-1;
     }
   }
 </style>

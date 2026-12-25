@@ -141,8 +141,8 @@ Profiles do not add currency conversion or make mixed-currency exports valid.
 
 ## Profile editor in Imports
 
-Imports shows the **Import profiles** card above import history. Profiles and
-management actions are visible when the page opens.
+Imports leads with history. **Saved profiles** jumps to the profile editor
+and list below the history card.
 List owned profiles with their names, primary mappings and reading presets. **New
 profile** and **Edit** open an inline form for the name, exact CSV header names
 and reading presets. Use **Add description column** to enter additional headers in
@@ -225,7 +225,7 @@ profile editor is available in the Import profiles card in Imports.
   shared by their numbered field controls, header badges and column highlights.
   Keep text labels and active-field outlines so colour is never the only cue.
   Use a wider desktop mapping workspace with separated reading/preview panels;
-  stack controls and panels on phones. Selecting a column configures a mapping,
+  stack compact field summaries and panels on phones. A mapped field shows a first-row example when available. Selecting a column configures a mapping,
   not an import-row selection.
 - Keep the CSV table connected with vertical column borders. Available headings
   show the mapping action for the active field. Hovering or focusing a heading highlights its

@@ -16,11 +16,14 @@ async function editPlan(page: Page) {
   const categories = page.getByRole('button', { name: 'Edit categories', exact: true });
   await income.click();
   await categories.click();
+  await expect(page.getByLabel('Savings amount (€)')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit savings', exact: true }).click();
 }
 test('budget plans reserve savings, fulfill income once and copy only planning assumptions', async ({
   page,
 }, info) => {
   const errors: string[] = [];
+  await page.addInitScript(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined }));
   page.on('pageerror', (e) => errors.push(e.message));
   await page.clock.setFixedTime(new Date(2026, 11, 12, 12));
   await page.goto('/');
@@ -100,6 +103,7 @@ test('budget plans reserve savings, fulfill income once and copy only planning a
   await page.getByLabel('Budget zero fixture budget (€)', { exact: true }).fill('0');
   await page.getByRole('button', { name: 'Add expected income', exact: true }).click();
   const income = page.locator('.expected-income-item');
+  await expect(income.nth(0).getByLabel('Income name', { exact: true })).toBeFocused();
   await income.nth(0).getByLabel('Income name', { exact: true }).fill('Salary');
   await income.nth(0).getByLabel('Expected amount (€)', { exact: true }).fill('2400');
   await income.nth(0).getByText('Choose recorded income (0 linked)', { exact: true }).click();
@@ -108,6 +112,7 @@ test('budget plans reserve savings, fulfill income once and copy only planning a
     .getByRole('checkbox', { name: /Budget salary fixture/ })
     .check();
   await page.getByRole('button', { name: 'Add expected income', exact: true }).click();
+  await expect(income.nth(1).getByLabel('Income name', { exact: true })).toBeFocused();
   await income.nth(1).getByLabel('Income name', { exact: true }).fill('Freelance');
   await income.nth(1).getByLabel('Expected amount (€)', { exact: true }).fill('200');
   await income.nth(1).getByText('Choose recorded income (0 linked)', { exact: true }).click();

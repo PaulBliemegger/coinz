@@ -198,7 +198,12 @@ New rows eligible for addition start selected. Invalid rows, conflicts, and
 rows needing a description are left out. Description eligibility and editing
 are defined in the [profile spec](import-profiles.md#description-editing).
 Select-all affects only eligible new or explicitly kept rows. Matches are
-counted separately from additions.
+counted separately from additions. The Import button counts selected transactions,
+including explicit Keep decisions. Transfer suggestions and category conflicts
+precede ordinary rows. More than 25 ordinary additions share a disclosure that
+preserves selections. With 112 ready rows, eight undecided duplicates and four
+missing descriptions, deselecting one ready row changes Import 112 transactions
+to Import 111 transactions.
 
 Selectable rows use the same round checkbox, whole-row highlight, and flip-in /
 fade-out feedback as Entries. Clicking a row's noninteractive content toggles
@@ -208,7 +213,7 @@ conflicting, or unresolved rows cannot be selected through row clicks. These
 visual controls do not change duplicate decisions or import eligibility.
 
 The workspace uses page scrolling. Selection totals, counts, and the import
-action stay together and stick to the bottom on wider screens. On phones they
+action stay together and stick to the bottom on wider screens. On phones and short viewports they
 follow the rows so they do not cover the review. Show how many rows will be left for later. Keep descriptions
 and amounts prominent, dates secondary, and record/bank IDs in expandable details.
 When every row is already imported or all rows are excluded, explain why

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { api, ApiError } from '#lib/api.ts';
-  import { money, monthLabel } from '#lib/money.ts';
+  import { dateLabel, money, monthLabel } from '#lib/money.ts';
   import { monthEnd, spendingEntriesPath } from '../dashboard/category-spending.ts';
   import BudgetVariance from './BudgetVariance.svelte';
   import type { BudgetPlan } from './types.ts';
@@ -52,6 +52,7 @@
   {:else if !plan}<p role="status">Loading monthly comparison…</p>
   {:else}
     <p class="muted">Saved targets and all entries dated in this calendar month.</p>
+    <p class="muted">Through {dateLabel(plan.as_of)}</p>
     {#if !plan.revision}<p>No saved plan for this month.</p>{/if}
     <ul class="category-comparisons">
       {#each plan.categories.filter((row) => row.budget_cents !== null || row.spending_cents !== '0') as row (row.category.id)}
