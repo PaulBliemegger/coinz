@@ -199,7 +199,8 @@ protection, including read-only POST previews/suggestions.
 
 - `GET /api/rules`: `{ revision, rules }`, including paused rules. A rule includes
   `id`, `name`, `operator`, `pattern`, nullable `source_id`/`category_id`, `label_ids`,
-  `enabled`, `revision`, and nullable `pause_reason`.
+  `mark_transfer`, `enabled`, `revision`, and nullable `pause_reason`.
+  Omitting `mark_transfer` defaults to false.
 - `POST /api/rules`: definition fields above except ID/pause reason; returns 201
   with ID. `PUT /api/rules/{id}` requires the current `revision`; returns 204.
 - `DELETE /api/rules/{id}` requires `{ revision }`; returns 204.
@@ -207,16 +208,19 @@ protection, including read-only POST previews/suggestions.
   `uncategorized_count`, and `uncategorized_examples`.
 - `POST /api/rules/suggest`: `{ description, source_id? }`; returns `revision`,
   `matched_rules` with conditions/actions, `category_id`, `category_candidates`,
-  `label_ids`, and `conflict`.
+  `label_ids`, `mark_transfer`, and `conflict`.
 - `GET /api/rules/history-suggestions`: up to six suggestions with `operator`,
   `pattern`, `source_id` (null for all), nullable `category_id`, `match_count`,
   `uncategorized_count`, `examples`, nullable `covered_by`, and
   `conflicting_rules`. Rule references contain `id` and `name`.
 - `GET /api/rules/{id}/apply-preview`: `affected_entries`, `examples`, and `token`.
+  It also returns `transfers` with affected, already correct and blocked counts
+  and signed income, spending and net deltas in cents across all dates.
   `POST /api/rules/{id}/apply` requires `{ token }`; returns 204.
 - Import preview additionally returns `rules_revision` and per-row
   `rule_suggestions`. Commit accepts optional `rules_revision`. Classification
-  drafts include optional `category_confirmed`/`labels_confirmed` markers; only
+  drafts use `mark_transfer` for explicitly accepted new additions. They also
+  include optional `category_confirmed`/`labels_confirmed` markers; only
   explicit category confirmation resolves a conflicting proposal. A category
   explicitly chosen for a suggested group includes its optional `rule_pattern`
   on each affected classification draft.

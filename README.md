@@ -22,7 +22,7 @@ The repository contains:
 - Manual income/expenses, optional sources, inline editing and filtered entries.
 - Categories, coloured labels and local description rules.
 - CSV import profiles, guided mapping, duplicate review and protected batch removal.
-- Monthly/yearly reporting, category spending and Insights charts.
+- Monthly/yearly reporting, category spending and Trends charts.
 - Monthly budgets, savings reservations and expected-income receipt matching.
 - Per-user account backup and restore, Entry CSV and versioned Settings JSON.
 - Light/dark appearance and responsive desktop/phone workflows.
@@ -48,6 +48,21 @@ like `MARKET NORTH 201` and `MARKET NORTH 202`. See the
 [synthetic example files](examples/imports/README.md) for CSV layouts and the
 [labeling rules spec](docs/specs/labeling-rules.md#import-review-and-consistency)
 for the exact grouping and rule behavior.
+
+### A monthly routine
+
+1. Try the [synthetic examples](examples/imports/README.md) first. Import the month,
+   review duplicates and missing descriptions, and accept transfer suggestions only
+   for movements between your own accounts.
+2. Open **View imported entries**. In **Ledger**, select any missed transfer legs and
+   preview **Mark as internal transfer**. Use **Remove transfer status** to undo.
+3. Check both income and spending in **Overview**. Open a category or label to see
+   its entries. Compare **Budget** at the same cutoff, link salary once, and reserve
+   savings separately. **Trends** shows the wider pattern.
+4. Wrong file? Cancel before importing, or use **Transactions → Imports → Review**
+   to inspect protected edits before removing additions. For full recovery use an
+   [account backup](docs/specs/data-portability.md#account-backup). Follow the
+   [backup and upgrade guide](docs/deployment.md#updates-and-recovery) before upgrading.
 
 ## Docker setup
 
