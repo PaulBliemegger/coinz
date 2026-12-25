@@ -83,6 +83,7 @@
     const params = new SvelteURLSearchParams(window.location.search);
     importBatch = params.get('import_batch') ?? '';
     selectedMonths = params.get('months')?.split(',').filter(Boolean) ?? [];
+    labelIds = params.get('label_ids')?.split(',').filter(Boolean) ?? [];
     categoryIds = params.get('category_ids')?.split(',').filter(Boolean) ?? [];
     uncategorized = params.get('uncategorized') === 'true';
     const requestedType = params.get('entry_type');

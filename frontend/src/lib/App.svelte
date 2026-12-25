@@ -60,6 +60,8 @@
   }: {
     view: 'home' | 'insights' | 'budgets' | 'entries' | 'imports' | 'organize' | 'new-import';
   } = $props();
+  import { reportMonth } from './features/dashboard/month-navigation.ts';
+  const selectedMonth = $derived(reportMonth(new URL(page.url.href)));
   const subtitle = $derived(view === 'new-import' ? '' : tagline(view));
   let refresh = $state(0);
   const transactionView = $derived(view === 'entries' || view === 'imports' || view === 'organize');
@@ -521,12 +523,16 @@
 {:else}
   <div class="app-shell">
     <header class="topbar">
-      <a href={resolve('/')} class="wordmark" aria-label="coinz home">
+      <a
+        href={resolve(selectedMonth ? `/?month=${selectedMonth}` : '/')}
+        class="wordmark"
+        aria-label="coinz home"
+      >
         <CoinMark />coinz<span>.</span>
       </a>
       <nav class="main-nav" aria-label="Main navigation">
         <a
-          href={resolve('/')}
+          href={resolve(selectedMonth ? `/?month=${selectedMonth}` : '/')}
           aria-current={!importOpen && (view === 'home' || view === 'insights')
             ? 'page'
             : undefined}
@@ -542,7 +548,7 @@
           Transactions
         </a>
         <a
-          href={resolve('/budgets')}
+          href={resolve(selectedMonth ? `/budgets?month=${selectedMonth}` : '/budgets')}
           aria-current={view === 'budgets' && !importOpen ? 'page' : undefined}
         >
           Budget
@@ -728,9 +734,14 @@
             </div>
           {:else if view === 'home' || view === 'insights'}
             <nav class="view-switch" aria-label="Overview views">
-              <a href={resolve('/')} aria-current={view === 'home' ? 'page' : undefined}>Month</a>
               <a
-                href={resolve('/insights')}
+                href={resolve(selectedMonth ? `/?month=${selectedMonth}` : '/')}
+                aria-current={view === 'home' ? 'page' : undefined}
+              >
+                Month
+              </a>
+              <a
+                href={resolve(selectedMonth ? `/insights?month=${selectedMonth}` : '/insights')}
                 aria-current={view === 'insights' ? 'page' : undefined}
               >
                 Trends

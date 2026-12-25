@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chooseMonth } from '../dashboard/month-navigation.ts';
   import { symbol } from '#lib/regional.ts';
   import DateField from '#lib/components/DateField.svelte';
   import { api, ApiError } from '#lib/api.ts';
@@ -61,7 +62,7 @@
     const retained = readBudgetDraft(owner);
     const requested = new URLSearchParams(window.location.search).get('month');
     if (retained) {
-      month = retained.month;
+      month = chooseMonth(retained.month);
       asOf = retained.asOf;
       revision = retained.revision;
       savings = retained.savings;
@@ -257,7 +258,7 @@
         dirty = false;
         closeEditors();
         retainBudgetDraft(owner, null);
-        month = value;
+        month = chooseMonth(value);
         notice = '';
         copyNotice = '';
         copyMonth = '';

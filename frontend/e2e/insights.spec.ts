@@ -140,6 +140,7 @@ test('monthly category spending links to its records, including archived and unc
   await expect(page.getByTestId('spending')).toHaveText('€217.50');
   await expect(panel.getByRole('listitem')).toHaveCount(8);
   const planCard = page.getByRole('region', { name: 'Monthly plan' });
+  await expect(planCard).toContainText('Through 30.11.2026');
   await expect(planCard).toContainText('€50.00 over');
   await expect(planCard).toContainText('€50.00 recorded · €0.00 target');
   await expect(planCard.getByRole('link', { name: 'Edit plan', exact: true })).toHaveAttribute(
@@ -234,7 +235,7 @@ test('monthly category spending links to its records, including archived and unc
   await expect(panel.getByRole('status')).toHaveCount(0);
   await chooseMonth(page, '2026', 'November');
 
-  await page.getByRole('link', { name: 'Explore insights' }).click();
+  await page.getByRole('link', { name: 'Explore Trends' }).click();
   await expect(page).toHaveURL(/\/insights\?month=2026-11$/);
   await expect(
     page.getByRole('heading', { name: 'Follow the patterns.', exact: true }),

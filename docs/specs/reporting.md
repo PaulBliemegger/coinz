@@ -16,9 +16,7 @@ can put a long total below the ring.
 The signed-in header centers Overview, Transactions, and Budget at desktop and
 phone widths. The Overview heading holds the Month and Trends switch.
 Transactions opens Ledger. Ledger, Imports, and Organise share a switch whose
-position stays consistent across the three views. On desktop, the switch,
-Import CSV, and Add transaction sit to the right of the page heading. On phones,
-they wrap below the heading. The shell
+position stays consistent across the three views. The active tab names the workspace. Its actions wrap below the switch on phones. The shell
 remains visible during navigation, including Back and Forward, while the
 destination shows its loading state.
 
@@ -56,7 +54,7 @@ uses total recorded and expected income. Receipt matching and pending income are
 shown per expected-income item in the planner. Spending with no target
 (including Uncategorized) and planned savings appear below the comparisons.
 The panel uses the full calendar month, including future-dated records, matching
-the period of the activity summary. A missing saved plan displays No plan. An
+the period of the activity summary. A missing saved plan offers Create plan. Overview and Trends show the month-end cutoff beside the comparison. The selected month carries through report and Budget links and browser history. An
 explicit zero target participates in the comparison. Edit plan opens the
 displayed month's editor, with Budget's own Recorded through default.
 The latest entry date and latest recorded import time are separate facts. There
@@ -93,7 +91,7 @@ management and editing take place in Budget. Loading and errors hide stale month
 details and expose Retry. Changing calendar year closes an expanded month from the
 previous year.
 
-Explore insights opens Trends with Overview's selected month.
+Explore Trends opens Trends with Overview's selected month.
 Direct navigation defaults to the current calendar month. A valid `month=YYYY-MM`
 URL parameter selects that month; malformed/out-of-range parameters fall back to
 the current month. Loading/errors hide old figures; session expiry returns to login.
@@ -224,11 +222,17 @@ Entry type defaults to All, including transfers. Expenses selects purchases
 and linked refunds. Income selects ordinary credits only. Its segmented control sits beside the compact Categories and
 Labels pickers below period/search controls. It combines with period, search, categories and labels,
 resets pagination on change, and scopes both the rows and all-result totals.
-Initial URL parameters `category_ids`, `uncategorized`, and `entry_type` restore
+Initial URL parameters `label_ids`, `category_ids`, `uncategorized`, and `entry_type` restore
 the corresponding visible filters for chart drill-downs, alongside `start`/`end`.
 The API value for Expenses remains `spending`. The
 [classification spec](classification.md#filtering-and-totals) owns picker behavior
 and active-filter chips.
+
+Spending by label on Overview opens that month’s expenses in Ledger. Active
+label chips can be removed or combined. Match any counts each purchase once
+even on later pages. Labels overlap, so their separate totals are not additive.
+On phones Filters reveals period, type and classification controls. Show results
+collapses the controls. Reset restores the current month and removes inherited scope.
 
 Pages contain 25 entries. First and Last jump to the endpoints and Previous and
 Next move one page. Totals/count describe **all matching entries**, not

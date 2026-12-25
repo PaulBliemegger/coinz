@@ -28,12 +28,12 @@
   {/if}
   <dl>
     <div>
-      <dt>Income</dt>
-      {@render figure('income', totals?.income_cents)}
-    </div>
-    <div>
       <dt>Spending</dt>
       {@render figure('spending', totals?.spending_cents)}
+    </div>
+    <div>
+      <dt>Income</dt>
+      {@render figure('income', totals?.income_cents)}
     </div>
     <div>
       <dt>Net</dt>

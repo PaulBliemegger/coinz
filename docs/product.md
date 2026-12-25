@@ -59,7 +59,7 @@ and secondary. Setup is skippable; recording never depends on organization.
 filtering, import-review drafts and overlap semantics.
 [Local labeling rules](specs/labeling-rules.md) owns deterministic suggestions,
 conflicts and explicit history application. [Reporting](specs/reporting.md) defines the
-current Overview and Trends views. Label analysis remains proposed.
+current Overview and Trends views. Monthly label spending uses the filtered Ledger.
 
 ## Imports and historical data
 
