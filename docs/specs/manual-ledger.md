@@ -174,8 +174,7 @@ previous category. Labels and source remain independent.
 
 ## Direct editing, selection, and provenance
 
-Compact rows show the description, date, source, and amount. The pencil next to
-the amount opens the same dialog used to add a transaction, with the current
+Compact rows show the description, date, source, and amount. The pencil sits next to the amount on desktop and beside the classification controls on narrow phones. It opens the same dialog used to add a transaction, with the current
 values filled in. Both modes show amount and kind, description, date, category,
 labels, and an optional source disclosure. Add starts with a blank expense and
 can offer rule suggestions. Assigned archived categories and labels remain

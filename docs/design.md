@@ -61,7 +61,7 @@ support that feedback without moving the text or controls. See
 [ledger interactions](specs/manual-ledger.md#direct-editing-selection-and-provenance)
 for selection, animation, editing, and deletion rules.
 
-Home answers the quick overview question; Entries supports exploring the records.
+Overview summarizes the month. Ledger shows the records behind the figures.
 Keep the displayed period prominent and the scope of actions explicit. The
 [reporting spec](specs/reporting.md) owns dashboard layout, the centered month
 picker, filters, and pagination.
@@ -117,13 +117,12 @@ transaction and shows the three-coin mark at 16 and 32 pixels.
 The app uses one centered global navigation bar. Month and Trends switch within
 the Overview heading. Ledger keeps a direct Import CSV action beside Add
 transaction in a toolbar shared by Ledger, Imports, and Organise. The switch
-and actions sit to the right of the heading on desktop and wrap below it on
-phones. Imports shows profiles and history as separate cards. Ledger leaves
-period, type, category, and label controls on the page and shows bulk actions
-when a row is selected. Period and entry type use matching labeled pill groups
-with aligned options on phones. Ledger offers First and Last alongside Previous
-and Next, with Newest first, Oldest first, and Highest amount first beside the
-entries heading. Sorting resets to page one. The refresh uses a monospace page
+and actions sit to the right of the heading on desktop. On phones the current
+tab names the view. Imports shows history first with a shortcut to profiles.
+Keep mapping samples beside their fields and the scrollable header table
+available. Organise opens creation forms on demand. Ledger shows bulk actions
+after selection. First, Last, Previous and Next navigate results. Sort sits
+beside the period and matching count. Sorting resets to page one. The refresh uses a monospace page
 title, wordmark, filter labels, and amounts, with system sans-serif for text and
 control labels. The
 [finished-logo study](designs/appearance/coinz-finished-logo.html)

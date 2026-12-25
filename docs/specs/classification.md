@@ -27,8 +27,8 @@ labels on the fresh path. **Organise** keeps **Choose defaults** available besid
 its Categories, Labels, and Rules switch. Starter options are individually
 selectable in both places. Start empty records classification setup without
 inserting defaults. The explicit Organise action can add missing names to an
-existing catalog while preserving names and prior assignments. Custom creation
-works at any time.
+existing catalog while preserving names and prior assignments. Each library shows its filtered count. Add or Edit reveals the form
+and focuses the name. Cancel leaves the catalog unchanged.
 
 Categories and labels have trimmed names of 1–60 characters. Names are unique per
 user within each kind using Unicode lowercase normalization (no Unicode canonical
@@ -242,9 +242,9 @@ selected-first order, and selected archived retention.
 The implemented [local labeling rules](labeling-rules.md) own suggestion behavior,
 management, manual-entry drafts, imports, history application, and target lifecycle.
 
-Home's [category spending breakdown](reporting.md#spending-by-category) is implemented.
-Category income breakdowns, period comparisons, and label analysis remain
-proposed. All figures should link to their underlying entries. Split allocations
+Overview's [category spending breakdown](reporting.md#spending-by-category) is implemented.
+[Monthly label spending](reporting.md#entries) opens the filtered Ledger.
+Category income breakdowns, period comparisons and label charts remain proposed. All figures should link to their underlying entries. Split allocations
 are separate later work and must sum exactly to the entry amount.
 
 Physical deletion also previews affected monthly category-budget targets. The

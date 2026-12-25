@@ -17,6 +17,7 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await page.getByRole('link', { name: 'Organise', exact: true }).click();
   await page.getByRole('button', { name: 'Choose defaults', exact: true }).click();
   await page.getByRole('button', { name: 'Start empty', exact: true }).click();
+  await page.getByRole('button', { name: 'Add category', exact: true }).click();
   await page.getByLabel('New category', { exact: true }).fill('Dining fixture');
   await page.getByRole('button', { name: 'Create category', exact: true }).click();
   await expect(
@@ -33,6 +34,7 @@ test('categories and labels stay distinct through editing, filtering and archivi
     'true',
   );
   await expect(page.getByRole('heading', { name: 'Label library', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Add label', exact: true }).click();
   await page.getByLabel('New label', { exact: true }).fill('Italy fixture');
   await page.getByLabel('Colour', { exact: true }).selectOption('blue');
   await page.getByRole('button', { name: 'Create label', exact: true }).click();

@@ -55,7 +55,7 @@ test('CSV import works without creating or choosing a source', async ({ page }, 
   await excluded.getByText('Show 1 more excluded rows').click();
   await expect(excluded.getByText('Invalid date fixture', { exact: false })).toBeVisible();
   await page.screenshot({ path: info.outputPath('import-without-source.png'), fullPage: true });
-  const commit = dialog.getByRole('button', { name: 'Import 1 entry', exact: true });
+  const commit = dialog.getByRole('button', { name: 'Import 1 transaction', exact: true });
   await page.route('**/api/imports/commit', (route) => route.abort(), { times: 1 });
   await commit.click();
   await expect(dialog.getByRole('alert')).toContainText('Check import history');

@@ -55,7 +55,7 @@ export const copy = {
   noMatches: 'We looked everywhere. Even under the couch.',
   noImports: 'Maybe money does grow on trees. We still need the CSV.',
   noRules: 'Repetition? In this economy?',
-  search: 'Find that coffee…',
+  search: 'Coffee…',
   description: 'Emergency croissant',
   category: 'The snack department',
   label: 'Operation holiday',

@@ -78,6 +78,7 @@
   let patternStatusElement = $state<HTMLElement>();
   let bulkCategory = $state('');
   let bulkLabels = $state<string[]>([]);
+  let editedSuggestions = $state<Record<number, RuleSuggestions>>({});
   let descriptions = $state<Record<number, string>>({});
   let discardedDescriptions = $state<Record<number, string>>({});
   let viewingFile = $state(false);
@@ -111,6 +112,7 @@
   const displayRows = $derived(
     (rows ?? []).map((row) => ({
       ...row,
+      rule_suggestions: editedSuggestions[row.record] ?? row.rule_suggestions,
       description: descriptions[row.record] ?? row.description,
       description_error:
         descriptions[row.record] ||
@@ -217,6 +219,18 @@
   const readyRows = $derived(
     displayRows.filter((row) => row.status === 'new' && !row.description_error),
   );
+  const attention = $derived(
+    readyRows.filter(
+      (row) =>
+        row.rule_suggestions?.mark_transfer ||
+        row.rule_suggestions?.conflict ||
+        (row.csv_category && !row.csv_category_id),
+    ),
+  );
+  const ordinary = $derived.by(() => {
+    const review = new Set(attention.map((row) => row.record));
+    return readyRows.filter((row) => !review.has(row.record));
+  });
   const knownRows = $derived(displayRows.filter((row) => row.status === 'known'));
   const eligible = $derived([
     ...readyRows,
@@ -304,6 +318,8 @@
       const remaining = { ...descriptions };
       delete remaining[record];
       descriptions = remaining;
+      delete editedSuggestions[record];
+      failedSuggestions = failedSuggestions.filter((id) => id !== record);
     }
     if (choice.startsWith('match:') && classifications[record]) {
       discardedClassifications = { ...discardedClassifications, [record]: true };
@@ -311,8 +327,8 @@
       delete next[record];
       classifications = next;
     }
-    if (choice === 'keep') {
-      const row = rows?.find((row) => row.record === record);
+    if (choice === 'keep' && !classifications[record]) {
+      const row = displayRows.find((row) => row.record === record);
       const plan = row?.rule_suggestions;
       if (plan && (plan.matched_rules.length || row?.csv_category))
         classifications = {
@@ -356,9 +372,7 @@
       if (generation !== reviewGeneration || suggestionRequests[record] !== request) return;
       if (plan.revision !== rulesRevision)
         throw new Error('Rules changed. Review the file again before importing.');
-      rows =
-        rows?.map((row) => (row.record === record ? { ...row, rule_suggestions: plan } : row)) ??
-        null;
+      editedSuggestions[record] = plan;
       if (!decisions[record]?.startsWith('match:'))
         classifications = {
           ...classifications,
@@ -399,6 +413,7 @@
     editingRecords = [];
     rulesRevision = result.rules_revision;
     descriptions = {};
+    editedSuggestions = {};
     classifications = Object.fromEntries(
       result.rows
         .filter(
@@ -730,7 +745,7 @@
             selected={selected.includes(row.record)}
             {claimed}
             choice={decisions[row.record] ?? ''}
-            busy={busy || patternBusy}
+            busy={busy || patternBusy || suggestionRecords.includes(row.record)}
             onselect={(checked) => select(row.record, checked)}
             onchoice={(choice) => decide(row.record, choice)}
           />
@@ -875,7 +890,19 @@
             </section>
           {/if}
         {/if}
-        {#each readyRows as row (row.record)}{@render reviewRow(row)}{/each}
+        {#each attention as row (row.record)}{@render reviewRow(row)}{/each}
+        {#if ordinary.length > 25}
+          <details class="review-more">
+            <summary>
+              Ready rows · {ordinary.length} · {ordinary.filter((row) =>
+                selected.includes(row.record),
+              ).length} selected
+            </summary>
+            {#each ordinary as row (row.record)}{@render reviewRow(row)}{/each}
+          </details>
+        {:else}
+          {#each ordinary as row (row.record)}{@render reviewRow(row)}{/each}
+        {/if}
         {#if allKnown}
           <p class="notice" role="status">
             You’re up to date. All {rows.length} entries in this file are already imported.
@@ -1000,7 +1027,7 @@
             >
               {busy
                 ? 'Importing…'
-                : `Import ${entryCount(selection.additions.length)}${selection.matches.length ? ` + ${matchCount}` : ''}`}
+                : `Import ${selection.additions.length} ${selection.additions.length === 1 ? 'transaction' : 'transactions'}${selection.matches.length ? ` + ${matchCount}` : ''}`}
             </button>{/if}
         </div>
       </div>
@@ -1205,7 +1232,10 @@
     gap: 0.75rem;
     flex-wrap: wrap;
   }
-  @media (max-width: 620px) {
+  .review-scroll :global(:focus) {
+    scroll-margin-block-end: min(18rem, 40vh);
+  }
+  @media (max-width: 620px), (max-height: 620px) {
     .import-bottom {
       position: static;
     }

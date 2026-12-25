@@ -27,7 +27,7 @@
 }
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: 0;
   font-size: 1rem;
   line-height: 1.5;
 }
@@ -512,6 +512,16 @@ dialog form {
   gap: 0.75rem;
   justify-content: flex-end;
   flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .transaction-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .sr-only {
   position: absolute;
@@ -1190,5 +1200,28 @@ dialog form {
     border-radius: 1rem 1rem 0 0;
     --enter-x: 0px;
     --enter-y: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .result-totals {
+    grid-template-columns: 1fr;
+  }
+  .result-totals > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.2rem 0.5rem;
+    flex-wrap: wrap;
+  }
+  .result-totals > span + span {
+    border-inline-start: 0;
+  }
+  .topbar {
+    padding-inline: 0.25rem;
+  }
+  .main-nav {
+    gap: 0.35rem;
   }
 }

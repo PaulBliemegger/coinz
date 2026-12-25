@@ -674,7 +674,7 @@
       {/if}
       <div hidden={importOpen}>
         <div class="page-heading">
-          <div class:sr-only={transactionView}>
+          <div class:transaction-title={transactionView}>
             <h1>
               {view === 'home'
                 ? 'The bigger picture.'
@@ -688,7 +688,7 @@
                         ? 'Organise'
                         : 'Imports'}
             </h1>
-            <p class="muted page-subtitle">{subtitle}</p>
+            {#if !transactionView}<p class="muted page-subtitle">{subtitle}</p>{/if}
           </div>
           {#if transactionView}
             <div class="transaction-toolbar">

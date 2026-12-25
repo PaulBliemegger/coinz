@@ -476,11 +476,15 @@
     .selection-actions {
       flex-basis: 100%;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
-      gap: 0;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.25rem;
+      margin-block: 0.25rem 0.5rem;
     }
     .selection-actions .button {
-      padding-inline: 0.15rem;
+      padding: 0.35rem 0.15rem;
+      border-radius: 0.4rem;
+      border-color: var(--line);
+      background: var(--paper);
       white-space: normal;
       text-align: center;
     }

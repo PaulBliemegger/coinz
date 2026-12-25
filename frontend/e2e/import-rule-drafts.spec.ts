@@ -61,7 +61,7 @@ test('CSV import classifies suggested groups and offers editable rule drafts', a
   await upload.getByRole('button', { name: 'Set category', exact: true }).click();
   await upload.getByLabel('Category for selected additions').selectOption(category.id);
   await upload.getByRole('button', { name: 'Apply to 5 additions', exact: true }).click();
-  await upload.getByRole('button', { name: /^Import 5 entries/ }).click();
+  await upload.getByRole('button', { name: /^Import 5 transactions/ }).click();
 
   const drafts = page.getByRole('region', { name: 'Suggested rule drafts' });
   await expect(drafts.getByRole('listitem')).toHaveCount(2);
@@ -140,7 +140,7 @@ test('CSV import classifies suggested groups and offers editable rule drafts', a
   await expect(
     upload.getByRole('button', { name: /Change category for Other one-off/ }),
   ).toHaveAccessibleName(/Uncategorized/);
-  await upload.getByRole('button', { name: /^Import 4 entries/ }).click();
+  await upload.getByRole('button', { name: /^Import 4 transactions/ }).click();
 
   await expect(drafts).toContainText(/contains/i);
   await drafts.getByRole('button', { name: 'Edit draft for MARKET NORTH' }).click();

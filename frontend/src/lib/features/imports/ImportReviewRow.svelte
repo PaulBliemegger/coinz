@@ -282,7 +282,9 @@
               });
           }}
         >
-          Remove suggestions
+          {row.rule_suggestions.mark_transfer
+            ? 'Remove category and label suggestions'
+            : 'Remove suggestions'}
         </button>{/if}
     </div>
   {/if}

@@ -86,7 +86,7 @@ test('all-entry CSV download restores classification and optional sources throug
   await expect(dialog).toContainText('Trip, friends fixture');
   await expect(dialog).toContainText('Source: No source');
   await dialog.screenshot({ path: info.outputPath('coinz-restore-review.png') });
-  await dialog.getByRole('button', { name: 'Import 2 entries', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Import 2 transactions', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   const entries = (await (await page.request.get('/api/entries')).json()).entries;
   expect(entries).toHaveLength(2);

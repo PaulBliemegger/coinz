@@ -145,8 +145,10 @@ Manually edited category and label sets retain precedence when suggestions refre
 Unspecified dimensions follow the new proposals. A failed refresh blocks importing
 the affected selected row until refreshed/reviewed. Conflicting selected additions
 require an explicit category choice; explicitly choosing Uncategorized is valid.
-Remove suggestions clears only untouched suggested dimensions, preserving manual
-choices.
+Removing category and label suggestions preserves manual choices and transfer
+consent. Leaving a duplicate for later and selecting Keep again preserves the
+unchanged draft. Discarding a draft to match restores the original description
+and rule suggestions if the user later returns to Keep.
 
 Commit verifies the preview ruleset revision under the same SQLite write lock as
 duplicate validation. Rule creation, edits, enable/pause, deletion, and affected

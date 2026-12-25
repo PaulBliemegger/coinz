@@ -40,6 +40,7 @@
   let nameInput = $state<HTMLInputElement>();
   let name = $state('');
   let color = $state('sage');
+  let creating = $state(false);
   let editId = $state<string | null>(null);
   let busy = $state(false);
   let error = $state('');
@@ -52,6 +53,7 @@
   );
   function reset() {
     deletion = null;
+    creating = false;
     editId = null;
     name = '';
     color = 'sage';
@@ -59,6 +61,7 @@
   }
   function chooseView(view: ClassificationKind | 'rules') {
     if (view === (showRules ? 'rules' : kind)) return;
+    showDefaults = false;
     showRules = view === 'rules';
     if (view !== 'rules') kind = view;
     reset();
@@ -257,34 +260,49 @@
           ? 'One category per entry. Uncategorized keeps unfinished entries in your totals.'
           : 'Optional groupings for occasions, subscriptions, and anything else you want to explore.'}
       </p>
-      <form class="classification-manage-form" onsubmit={save}>
-        <label>
-          {editId ? 'Rename' : 'New'}
-          {kind}<input
-            bind:this={nameInput}
-            placeholder={editId ? undefined : kind === 'category' ? copy.category : copy.label}
-            bind:value={name}
-            maxlength="60"
-            required
-            disabled={busy}
-          />
-        </label>
-        {#if kind === 'label'}<label>
-            <span id={`${formId}-colour`}>Colour</span><select
-              aria-labelledby={`${formId}-colour`}
-              bind:value={color}
-              disabled={busy}
-            >
-              {#each labelColors as c (c)}<option value={c}>{c}</option>{/each}
-            </select>
-          </label>{/if}
-        <button class="button primary" disabled={busy}>
-          {editId ? 'Save changes' : `Create ${kind}`}
+      <p class="muted">
+        {items.length}
+        {kind === 'category' ? 'custom categories' : 'labels'} shown
+      </p>
+      {#if !creating && !editId}
+        <button
+          class="button"
+          disabled={busy}
+          onclick={async () => {
+            creating = true;
+            await tick();
+            nameInput?.focus();
+          }}
+        >
+          Add {kind}
         </button>
-        {#if editId}<button type="button" class="button" disabled={busy} onclick={reset}>
-            Cancel
-          </button>{/if}
-      </form>
+      {:else}
+        <form class="classification-manage-form" onsubmit={save}>
+          <label>
+            {editId ? 'Rename' : 'New'}
+            {kind}<input
+              bind:this={nameInput}
+              placeholder={editId ? undefined : kind === 'category' ? copy.category : copy.label}
+              bind:value={name}
+              maxlength="60"
+              required
+              disabled={busy}
+            />
+          </label>
+          {#if kind === 'label'}<label>
+              <span id={`${formId}-colour`}>Colour</span><select
+                aria-labelledby={`${formId}-colour`}
+                bind:value={color}
+                disabled={busy}
+              >
+                {#each labelColors as c (c)}<option value={c}>{c}</option>{/each}
+              </select>
+            </label>{/if}
+          <button class="button primary" disabled={busy}>
+            {editId ? 'Save changes' : `Create ${kind}`}
+          </button>
+          <button type="button" class="button" disabled={busy} onclick={reset}> Cancel </button>
+        </form>{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <label class="setup-choice">
         <input type="checkbox" bind:checked={includeArchived} />Include archived
