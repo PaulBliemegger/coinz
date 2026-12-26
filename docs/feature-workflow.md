@@ -30,6 +30,26 @@ preservation, stale state, accessibility and test coverage as applicable. Fix
 findings and rerun affected checks. A self-review does not constitute an
 independent review; a fresh review is optional for risky changes.
 
+## Working through an epic
+
+Start with the tracker, its linked issues and the latest `dev`. Check for work
+already in progress. One implementer owns the integrated result. Work through
+the agreed order, finishing one user journey at a time. Capture a baseline
+before changes when the issue calls for a comparison.
+
+- Keep relevant checks close to each change. Follow the [verification sequence](../AGENTS.md#verification)
+  for commits and the combined full run. A ticket boundary alone does not
+  require another full run. Recheck the combined result after fixes.
+- When delegated work is authorised, use a fresh reviewer for risky changes
+  or a substantial UI journey. Give them the acceptance cases, diff and a
+  specific question. Independent read-only reviews can run together. Ask for
+  reproducible findings and remaining gaps. The implementer verifies findings,
+  makes corrections and requests another look where the risk warrants it.
+- Reuse the same context and PR while the work remains cohesive. A draft PR
+  targeting `dev` runs [CI](../.github/workflows/dev.yml) on opening and updates
+  to its branch. Push useful checkpoints and keep evidence in the PR by issue.
+  Record unfinished work once if the session changes.
+
 ## Hand off a pull request
 
 When authorized, use a feature branch and target `dev` directly so the PR runs
@@ -42,6 +62,21 @@ combined diff under the [shared check sequence](../AGENTS.md#verification).
 If work spans multiple PRs, test the integrated result before declaring it
 complete. Distinguish proposed changes from merged work in the tracker.
 The owner reviews and merges. A push to `dev` triggers image delivery.
+
+### Local acceptance
+
+Give the owner the PR branch and tested commit, any setup or migration caveats,
+and a short walkthrough with synthetic inputs and expected results. Link the
+[local setup](development.md#prerequisites-and-startup) and
+[full test command](development.md#tests-and-checks). Identify what CI verified
+and leave owner acceptance pending until confirmed. Report unavailable checks
+using the [test environment guide](agent-testing.md).
+
+The owner can test the proposed revision locally before merging or check the
+integrated `dev` revision afterwards. Record which revision was tested. No
+homelab deployment is required. Start the next dependent epic from updated
+`dev` after the preceding work has merged. Follow the
+[planning convention](product.md#planning-and-versioning) for releases.
 
 ## Hand over unfinished work
 
