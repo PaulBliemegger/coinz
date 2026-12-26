@@ -322,6 +322,35 @@
         </div>
         {@render actions()}
       </div>
+      <div class="plan-comparison" role="region" aria-label="Monthly allocation">
+        <div class="allocation-total">
+          {#if plan.unallocated_cents.startsWith('-')}
+            <strong>
+              {money(plan.unallocated_cents.slice(1))} more allocated than expected income
+            </strong>
+          {:else if !plan.income.length}<strong>Expected income not set</strong>
+          {:else}<strong>{money(plan.unallocated_cents)} left to allocate</strong>{/if}
+        </div>
+        <dl>
+          <div>
+            <dt>Expected income</dt>
+            <dd>{money(plan.planned_income_cents)}</dd>
+          </div>
+          <div>
+            <dt>Savings</dt>
+            <dd>{money(plan.savings_cents)}</dd>
+          </div>
+          <div>
+            <dt>Category targets</dt>
+            <dd>{money(plan.budget_total_cents)}</dd>
+          </div>
+        </dl>
+        <small>
+          {plan.revision ? 'Saved plan' : 'No saved plan'}{dirty
+            ? ' · Draft changes excluded until saved'
+            : ''} · Recorded through {dateLabel(asOf)}
+        </small>
+      </div>
       {#if editing}
         <details class="copy-plan">
           <summary>Copy another month's plan</summary>
@@ -597,22 +626,7 @@
         </div>
       </section>
       <div class="plan-comparison">
-        <h2>{editing ? 'Saved plan' : 'Plan'} · {monthLabel(month)}</h2>
-        <div class="allocation-total">
-          {#if !plan.income.length}<strong>Expected income not set</strong>
-          {:else if plan.unallocated_cents.startsWith('-')}
-            <strong>
-              {money(plan.unallocated_cents.slice(1))} more allocated than expected income
-            </strong>
-          {:else}<strong>{money(plan.unallocated_cents)} left to allocate</strong>{/if}
-        </div>
-        <p class="muted">
-          {money(plan.planned_income_cents)} expected income − {money(plan.budget_total_cents)} category
-          targets − {money(plan.savings_cents)} savings. These amounts use the saved plan{dirty
-            ? ' and update after saving'
-            : ''}.
-        </p>
-        <h3>Recorded through {dateLabel(asOf)}</h3>
+        <h2>Recorded through {dateLabel(asOf)}</h2>
         <div class="budget-cards" aria-label="Income after spending and savings">
           <div>
             <span>After recorded spending and savings</span><strong>
@@ -778,14 +792,38 @@
     flex-wrap: wrap;
     gap: 0.45rem;
   }
-  .plan-comparison h3 {
-    margin-top: 1rem;
+  .plan-comparison dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 0.35rem 1rem;
+    margin: 0.75rem 0;
+  }
+  .plan-comparison dt,
+  .plan-comparison small {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .plan-comparison dd {
+    margin: 0;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 620px) {
+    .plan-comparison dl {
+      grid-template-columns: 1fr;
+    }
+    .plan-comparison dl div {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
   }
   .copy-plan :global(.overview-picker) {
     margin: 0;
   }
   .allocation-total {
-    margin-top: 1rem;
+    font-size: 1.2rem;
   }
   .budget-cards {
     display: grid;

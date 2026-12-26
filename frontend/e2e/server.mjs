@@ -14,6 +14,7 @@ writeFileSync(passwordFile, 'synthetic-browser-password\n', { mode: 0o600 });
 const projects = ['desktop', 'phone'];
 const regularUsers = projects.flatMap((project) =>
   [
+    'long-plan',
     'queue',
     'list',
     'advice',
@@ -78,6 +79,9 @@ database.exec(`
   SELECT username,id,'2026-03-01','Existing synthetic purchase',-1200,'manual'
   FROM users WHERE username LIKE '%-setup-existing';
 `);
+const target = database.prepare(`INSERT INTO classifications(id,user_id,kind,name,name_key,color)
+SELECT username||?,id,'category',?,?,'sage' FROM users WHERE username LIKE '%-long-plan'`);
+for (let i = 1; i <= 40; i++) target.run(String(i), 'Fixture ' + i, 'fixture ' + i);
 database.close();
 const child = spawn(binary, ['serve'], {
   cwd: root,

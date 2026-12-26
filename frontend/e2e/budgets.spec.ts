@@ -292,3 +292,41 @@ test('budget plans reserve savings, fulfill income once and copy only planning a
   ).toBe('30500');
   expect(errors).toEqual([]);
 });
+
+test('allocation precedes 40 targets and keeps the saved basis while editing', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  const username = info.project.name + '-long-plan';
+  await page.getByLabel('Username', { exact: true }).fill(username);
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
+  await page.goto('/budgets?month=2026-03');
+  const allocation = page.getByRole('region', { name: 'Monthly allocation' });
+  await expect(allocation).toContainText('Expected income not set');
+  await expect(page.locator('.budget-category-row')).toHaveCount(40);
+  const headers = {
+    'X-CSRF-Token': (await (await page.request.get('/api/session')).json()).csrf_token,
+  };
+  const saved = await page.request.put('/api/budgets/2026-03', {
+    headers,
+    data: {
+      revision: 0,
+      savings: '100',
+      categories: [{ category_id: username + '1', amount: '600' }],
+      income: [{ name: 'Salary', amount: '500', complete: false, transaction_ids: [] }],
+    },
+  });
+  expect(saved.ok()).toBeTruthy();
+  await page.reload();
+  await expect(allocation).toContainText('€200.00 more allocated');
+  expect((await allocation.boundingBox())!.y).toBeLessThan(
+    (await page.locator('.budget-category-row').first().boundingBox())!.y,
+  );
+  await page.screenshot({ path: info.outputPath('allocation.png') });
+  await page.getByRole('button', { name: 'Edit savings' }).click();
+  await page.getByLabel('Savings amount (€)').fill('10');
+  await expect(allocation).toContainText('Draft changes excluded');
+  await expect(allocation).toContainText('€100.00');
+});
