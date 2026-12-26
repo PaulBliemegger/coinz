@@ -399,3 +399,48 @@ pub async fn assign(
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Categorise {
+    ids: Vec<String>,
+    category_id: String,
+}
+
+// Return the exact post-write revisions under the lock. A later read could
+// inadvertently authorise undo over a change made by another editor.
+pub async fn categorise(
+    State(state): State<AppState>,
+    session: Session,
+    headers: axum::http::HeaderMap,
+    Json(input): Json<Categorise>,
+) -> Result<Json<std::collections::HashMap<String, i64>>> {
+    let user = auth::user(&session, &state.pool).await?;
+    validate_ids(&input.ids, false)?;
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    crate::ledger::check_revisions(&mut tx, &user.id, &input.ids, &headers).await?;
+    let mut revisions = std::collections::HashMap::new();
+    for id in input.ids {
+        let transfer: bool =
+            sqlx::query_scalar("SELECT is_transfer FROM transactions WHERE user_id=? AND id=?")
+                .bind(&user.id)
+                .bind(&id)
+                .fetch_one(&mut *tx)
+                .await?;
+        if transfer || entry_category(&mut tx, &user.id, &id).await?.is_some() {
+            return Err(AppError::invalid(
+                "Only uncategorized, non-transfer entries can be sorted. Refresh and review your selection.",
+            ));
+        }
+        set_category(&mut tx, &user.id, &id, Some(&input.category_id)).await?;
+        let revision =
+            sqlx::query_scalar("SELECT revision FROM transactions WHERE user_id=? AND id=?")
+                .bind(&user.id)
+                .bind(&id)
+                .fetch_one(&mut *tx)
+                .await?;
+        revisions.insert(id, revision);
+    }
+    tx.commit().await?;
+    Ok(Json(revisions))
+}

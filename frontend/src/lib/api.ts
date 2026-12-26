@@ -209,6 +209,7 @@ export interface Totals {
   transaction_count: number;
 }
 export interface EntriesPage {
+  unsorted_count: number;
   entries: Transaction[];
   totals: Totals;
   page: number;

@@ -30,6 +30,8 @@ pub struct Filter {
     #[serde(default)]
     uncategorized: bool,
     #[serde(default)]
+    unsorted: bool,
+    #[serde(default)]
     unlabeled: bool,
     #[serde(default)]
     entry_type: EntryType,
@@ -186,6 +188,7 @@ fn totals(values: &[(i64, bool)]) -> Result<Totals> {
 }
 #[derive(Serialize)]
 pub struct Entries {
+    unsorted_count: i64,
     entries: Vec<Entry>,
     totals: Totals,
     page: u32,
@@ -210,6 +213,15 @@ pub async fn entries(
         }
     }
     let values = amounts(&filter, &user.id, &mut tx).await?;
+    let unsorted_count = if filter.unsorted {
+        values.len() as i64
+    } else {
+        query(&filter, &user.id, "SELECT count(*)")
+            .push(UNSORTED)
+            .build_query_scalar()
+            .fetch_one(&mut *tx)
+            .await?
+    };
     let totals = totals(&values)?;
     let size = filter.page_size.unwrap_or(25);
     let pages = (values.len() as u32).div_ceil(size).max(1);
@@ -217,6 +229,7 @@ pub async fn entries(
     let entries = page_rows(&filter, &user.id, page, size, &mut tx).await?;
     tx.commit().await?;
     Ok(Json(Entries {
+        unsorted_count,
         entries,
         totals,
         page,
@@ -236,9 +249,14 @@ async fn amounts(
     );
     Ok(sql.build_query_as().fetch_all(conn).await?)
 }
+const UNSORTED: &str = " AND NOT t.is_transfer AND t.purchase_id IS NULL
+    AND NOT EXISTS(SELECT 1 FROM entry_categories ec WHERE ec.user_id=t.user_id AND ec.transaction_id=t.id)";
 fn query<'a>(filter: &'a Filter, owner: &'a str, select: &str) -> QueryBuilder<'a, Sqlite> {
     let mut sql = QueryBuilder::new(select.to_owned());
     sql.push(" FROM ledger_activity t LEFT JOIN transaction_sources s ON s.id=t.source_id AND s.user_id=t.user_id WHERE t.user_id=").push_bind(owner);
+    if filter.unsorted {
+        sql.push(UNSORTED);
+    }
     if let Some(batch) = &filter.import_batch {
         sql.push(" AND EXISTS(SELECT 1 FROM import_batch_entries e WHERE e.user_id=t.user_id AND e.transaction_id=t.id AND e.role='added' AND e.batch_id=")
             .push_bind(batch)

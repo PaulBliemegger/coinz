@@ -639,3 +639,56 @@ async fn classification_deletion_previews_counts_pauses_rules_and_rechecks_chang
         json!([])
     );
 }
+
+#[tokio::test]
+async fn categorise_checks_ownership_eligibility_and_exact_undo_revisions() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let cat = classification_item(&mut alice, "category", "Food").await;
+    let a = alice.entry(None, "2026-03-01", "4", "expense").await;
+    let b = alice.entry(None, "2026-03-02", "5", "expense").await;
+    let other = bob.entry(None, "2026-03-02", "5", "expense").await;
+    let path = "/api/transactions/categorise";
+    let sort = json!({"ids":[a,b],"category_id":cat});
+    assert_eq!(
+        alice
+            .call(
+                "POST",
+                path,
+                Some(json!({"ids":[a,other],"category_id":cat}))
+            )
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    let read = "/api/entries?unsorted=true&page_size=1";
+    assert_eq!(alice.call("GET", read, None).await.1["unsorted_count"], 2);
+    let (status, revisions) = alice.call("POST", path, Some(sort.clone())).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_ne!(alice.call("POST", path, Some(sort)).await.0, StatusCode::OK);
+    let undo = json!({"ids":[a,b],"action":"set_category","category_id":null});
+    let edit = json!({"field":"description","value":"New choice"});
+    assert_eq!(
+        alice
+            .call("PATCH", &format!("/api/transactions/{b}"), Some(edit))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        alice
+            .request(
+                "POST",
+                "/api/transactions/classify",
+                Some(undo),
+                true,
+                ORIGIN,
+                Some(revisions)
+            )
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(alice.call("GET", read, None).await.1["unsorted_count"], 0);
+}

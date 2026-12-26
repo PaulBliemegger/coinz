@@ -1,0 +1,282 @@
+<script lang="ts">
+  import { SvelteURLSearchParams } from 'svelte/reactivity';
+  import { onMount } from 'svelte';
+  import { resolve } from '$app/paths';
+  import { api, type EntriesPage, type Transaction } from '#lib/api.ts';
+  import { money, dateLabel } from '#lib/money.ts';
+  import type { ClassificationCatalog } from '../classification/types.ts';
+  let { catalog, query, scope }: { catalog: ClassificationCatalog; query: string; scope: string } =
+    $props();
+  const categories = $derived(catalog.categories.filter((c) => !c.archived));
+  const quick = $derived(categories.slice(0, 6));
+  let search = $state('');
+  let field = $state<HTMLInputElement>();
+  const results = $derived(
+    categories.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase())),
+  );
+  let rows = $state<Transaction[]>([]);
+  let skipped = $state<string[]>([]);
+  const current = $derived(rows.find((e) => !skipped.includes(e.id)));
+  let remaining = $state<number>();
+  let undo = $state<Transaction[]>([]);
+  let busy = $state(false);
+  let error = $state('');
+  let unavailable = $state(false);
+  let status = $state('');
+  const filters = $derived(new SvelteURLSearchParams(query));
+  const detail = $derived(
+    [
+      filters.get('start'),
+      filters.get('end'),
+      filters.get('months'),
+      filters.get('q'),
+      filters.get('label_ids') ? 'Selected labels' : null,
+      filters.get('unlabeled') ? 'Without labels' : null,
+      filters.get('entry_type') === 'all' ? null : filters.get('entry_type'),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
+
+  onMount(() => {
+    void load();
+  });
+  // Re-read from the front after mutations. Only advance a page past
+  // still-outstanding skips, which haven't changed the result offsets.
+  async function load() {
+    busy = true;
+    error = '';
+    try {
+      const params = new SvelteURLSearchParams(query);
+      params.set('unsorted', 'true');
+      params.set('page_size', '100');
+      for (let page = 1; ; page++) {
+        params.set('page', String(page));
+        const result = await api<EntriesPage>('/entries?' + params);
+        rows = result.entries;
+        remaining = result.unsorted_count;
+        if (current || page >= result.pages) break;
+      }
+      unavailable = false;
+    } catch (cause) {
+      unavailable = true;
+      error = cause instanceof Error ? cause.message : 'Could not refresh entries.';
+    } finally {
+      busy = false;
+    }
+  }
+  function skip() {
+    if (!current || busy) return;
+    skipped.push(current.id);
+    search = '';
+    status = 'Skipped for now.';
+    if (!current) void load();
+  }
+  async function save(entries: Transaction[], category: string | null) {
+    if (busy || !entries.length || unavailable) return;
+    busy = true;
+    error = '';
+    status = '';
+    const ids = entries.map((e) => e.id);
+    try {
+      if (category) {
+        const revisions = await api<Record<string, number>>(
+          '/transactions/categorise',
+          'POST',
+          { ids, category_id: category },
+          entries,
+        );
+        undo = entries.map((e) => ({ ...e, revision: revisions[e.id] }));
+        status = 'Category saved.';
+      } else {
+        await api(
+          '/transactions/classify',
+          'POST',
+          { ids, action: 'set_category', category_id: null },
+          entries,
+        );
+        undo = [];
+        status = 'Undone.';
+      }
+      search = '';
+      await load();
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'Could not save this category.';
+    } finally {
+      busy = false;
+    }
+  }
+  function shortcut(event: KeyboardEvent) {
+    if (
+      event.defaultPrevented ||
+      event.repeat ||
+      event.isComposing ||
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      !current ||
+      busy ||
+      unavailable ||
+      document.querySelector('dialog[open],.user-menu[open]') ||
+      field?.closest('[hidden]')
+    )
+      return;
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || target.closest('input,textarea,select,[role="textbox"]'))
+    )
+      return;
+    if (/^[1-6]$/.test(event.key) && quick[Number(event.key) - 1]) {
+      event.preventDefault();
+      void save([current], quick[Number(event.key) - 1].id);
+    } else if (/^\p{L}$/u.test(event.key) && field) {
+      event.preventDefault();
+      field.focus();
+      search = event.key;
+    }
+  }
+</script>
+
+<svelte:window onkeydown={shortcut} />
+<section class="queue" aria-label="Categorise entries">
+  <div class="line">
+    <strong>{scope}</strong><span aria-live="polite">{remaining ?? '…'} remaining</span>
+  </div>
+  {#if detail}<p class="muted">{detail}</p>{/if}
+  <div class="line">
+    <h2>Focus</h2>
+    <button
+      class="button quiet"
+      disabled={busy || !undo.length || unavailable}
+      onclick={() => save(undo, null)}
+    >
+      Undo{undo.length > 1 ? ' ' + undo.length : ''}
+    </button>
+  </div>
+  {#if !unavailable}
+    {#if current}
+      {@const entry = current}
+      <div class="receipt" aria-live="polite" role="region" aria-label="Current entry">
+        <strong class="amount">{money(entry.amount_cents, true)}</strong>
+        <h3>{entry.description}</h3>
+        <span>{dateLabel(entry.date)} · {entry.source_name ?? 'No source'}</span>
+        {#each entry.labels as label (label.id)}<span> · {label.name}</span>{/each}
+      </div>
+      <div class="choices">
+        {#each quick as item, i (item.id)}
+          <button class="button" disabled={busy} onclick={() => save([entry], item.id)}>
+            <kbd>{i + 1}</kbd>{item.name}
+          </button>
+        {/each}
+      </div>
+      {#if categories.length}
+        <div class="line">
+          <input
+            type="search"
+            aria-label="Search categories"
+            placeholder="Search categories"
+            bind:this={field}
+            bind:value={search}
+            onkeydown={(e) => {
+              if (e.isComposing || e.repeat) return;
+              if (e.key === 'Escape') {
+                search = '';
+                field?.blur();
+              }
+              if (e.key === 'Enter' && search.trim() && results.length) {
+                e.preventDefault();
+                void save([entry], results[0].id);
+              }
+            }}
+          />
+          <button class="button quiet" disabled={busy} onclick={skip}>Skip</button>
+        </div>
+        {#if search.trim()}
+          {#each results as item (item.id)}<button
+              class="button"
+              disabled={busy}
+              onclick={() => save([entry], item.id)}
+            >
+              {item.name}
+            </button>{:else}<p>No matching categories.</p>{/each}
+        {/if}
+      {:else}<a href={resolve('/organize')}>Add categories to start</a>{/if}
+    {:else if busy}<p>Finding entries…</p>
+    {:else if remaining}<p>Only skipped entries remain.</p>
+      <button
+        class="button"
+        onclick={() => {
+          skipped = [];
+          void load();
+        }}
+      >
+        Review skipped
+      </button>
+    {:else}<h3>All sorted in this scope.</h3>{/if}
+  {/if}
+  {#if status}<p role="status">{status}</p>{/if}
+  {#if error}<p class="error" role="alert">
+      {error} <button class="button" disabled={busy} onclick={() => load()}>Refresh</button>
+    </p>{/if}
+  <p class="muted">
+    Transfers and linked refunds are excluded. Change a refund’s category on the original purchase.
+  </p>
+</section>
+
+<style>
+  .queue {
+    max-width: 42rem;
+    margin: auto;
+    overflow-wrap: anywhere;
+  }
+  .line,
+  .choices {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
+    margin-bottom: 0.65rem;
+  }
+  h2,
+  h3 {
+    margin: 0;
+  }
+  .receipt {
+    height: 9rem;
+    overflow: auto;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+  .amount {
+    font-size: 1.35rem;
+  }
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .choices button {
+    min-height: 3.25rem;
+    height: 100%;
+    justify-content: start;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+    gap: 0.5rem;
+  }
+  kbd {
+    color: var(--muted);
+  }
+  input {
+    min-width: 0;
+    flex: 1;
+  }
+  @media (min-width: 700px) {
+    .choices {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

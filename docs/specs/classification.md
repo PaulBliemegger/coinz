@@ -251,3 +251,24 @@ Physical deletion also previews affected monthly category-budget targets. The
 [budget spec](planning.md#editing-copying-and-category-lifecycle) defines their
 removal, stale-review protection and plan revision changes; archiving preserves
 existing targets.
+
+## Categorise
+
+Open Focus at `/categorise` for all entries, from the receipt for one import's
+live additions, or from Ledger for its current filters across pages. Returning
+from the inline queue retains the Ledger filters. Reopening reads outstanding
+work from the Ledger. Transfers and linked refunds are excluded. Correct the
+purchase to change a refund category.
+
+`GET /api/entries` returns the all-page `unsorted_count` and accepts
+`unsorted=true` to restrict the same scope to eligible uncategorized entries.
+Focus keeps the first six active catalog choices in order. Use 1–6, or type
+to search and Enter to choose the first visible match. Skip lasts for this
+visit only and leaves the count unchanged. Review skipped starts another pass.
+
+`POST /api/transactions/categorise` takes ids and category_id with the Ledger
+revision header. It checks up to 100 distinct owned eligible entries in one
+write transaction and returns their new revisions keyed by ID. Undo uses those
+revisions to clear just the last assignment through ordinary classification.
+Both edits preserve labels and advance import protection. Refresh and review
+after a stale edit. A failed save keeps the entry available.

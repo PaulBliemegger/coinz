@@ -41,6 +41,7 @@
   } from '#lib/api.ts';
   import ImportRuleDrafts from '#lib/features/imports/ImportRuleDrafts.svelte';
   import ImportDialog from '#lib/features/imports/ImportDialog.svelte';
+  import Queue from '#lib/features/categorise/Queue.svelte';
   import EntriesWorkspace from '#lib/features/ledger/EntriesWorkspace.svelte';
   import TransactionEditor from '#lib/features/ledger/TransactionEditor.svelte';
   import Dashboard from '#lib/features/dashboard/Dashboard.svelte';
@@ -58,11 +59,19 @@
   let {
     view,
   }: {
-    view: 'home' | 'insights' | 'budgets' | 'entries' | 'imports' | 'organize' | 'new-import';
+    view:
+      | 'home'
+      | 'insights'
+      | 'budgets'
+      | 'entries'
+      | 'imports'
+      | 'organize'
+      | 'new-import'
+      | 'categorise';
   } = $props();
   import { reportMonth } from './features/dashboard/month-navigation.ts';
   const selectedMonth = $derived(reportMonth(new URL(page.url.href)));
-  const subtitle = $derived(view === 'new-import' ? '' : tagline(view));
+  const subtitle = $derived(view === 'new-import' || view === 'categorise' ? '' : tagline(view));
   let refresh = $state(0);
   const transactionView = $derived(view === 'entries' || view === 'imports' || view === 'organize');
   let importRemovalBusy = $state(false);
@@ -548,6 +557,9 @@
         >
           Transactions
         </a>
+        <a href={resolve('/categorise')} aria-current={view === 'categorise' ? 'page' : undefined}>
+          Categorise
+        </a>
         <a
           href={resolve(selectedMonth ? `/budgets?month=${selectedMonth}` : '/budgets')}
           aria-current={view === 'budgets' && !importOpen ? 'page' : undefined}
@@ -624,6 +636,12 @@
             >
               View imported entries
             </a>
+            <a
+              class="button"
+              href={resolve(`/categorise?import_batch=${encodeURIComponent(importedBatch)}`)}
+            >
+              Categorise this import
+            </a>
             <a class="button" href={resolve(`/imports?batch=${encodeURIComponent(importedBatch)}`)}>
               Review import
             </a>
@@ -682,11 +700,13 @@
                   ? 'Follow the patterns.'
                   : view === 'budgets'
                     ? 'Make room for what matters.'
-                    : view === 'entries'
-                      ? 'Ledger'
-                      : view === 'organize'
-                        ? 'Organise'
-                        : 'Imports'}
+                    : view === 'categorise'
+                      ? 'Categorise'
+                      : view === 'entries'
+                        ? 'Ledger'
+                        : view === 'organize'
+                          ? 'Organise'
+                          : 'Imports'}
             </h1>
             {#if !transactionView}<p class="muted page-subtitle">{subtitle}</p>{/if}
           </div>
@@ -768,6 +788,9 @@
               >
                 View imported entries
               </a>
+              <a href={resolve(`/categorise?import_batch=${encodeURIComponent(importedBatch)}`)}>
+                Categorise this import
+              </a>
               <a href={resolve(`/imports?batch=${encodeURIComponent(importedBatch)}`)}>
                 Review import
               </a>
@@ -827,6 +850,13 @@
             owner={user.id}
             onunauthorized={sessionExpired}
           />
+        {:else if view === 'categorise'}
+          {@const batch = page.url.searchParams.get('import_batch')}
+          {#key batch}<Queue
+              {catalog}
+              scope={batch ? 'Selected import' : 'All entries'}
+              query={batch ? 'import_batch=' + encodeURIComponent(batch) : ''}
+            />{/key}
         {:else if view === 'entries'}<EntriesWorkspace
             bind:reportFailed
             onunauthorized={sessionExpired}
