@@ -1,10 +1,14 @@
 # Coinz visual handoff
 
-Proposed views for [#44](https://github.com/PaulBliemegger/coinz/issues/44), [#45](https://github.com/PaulBliemegger/coinz/issues/45) and [#46](https://github.com/PaulBliemegger/coinz/issues/46). Start with the issue and the current repository guidance. These synthetic concepts illustrate intent. Use the existing coinz-stack.svg, palette tokens and typography. Verify calculations, keyboard behaviour and copy against the tickets. Update affected specs and verification evidence alongside each implementation.
+Proposed views for [#44](https://github.com/PaulBliemegger/coinz/issues/44), [#45](https://github.com/PaulBliemegger/coinz/issues/45) and [#46](https://github.com/PaulBliemegger/coinz/issues/46). Start with the issue and the current repository guidance. These synthetic concepts illustrate intent. Keep the original `coinz-stack.svg` and use the current Coinz palettes and typography as the starting point.
+
+## Applying the concepts
+
+Prefer the colours in the running app when a board differs. Adapt the layout, spacing, controls and accents to make frequent actions easier. For example, a desktop selection panel can become a bottom sheet on a phone. Keep quick choices stable during a session and check that long labels, keyboard focus and contrast work in both appearances. Verify calculations, keyboard behaviour and copy against the tickets. Update affected specs and verification evidence alongside each implementation.
 
 ## Category icon guide
 
-Use one local SVG per pictogram. Rounded plum outlines (#493742), a small foil face (#f0d7b6 through #e6c6d6 to #bdd6d0) and a contrasting light contour on dark paper. Keep text labels. Use 16–20 px in rows, 24–32 px in quick choices and 48–96 px for illustrations.
+Use one local SVG per pictogram. Suggested treatment includes rounded plum outlines (#493742), a small foil face (#f0d7b6 through #e6c6d6 to #bdd6d0) and a contrasting light contour on dark paper. Keep text labels. Start with 16–20 px in rows, 24–32 px in quick choices and 48–96 px for illustrations.
 
 | Category | Pictogram |
 |---|---|
