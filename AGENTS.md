@@ -21,6 +21,8 @@ documents and their source/configuration references.
 - UI changes should be responsive, accessible, and visually reviewed using sample
   data. Prefer simple flows and make financial assumptions visible.
 - Do not create commits, remotes, or a branch workflow without user instruction.
+- For an epic, follow the [feature workflow](docs/feature-workflow.md#working-through-an-epic)
+  for batching, independent review and local acceptance.
 
 ## Private data boundary
 
