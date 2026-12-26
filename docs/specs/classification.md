@@ -77,7 +77,7 @@ directly under the entry, replaces the current category, and closes the picker.
 Wide Entries rows place category/label controls to the right of the description
 and before the amount. Narrow layouts stack them below the metadata. Open pickers
 span the row beneath the entry rather than squeezing into its right-hand column.
-In Entries, an unassigned category is shown as a compact “—” button, with the
+In Entries, an unassigned category is shown as a compact “Set category” button, with the
 full Uncategorized name retained in its accessible label, tooltip, picker and
 filters. Manual-entry and import pickers retain the explanatory name. Selecting
 Uncategorized clears the assignment. Creation is available in search.
@@ -272,3 +272,7 @@ write transaction and returns their new revisions keyed by ID. Undo uses those
 revisions to clear just the last assignment through ordinary classification.
 Both edits preserve labels and advance import protection. Refresh and review
 after a stale edit. A failed save keeps the entry available.
+
+Category names open Edit. The adjacent actions disclosure also offers Edit,
+Archive (or Restore) and Delete. Escape returns focus to the trigger. Shared
+pictograms are decorative and unmatched names use a folder.

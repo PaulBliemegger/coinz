@@ -12,7 +12,7 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
   await page.getByRole('link', { name: 'Organise', exact: true }).click();
   await page.getByRole('button', { name: 'Choose defaults', exact: true }).click();
@@ -39,7 +39,10 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await page.getByLabel('Colour', { exact: true }).selectOption('blue');
   await page.getByRole('button', { name: 'Create label', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit Italy fixture', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Ledger', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   await dialog.getByLabel('Description', { exact: true }).fill('Synthetic holiday dinner');
@@ -105,7 +108,7 @@ test('categories and labels stay distinct through editing, filtering and archivi
   });
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
   await page.getByRole('link', { name: 'Organise', exact: true }).click();
   await page.getByRole('button', { name: 'Labels', exact: true }).click();
@@ -114,7 +117,10 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await expect(
     page.getByRole('button', { name: 'Restore Italy fixture', exact: true }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Ledger', exact: true })
+    .click();
   if (page.viewportSize()!.width <= 760)
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();

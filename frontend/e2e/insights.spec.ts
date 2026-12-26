@@ -240,10 +240,9 @@ test('monthly category spending links to its records, including archived and unc
   await expect(
     page.getByRole('heading', { name: 'Follow the patterns.', exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Trends', exact: true })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(
+    page.locator('.view-switch').getByRole('link', { name: 'Trends', exact: true }),
+  ).toHaveAttribute('aria-current', 'page');
   await expect(panel).toHaveCount(0);
   await page.getByRole('link', { name: 'Overview', exact: true }).click();
   await chooseMonth(page, '2026', 'November');

@@ -4,6 +4,7 @@
   import CurrencyChoice from './components/CurrencyChoice.svelte';
   import { onMount, tick } from 'svelte';
   import PaletteSelect from '#lib/features/settings/PaletteSelect.svelte';
+  import Navigation from './components/Navigation.svelte';
   import CoinMark from '#lib/components/CoinMark.svelte';
   import {
     applyPalette,
@@ -540,33 +541,15 @@
       >
         <CoinMark />coinz<span>.</span>
       </a>
-      <nav class="main-nav" aria-label="Main navigation">
-        <a
-          href={resolve(selectedMonth ? `/?month=${selectedMonth}` : '/')}
-          aria-current={!importOpen && (view === 'home' || view === 'insights')
-            ? 'page'
-            : undefined}
-        >
-          Overview
-        </a>
-        <a
-          href={resolve('/entries')}
-          aria-current={importOpen || ['entries', 'imports', 'organize'].includes(view)
-            ? 'page'
-            : undefined}
-        >
-          Transactions
-        </a>
-        <a href={resolve('/categorise')} aria-current={view === 'categorise' ? 'page' : undefined}>
-          Categorise
-        </a>
-        <a
-          href={resolve(selectedMonth ? `/budgets?month=${selectedMonth}` : '/budgets')}
-          aria-current={view === 'budgets' && !importOpen ? 'page' : undefined}
-        >
-          Budget
-        </a>
-      </nav>
+      <Navigation
+        view={importOpen ? 'imports' : view}
+        month={selectedMonth}
+        {refresh}
+        settings={() => {
+          settingsOpen = true;
+          settingsDialog.showModal();
+        }}
+      />
       <details
         class="user-menu"
         bind:this={userMenu}

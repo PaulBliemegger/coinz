@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CategoryIcon from '../classification/CategoryIcon.svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
@@ -99,6 +100,7 @@
         status = 'Undone.';
       }
       search = '';
+      window.dispatchEvent(new Event('coinz-sorted'));
       await load();
     } catch (cause) {
       error = cause instanceof Error ? cause.message : 'Could not save this category.';
@@ -166,7 +168,7 @@
       <div class="choices">
         {#each quick as item, i (item.id)}
           <button class="button" disabled={busy} onclick={() => save([entry], item.id)}>
-            <kbd>{i + 1}</kbd>{item.name}
+            <kbd>{i + 1}</kbd><CategoryIcon name={item.name} />{item.name}
           </button>
         {/each}
       </div>

@@ -175,7 +175,10 @@ test('budget plans reserve savings, fulfill income once and copy only planning a
   await expect(page.getByRole('status').filter({ hasText: 'Budget saved.' })).toBeVisible();
   await editPlan(page);
   await foodTarget.fill('350');
-  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Ledger', exact: true })
+    .click();
   await page.getByRole('link', { name: 'Budget', exact: true }).click();
   await expect(foodTarget).toHaveValue('350');
   await cancel.click();

@@ -53,9 +53,9 @@ test('all-entry CSV download restores classification and optional sources throug
   await post('/transactions/classify', { ids, action: 'add_labels', label_ids: [label.id] });
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Imports', exact: true }).click();
+  await page.locator('.view-switch').getByRole('link', { name: 'Imports', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Imports', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download Entry CSV', exact: true })).toHaveCount(
     0,

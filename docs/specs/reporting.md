@@ -13,9 +13,12 @@ can put a long total below the ring.
 
 ## Home dashboard
 
-The signed-in header centers Overview, Transactions, and Budget at desktop and
-phone widths. The Overview heading holds the Month and Trends switch.
-Transactions opens Ledger. Ledger, Imports, and Organise share a switch whose
+The collapsible desktop sidebar links to Overview, Trends, Budget, Ledger,
+Categorise, Imports, Categories, Labels, Rules and Settings. On phones use
+Overview, Ledger, Categorise, Budget and More. The Categorise badge counts
+eligible entries across all history. Ledger shows a separate scoped count.
+The Overview heading holds the Month and Trends switch.
+Ledger, Imports, and Organise share a switch whose
 position stays consistent across the three views. The active tab names the workspace. Its actions wrap below the switch on phones. The shell
 remains visible during navigation, including Back and Forward, while the
 destination shows its loading state.

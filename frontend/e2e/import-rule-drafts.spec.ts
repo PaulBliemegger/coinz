@@ -39,7 +39,10 @@ test('CSV import classifies suggested groups and offers editable rule drafts', a
     await page.goto('/imports/new');
   } else {
     await page.reload();
-    await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'Ledger', exact: true })
+      .click();
     await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
   }
   const upload = page.getByRole('region', { name: 'Import CSV', exact: true });

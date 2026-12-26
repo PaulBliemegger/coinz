@@ -3,6 +3,11 @@
   import { tick } from 'svelte';
   import { api, ApiError, type Source } from '#lib/api.ts';
   import RulesManager from '#lib/features/rules/RulesManager.svelte';
+  import CategoryActions from './CategoryActions.svelte';
+  import { page } from '$app/state';
+  import { replaceState } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { untrack } from 'svelte';
   import LabelChip from './LabelChip.svelte';
   import StarterChoices from './StarterChoices.svelte';
   import {
@@ -59,7 +64,14 @@
     color = 'sage';
     error = '';
   }
-  function chooseView(view: ClassificationKind | 'rules') {
+  $effect(() => {
+    const section = page.url.searchParams.get('section');
+    untrack(() =>
+      chooseView(section === 'label' || section === 'rules' ? section : 'category', false),
+    );
+  });
+  function chooseView(view: ClassificationKind | 'rules', navigate = true) {
+    if (navigate) replaceState(resolve(`/organize?section=${view}`), page.state);
     if (view === (showRules ? 'rules' : kind)) return;
     showDefaults = false;
     showRules = view === 'rules';
@@ -313,24 +325,26 @@
           </li>{/if}
         {#each items as item (item.id)}
           <li class:editing={editId === item.id}>
-            <div>
-              {#if kind === 'label'}<LabelChip {item} />{:else}<span>
-                  {item.name}
-                </span>{/if}{#if item.archived}<span class="muted"> · Archived</span>{/if}
-            </div>
-            <div class="classification-actions">
-              <button class="button quiet" disabled={busy} onclick={() => edit(item)}>
-                Edit <span class="sr-only">{item.name}</span>
-              </button><button class="button quiet" disabled={busy} onclick={() => archive(item)}>
-                {item.archived ? 'Restore' : 'Archive'}<span class="sr-only"> {item.name}</span>
-              </button><button
-                class="button quiet"
-                disabled={busy}
-                onclick={() => previewDeletion(item)}
-              >
-                Delete<span class="sr-only"> {item.name}</span>
-              </button>
-            </div>
+            {#if kind === 'category'}
+              <CategoryActions {item} {busy} {edit} {archive} {previewDeletion} />
+            {:else}
+              <div>
+                <LabelChip {item} />{#if item.archived}<span class="muted"> · Archived</span>{/if}
+              </div>
+              <div class="classification-actions">
+                <button class="button quiet" disabled={busy} onclick={() => edit(item)}>
+                  Edit <span class="sr-only">{item.name}</span>
+                </button><button class="button quiet" disabled={busy} onclick={() => archive(item)}>
+                  {item.archived ? 'Restore' : 'Archive'}<span class="sr-only"> {item.name}</span>
+                </button><button
+                  class="button quiet"
+                  disabled={busy}
+                  onclick={() => previewDeletion(item)}
+                >
+                  Delete<span class="sr-only"> {item.name}</span>
+                </button>
+              </div>
+            {/if}
             {#if deletion?.item.id === item.id}<div
                 class="classification-delete-preview"
                 role="alert"

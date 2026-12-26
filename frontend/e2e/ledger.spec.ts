@@ -123,7 +123,7 @@ test('navigation keeps the signed-in shell mounted while destination data loads'
   let releaseEntries!: () => void;
   const entriesReady = new Promise<void>((resolve) => (releaseEntries = resolve));
   await page.route(
-    '**/api/entries?**',
+    '**/api/entries?page=**',
     async (route) => {
       await entriesReady;
       await route.continue();
@@ -131,14 +131,11 @@ test('navigation keeps the signed-in shell mounted while destination data loads'
     { times: 1 },
   );
   try {
-    await nav.getByRole('link', { name: 'Transactions' }).click();
+    await nav.getByRole('link', { name: 'Ledger' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Finding the paper trail' }),
     ).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Transactions' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(nav.getByRole('link', { name: 'Ledger' })).toHaveAttribute('aria-current', 'page');
     expect(await originalNav.evaluate((element) => element.isConnected)).toBe(true);
     await page.screenshot({ path: info.outputPath('navigation-loading.png') });
   } finally {
@@ -489,9 +486,9 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Imports', exact: true }).click();
+  await page.locator('.view-switch').getByRole('link', { name: 'Imports', exact: true }).click();
   await page.getByRole('button', { name: `Review ${filename}`, exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove 30 entries', exact: true })).toBeVisible();
   await expect(
@@ -715,9 +712,9 @@ test('overlapping imports retain one creator and disclose cross-import removals'
   }
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Imports', exact: true }).click();
+  await page.locator('.view-switch').getByRole('link', { name: 'Imports', exact: true }).click();
   await page.getByRole('button', { name: `Review ${first}`, exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove 2 entries', exact: true })).toBeEnabled();
   await expect(
@@ -739,7 +736,10 @@ test('overlapping imports retain one creator and disclose cross-import removals'
   await expect(page.getByRole('list', { name: 'Entries included in removal' })).toContainText(
     'Later addition',
   );
-  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Ledger', exact: true })
+    .click();
   if (page.viewportSize()!.width <= 760)
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
@@ -750,7 +750,8 @@ test('overlapping imports retain one creator and disclose cross-import removals'
 for (const view of ['dashboard', 'insights', 'entries', 'imports']) {
   test(`${view} returns to login after logout in another tab`, async ({ page }, info) => {
     await login(page, `${info.project.name}-user`);
-    if (view === 'insights') await page.getByRole('link', { name: 'Trends', exact: true }).click();
+    if (view === 'insights')
+      await page.locator('.view-switch').getByRole('link', { name: 'Trends', exact: true }).click();
     if (view === 'entries') await page.getByRole('link', { name: 'View all' }).click();
     if (view === 'imports')
       await page.route(
@@ -759,8 +760,14 @@ for (const view of ['dashboard', 'insights', 'entries', 'imports']) {
         { times: 1 },
       );
     if (view === 'imports') {
-      await page.getByRole('link', { name: 'Transactions', exact: true }).click();
-      await page.getByRole('link', { name: 'Imports', exact: true }).click();
+      await page
+        .getByRole('navigation', { name: 'Main navigation' })
+        .getByRole('link', { name: 'Ledger', exact: true })
+        .click();
+      await page
+        .locator('.view-switch')
+        .getByRole('link', { name: 'Imports', exact: true })
+        .click();
     }
     if (view !== 'imports')
       await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
@@ -932,7 +939,7 @@ test('Imports manages profile column names without uploading or changing history
   await clean(page);
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
   const views = page.getByRole('navigation', { name: 'Transaction views' });
   const switchPosition = await views.boundingBox();

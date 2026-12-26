@@ -1,0 +1,243 @@
+<script lang="ts">
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { onMount } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
+  import { api, type EntriesPage } from '#lib/api.ts';
+  import { escapeToCancel } from '../features/ledger/escape.ts';
+  let {
+    view,
+    month,
+    settings,
+    refresh,
+  }: { view: string; month: string | null; settings: () => void; refresh: number } = $props();
+  let collapsed = $state(false);
+  let more = $state(false);
+  let toggle: HTMLButtonElement;
+  let updated = $state(0);
+  let count = $state<number>();
+  let section = $derived(page.url.searchParams.get('section') ?? 'category');
+  let current = $derived(view === 'organize' ? section : view);
+  onMount(() => {
+    const update = () => updated++;
+    window.addEventListener('coinz-sorted', update);
+    return () => window.removeEventListener('coinz-sorted', update);
+  });
+  afterNavigate(() => {
+    more = false;
+  });
+  function close() {
+    if (more) {
+      more = false;
+      toggle.focus();
+    }
+  }
+  $effect(() => {
+    void updated;
+    void refresh;
+    void view;
+    let active = true;
+    count = undefined;
+    api<EntriesPage>('/entries?unsorted=true&page_size=1')
+      .then((data) => {
+        if (active) count = data.unsorted_count;
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  });
+  const destinations = $derived([
+    ['home', 'Overview', month ? `/?month=${month}` : '/', 'M3 11 12 3l9 8v10H3Z M9 21v-7h6v7'],
+    [
+      'insights',
+      'Trends',
+      month ? `/insights?month=${month}` : '/insights',
+      'M3 19V5m0 14h18M6 14l4-5 4 2 6-7',
+    ],
+    [
+      'budgets',
+      'Budget',
+      month ? `/budgets?month=${month}` : '/budgets',
+      'M4 5h16v15H4zM4 10h16M8 3v4m8-4v4M8 15h4',
+    ],
+    ['entries', 'Ledger', '/entries', 'M4 3h16v18H4zM8 3v18m4-13h4m-4 5h4'],
+    ['categorise', 'Categorise', '/categorise', 'M3 6h7l2 3h9v11H3zM8 14l3 3 6-6'],
+    ['imports', 'Imports', '/imports', 'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6'],
+    [
+      'category',
+      'Categories',
+      '/organize?section=category',
+      'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    ],
+    ['label', 'Labels', '/organize?section=label', 'M3 4h10l9 9-9 9-10-10zM8 8h1'],
+    ['rules', 'Rules', '/organize?section=rules', 'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4'],
+  ] as const);
+</script>
+
+<nav aria-label="Main navigation" class:collapsed class:more use:escapeToCancel={close}>
+  <button
+    class="collapse"
+    aria-expanded={!collapsed}
+    aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+    onclick={() => (collapsed = !collapsed)}
+  >
+    {collapsed ? '»' : '«'}
+  </button>
+  {#each destinations as [id, name, path, icon] (id)}
+    <a
+      href={resolve(path)}
+      aria-current={current === id ? 'page' : undefined}
+      aria-label={name}
+      title={id === 'categorise' && count !== undefined
+        ? `${count} unsorted across all entries`
+        : name}
+      class:extra={!['home', 'entries', 'categorise', 'budgets'].includes(id)}
+      class:budget={id === 'budgets'}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
+      <span>{name}</span>
+      {#if id === 'categorise' && count !== undefined}<small aria-hidden="true">{count}</small>{/if}
+    </a>
+  {/each}
+  <button
+    class="extra"
+    aria-label="Open Settings"
+    title="Settings"
+    onclick={() => {
+      more = false;
+      settings();
+    }}
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" />
+    </svg><span>Settings</span>
+  </button>
+  <button class="toggle" bind:this={toggle} aria-expanded={more} onclick={() => (more = !more)}>
+    More
+  </button>
+</nav>
+
+<style>
+  nav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 4;
+    width: 12rem;
+    overflow: auto;
+    background: var(--paper);
+    padding: 0.5rem;
+    border-right: 1px solid var(--line);
+  }
+  nav a,
+  nav button {
+    display: flex;
+    width: 100%;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.5rem;
+    min-height: 44px;
+    background: transparent;
+    border: 0;
+    border-radius: 0.65rem;
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 0.94rem;
+  }
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  nav [aria-current],
+  a:hover,
+  button:hover {
+    background: var(--soft);
+    font-weight: 700;
+  }
+  small {
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    margin-left: auto;
+  }
+  .toggle {
+    display: none;
+  }
+  @media (min-width: 1001px) {
+    nav.collapsed {
+      width: 4rem;
+    }
+    .collapsed span,
+    .collapsed small {
+      display: none;
+    }
+    .collapsed :is(a, button) {
+      justify-content: center;
+    }
+    nav .collapse {
+      justify-content: end;
+      font-size: 1.4rem;
+    }
+    :global(.app-shell:has(nav.collapsed)) {
+      padding-left: 4rem;
+    }
+  }
+  @media (max-width: 1000px) {
+    nav {
+      position: static;
+      grid-column: 1/-1;
+      grid-row: 2;
+      display: flex;
+      flex-wrap: wrap;
+      width: 100%;
+      padding: 0 0 0.25rem;
+      border: none;
+      overflow: visible;
+    }
+    nav a,
+    nav button {
+      flex: 1;
+      justify-content: center;
+      flex-direction: column;
+      gap: 0;
+      padding: 0 0.2rem;
+      width: auto;
+      font-size: 0.875rem;
+      position: relative;
+    }
+    nav .collapse,
+    nav:not(.more) .extra {
+      display: none;
+    }
+    .budget {
+      order: 1;
+    }
+    .toggle {
+      display: flex;
+      order: 2;
+    }
+    .extra {
+      order: 3;
+      min-width: 30%;
+    }
+    small {
+      position: absolute;
+      top: -0.25rem;
+      right: 0;
+      font-size: 0.75rem;
+      background: var(--paper);
+      border-radius: 0.5rem;
+    }
+  }
+  @media (max-width: 365px) {
+    nav a,
+    nav button {
+      font-size: 0.8rem;
+      padding: 0;
+    }
+  }
+</style>

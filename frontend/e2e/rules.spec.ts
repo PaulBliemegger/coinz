@@ -33,7 +33,7 @@ test('history suggestions keep draft, save and historical application separate',
   await page.route(route, (request) => request.fulfill({ json: [] }), { times: 1 });
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
   await page.getByRole('link', { name: 'Organise', exact: true }).click();
   await page.getByRole('button', { name: 'Rules', exact: true }).click();
@@ -204,7 +204,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await page.reload();
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
   await page.getByRole('link', { name: 'Organise', exact: true }).click();
   await page.getByRole('button', { name: 'Rules', exact: true }).click();
@@ -252,7 +252,10 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   ).toBeAttached();
   await dialog.getByRole('button', { name: 'Close transaction', exact: true }).click();
   await dialog.getByRole('button', { name: 'Discard changes', exact: true }).click();
-  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Ledger', exact: true })
+    .click();
   if (page.viewportSize()!.width <= 760)
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
@@ -339,7 +342,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
 
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
   await page.getByRole('link', { name: 'Organise', exact: true }).click();
   await page.getByRole('button', { name: 'Rules', exact: true }).click();

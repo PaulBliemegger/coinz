@@ -60,3 +60,37 @@ test('Focus keeps failures, skips and undo distinct across 101 entries', async (
   await count(100);
   await page.screenshot({ path: info.outputPath('focus.png') });
 });
+
+test('navigation and compact category actions stay reachable', async ({ page }, info) => {
+  await page.goto('/');
+  await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-navigation');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  if (info.project.name === 'phone') await nav.getByRole('button', { name: 'More' }).tap();
+  else {
+    await nav.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await nav.getByRole('button', { name: 'Expand sidebar' }).click();
+  }
+  await nav.getByRole('link', { name: 'Categories' }).click();
+  await page.getByRole('button', { name: 'Add category', exact: true }).click();
+  const name = 'Utilities & communication';
+  await page.getByLabel('New category', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Create category' }).click();
+  for (const width of info.project.name === 'phone' ? [320, 390] : [1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const trigger = page.getByRole('button', { name: 'Actions for ' + name });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Archive', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await page.screenshot({ path: info.outputPath('categories-' + width + '.png') });
+  }
+  await page.getByRole('button', { name: 'Edit ' + name }).click();
+  await expect(page.locator('.classification-manage-form input').first()).toHaveValue(name);
+});
