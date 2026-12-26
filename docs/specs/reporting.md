@@ -252,12 +252,12 @@ page after deletions. No all-results bulk deletion is offered: use
 
 ## API and acceptance evidence
 
-An import receipt can open Transactions with `import_batch=<UUID>`. The filter
+An import receipt can open Ledger or [Categorise](classification.md#categorise) with `import_batch=<UUID>`. The filter
 shows only live entries added by that owned batch and applies to both the list
 and its totals. Clear import filter returns to the other selected filters.
 
 - `GET /api/entries?start=YYYY-MM-DD&end=YYYY-MM-DD&q=…&page=1&page_size=25`
-  returns `{ entries, totals, page, page_size, pages }`. Dates/search are optional;
+  returns `{ entries, totals, unsorted_count, page, page_size, pages }`. Dates/search are optional;
   omitted dates mean all history. Page sizes are 1–100. Optional `sort` accepts
   `newest` (default), `oldest`, or `highest`. `totals` contains cents
   strings `income_cents`, `spending_cents`, `net_cents`, and `transaction_count`.

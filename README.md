@@ -34,7 +34,7 @@ and file-managed YAML profiles remain deferred. See [product scope](docs/product
 
 ## Review a CSV import
 
-1. Open **Transactions → Import CSV**. Choose a saved profile or map Date, Amount,
+1. Open **Ledger → Import CSV**. Choose a saved profile or map Date, Amount,
    and Description, then choose **Review entries**.
 2. Check any possible duplicates and the category or label suggestions from
    existing rules.
@@ -42,6 +42,9 @@ and file-managed YAML profiles remain deferred. See [product scope](docs/product
    a phrase. Choose or create a category to assign it to the whole group.
 4. Import the selected entries. On the receipt, open any rule draft you want to
    reuse, preview its matches, and save it for future suggestions.
+5. Choose **Categorise this import** to finish outstanding entries. Use Focus
+   for single choices or List to review similar entries and exclude exceptions.
+   [Categorise](docs/specs/classification.md#categorise) in navigation covers all history.
 
 To try a group, use two uncategorized rows on different dates with descriptions
 like `MARKET NORTH 201` and `MARKET NORTH 202`. See the
@@ -59,7 +62,7 @@ for the exact grouping and rule behavior.
 3. Check both income and spending in **Overview**. Open a category or label to see
    its entries. Compare **Budget** at the same cutoff, link salary once, and reserve
    savings separately. **Trends** shows the wider pattern.
-4. Wrong file? Cancel before importing, or use **Transactions → Imports → Review**
+4. Wrong file? Cancel before importing, or use **Ledger → Imports → Review**
    to inspect protected edits before removing additions. For full recovery use an
    [account backup](docs/specs/data-portability.md#account-backup). Follow the
    [backup and upgrade guide](docs/deployment.md#updates-and-recovery) before upgrading.

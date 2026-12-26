@@ -116,7 +116,7 @@ control or the pencil on Market Hall. Resize the window to compare the
 desktop panel and phone sheet. The reference starts with one selected example
 transaction and shows the three-coin mark at 16 and 32 pixels.
 
-The app uses one centered global navigation bar. Month and Trends switch within
+Use a collapsible sidebar on desktop and a labelled row with More on phones. Month and Trends switch within
 the Overview heading. Ledger keeps a direct Import CSV action beside Add
 transaction in a toolbar shared by Ledger, Imports, and Organise. The switch
 and actions sit to the right of the heading on desktop. On phones the current
