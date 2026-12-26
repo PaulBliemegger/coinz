@@ -4,6 +4,8 @@ Status: established direction. [Feature specs](specs/README.md) own detailed
 interaction rules and implementation status; the
 [development guide](development.md#verification-status) records current verification limits.
 
+See the [proposed workflow and icon references](designs/workflows/README.md) for #44–46. These concepts guide visual decisions while feature specs describe implemented behaviour.
+
 ## Warm, quiet, useful
 
 - Lead with the person's task and financial meaning. Transaction description,

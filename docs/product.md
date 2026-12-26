@@ -86,6 +86,23 @@ Per-user entry CSV export and restoration through import review are implemented.
 Versioned per-user settings JSON supports empty-account restoration before CSV; full database recovery
 remains a separate operational backup concern. See [entry export and reimport](specs/data-portability.md).
 
+## Planning and versioning
+
+A ticket describes one testable change. An epic groups related tickets around
+a user outcome. A GitHub milestone can cover several epics. Keep the current
+scope and sequence in [GitHub](https://github.com/PaulBliemegger/coinz/milestones)
+and let milestone assignments carry the version so ticket titles stay useful
+when plans change.
+
+Review each epic on `dev` and record acceptance and outstanding checks in its
+tracker. A development milestone can close without a package version bump,
+tag or stable release. Identify a development build by its commit in Settings.
+
+Choose the next stable version when preparing a release to `main`. It can
+differ from the milestone name. Follow the [stable release procedure](deployment.md#stable-release-procedure)
+and cover all changes since the last published release, including migrations
+and rollback instructions.
+
 ## v0.2.0 release scope
 
 The goal is to rely on Coinz for an ordinary month and recover from a mistake
