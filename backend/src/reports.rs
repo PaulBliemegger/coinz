@@ -32,6 +32,8 @@ pub struct Filter {
     #[serde(default)]
     unsorted: bool,
     #[serde(default)]
+    evidence: bool,
+    #[serde(default)]
     unlabeled: bool,
     #[serde(default)]
     entry_type: EntryType,
@@ -142,6 +144,9 @@ impl Filter {
 }
 #[derive(Serialize, FromRow)]
 pub struct Entry {
+    #[sqlx(skip)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    advice: Option<crate::rules::queue::Advice>,
     revision: i64,
     #[sqlx(skip)]
     category: Option<classification::Item>,
@@ -226,7 +231,13 @@ pub async fn entries(
     let size = filter.page_size.unwrap_or(25);
     let pages = (values.len() as u32).div_ceil(size).max(1);
     let page = filter.page.unwrap_or(1).min(pages);
-    let entries = page_rows(&filter, &user.id, page, size, &mut tx).await?;
+    let mut entries = page_rows(&filter, &user.id, page, size, &mut tx).await?;
+    if filter.unsorted && filter.evidence && !entries.is_empty() {
+        let evidence = crate::rules::queue::Evidence::read(&mut tx, &user.id).await?;
+        for entry in &mut entries {
+            entry.advice = Some(evidence.advice(&entry.description, &entry.source_id));
+        }
+    }
     tx.commit().await?;
     Ok(Json(Entries {
         unsorted_count,

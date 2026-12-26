@@ -1,14 +1,36 @@
 <script lang="ts">
+  import Advice from './Advice.svelte';
+  import RuleEditor from '../rules/RuleEditor.svelte';
+  import type { RuleSeed } from '../rules/types.ts';
   import ReviewList from './ReviewList.svelte';
   import CategoryIcon from '../classification/CategoryIcon.svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
-  import { api, type EntriesPage, type Transaction } from '#lib/api.ts';
+  import { api, type EntriesPage, type Source, type Transaction } from '#lib/api.ts';
   import { money, dateLabel } from '#lib/money.ts';
   import type { ClassificationCatalog } from '../classification/types.ts';
-  let { catalog, query, scope }: { catalog: ClassificationCatalog; query: string; scope: string } =
-    $props();
+  let {
+    catalog,
+    query,
+    scope,
+    sources,
+    oncatalogchanged,
+  }: {
+    catalog: ClassificationCatalog;
+    query: string;
+    scope: string;
+    sources: Source[];
+    oncatalogchanged: () => Promise<void>;
+  } = $props();
+  type Draft = Omit<RuleSeed, 'label_ids'> & { support: number };
+  let draft = $state<Draft | null>(null);
+  let editor = $state<HTMLDialogElement>();
+  let editing = $state(false);
+  let locked = $state(false);
+  $effect(() => {
+    if (editing && editor && !editor.open) editor.showModal();
+  });
   const categories = $derived(catalog.categories.filter((c) => !c.archived));
   const quick = $derived(categories.slice(0, 6));
   let search = $state('');
@@ -54,6 +76,7 @@
     try {
       const params = new SvelteURLSearchParams(query);
       params.set('unsorted', 'true');
+      params.set('evidence', 'true');
       params.set('page_size', '100');
       for (let page = start; ; page++) {
         params.set('page', String(page));
@@ -79,7 +102,7 @@
     status = 'Skipped for now.';
     if (!current) void load();
   }
-  async function save(entries: Transaction[], category: string | null) {
+  async function save(entries: Transaction[], category: string | null, phrase?: string) {
     if (busy || !entries.length || unavailable) return;
     busy = true;
     error = '';
@@ -87,13 +110,14 @@
     const ids = entries.map((e) => e.id);
     try {
       if (category) {
-        const revisions = await api<Record<string, number>>(
+        const result = await api<{ revisions: Record<string, number>; draft: Draft | null }>(
           '/transactions/categorise',
           'POST',
-          { ids, category_id: category },
+          { ids, category_id: category, phrase },
           entries,
         );
-        undo = entries.map((e) => ({ ...e, revision: revisions[e.id] }));
+        undo = entries.map((e) => ({ ...e, revision: result.revisions[e.id] }));
+        draft = result.draft;
         status = 'Category saved.';
       } else {
         await api(
@@ -103,6 +127,7 @@
           entries,
         );
         undo = [];
+        draft = null;
         status = 'Undone.';
       }
       search = '';
@@ -136,7 +161,15 @@
       (target.isContentEditable || target.closest('input,textarea,select,[role="textbox"]'))
     )
       return;
-    if (/^[1-6]$/.test(event.key) && quick[Number(event.key) - 1]) {
+    const suggested = categories.find((c) => c.id === current?.advice?.category_id);
+    if (
+      event.key === 'Enter' &&
+      suggested &&
+      !(target instanceof HTMLElement && target.closest('a,button,summary'))
+    ) {
+      event.preventDefault();
+      void save([current], suggested.id);
+    } else if (/^[1-6]$/.test(event.key) && quick[Number(event.key) - 1]) {
       event.preventDefault();
       void save([current], quick[Number(event.key) - 1].id);
     } else if (/^\p{L}$/u.test(event.key) && field) {
@@ -229,6 +262,12 @@
           />
           <button class="button quiet" disabled={busy} onclick={skip}>Skip</button>
         </div>
+        {#if !search.trim()}<Advice
+            {entry}
+            {categories}
+            disabled={busy}
+            accept={(id) => save([entry], id)}
+          />{/if}
         {#if search.trim()}
           {#each results as item (item.id)}<button
               class="button"
@@ -251,6 +290,46 @@
         Review skipped
       </button>
     {:else}<h3>All sorted in this scope.</h3>{/if}
+  {/if}
+  {#if draft}
+    <aside class="notice" aria-label="Suggested rule">
+      <strong>Use {categories.find((c) => c.id === draft?.category_id)?.name} next time?</strong>
+      <p>
+        {draft.operator === 'equals' ? 'Equals' : 'Contains'} “{draft.description}” · {sources.find(
+          (s) => s.id === draft?.source_id,
+        )?.name ?? 'All sources'} · {draft.support} recorded
+      </p>
+      <button class="button" disabled={busy} onclick={() => (editing = true)}>Review rule</button>
+      <button class="button quiet" disabled={busy} onclick={() => (draft = null)}>
+        Dismiss draft
+      </button>
+    </aside>
+    {#if editing}
+      <dialog
+        bind:this={editor}
+        aria-label="Create labeling rule"
+        oncancel={(e) => {
+          if (locked) e.preventDefault();
+        }}
+        onclose={() => (editing = false)}
+      >
+        <RuleEditor
+          {catalog}
+          {sources}
+          seed={{ ...draft, label_ids: [] }}
+          {oncatalogchanged}
+          requirePreview
+          onbusy={(value) => (locked = value)}
+          onclose={() => editor?.close()}
+          onsaved={async () => {
+            editing = false;
+            draft = null;
+            status = 'Rule saved for future suggestions.';
+            await load();
+          }}
+        />
+      </dialog>
+    {/if}
   {/if}
   {#if status}<p role="status">{status}</p>{/if}
   <p class="muted">

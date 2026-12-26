@@ -1,0 +1,44 @@
+<script lang="ts">
+  import type { Transaction } from '#lib/api.ts';
+  import type { ClassificationItem } from '../classification/types.ts';
+  let {
+    entry,
+    categories,
+    accept,
+    disabled,
+  }: {
+    entry: Transaction;
+    categories: ClassificationItem[];
+    accept: (id: string) => void;
+    disabled: boolean;
+  } = $props();
+  const advice = $derived(entry.advice);
+  const category = $derived(categories.find((c) => c.id === advice?.category_id));
+</script>
+
+{#if advice?.conflict}
+  <span class="conflict">
+    Conflicting or archived choices · Review individually {advice.rules.join(', ')}
+  </span>
+{:else if category && advice}
+  <button class="button quiet" {disabled} onclick={() => accept(category.id)}>
+    Use {category.name} · {advice.rules.length
+      ? 'Rule · ' + advice.rules.join(', ')
+      : 'History'}{advice.support ? ' · ' + advice.support + ' recorded' : ''}
+  </button>
+{/if}
+
+<style>
+  .conflict {
+    color: var(--review-ink);
+    background: var(--review-fill);
+    display: block;
+    padding: 0.3rem;
+  }
+  button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+    margin-top: 0.25rem;
+  }
+</style>

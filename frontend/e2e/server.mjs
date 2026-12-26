@@ -16,6 +16,7 @@ const regularUsers = projects.flatMap((project) =>
   [
     'queue',
     'list',
+    'advice',
     'navigation',
     'transfer',
     'user',

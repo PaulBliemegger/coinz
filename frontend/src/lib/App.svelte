@@ -836,6 +836,8 @@
         {:else if view === 'categorise'}
           {@const batch = page.url.searchParams.get('import_batch')}
           {#key batch}<Queue
+              {sources}
+              oncatalogchanged={reloadCatalog}
               {catalog}
               scope={batch ? 'Selected import' : 'All entries'}
               query={batch ? 'import_batch=' + encodeURIComponent(batch) : ''}

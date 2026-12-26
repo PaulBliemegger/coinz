@@ -403,10 +403,16 @@ pub async fn assign(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Categorise {
+    phrase: Option<String>,
     ids: Vec<String>,
     category_id: String,
 }
 
+#[derive(Serialize)]
+pub struct Categorised {
+    revisions: std::collections::HashMap<String, i64>,
+    draft: Option<crate::rules::queue::Draft>,
+}
 // Return the exact post-write revisions under the lock. A later read could
 // inadvertently authorise undo over a change made by another editor.
 pub async fn categorise(
@@ -414,33 +420,49 @@ pub async fn categorise(
     session: Session,
     headers: axum::http::HeaderMap,
     Json(input): Json<Categorise>,
-) -> Result<Json<std::collections::HashMap<String, i64>>> {
+) -> Result<Json<Categorised>> {
     let user = auth::user(&session, &state.pool).await?;
     validate_ids(&input.ids, false)?;
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     crate::ledger::check_revisions(&mut tx, &user.id, &input.ids, &headers).await?;
     let mut revisions = std::collections::HashMap::new();
-    for id in input.ids {
-        let transfer: bool =
-            sqlx::query_scalar("SELECT is_transfer FROM transactions WHERE user_id=? AND id=?")
-                .bind(&user.id)
-                .bind(&id)
-                .fetch_one(&mut *tx)
-                .await?;
-        if transfer || entry_category(&mut tx, &user.id, &id).await?.is_some() {
+    let evidence = if input.ids.len() > 1 {
+        Some(crate::rules::queue::Evidence::read(&mut tx, &user.id).await?)
+    } else {
+        None
+    };
+    for id in &input.ids {
+        let (transfer, description, source): (bool, String, Option<String>) = sqlx::query_as(
+            "SELECT is_transfer,description,source_id FROM transactions WHERE user_id=? AND id=?",
+        )
+        .bind(&user.id)
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if evidence
+            .as_ref()
+            .is_some_and(|e| e.advice(&description, &source).conflict)
+        {
+            return Err(AppError::invalid(
+                "Conflicting evidence. Refresh and review the entry individually.",
+            ));
+        }
+        if transfer || entry_category(&mut tx, &user.id, id).await?.is_some() {
             return Err(AppError::invalid(
                 "Only uncategorized, non-transfer entries can be sorted. Refresh and review your selection.",
             ));
         }
-        set_category(&mut tx, &user.id, &id, Some(&input.category_id)).await?;
+        set_category(&mut tx, &user.id, id, Some(&input.category_id)).await?;
         let revision =
             sqlx::query_scalar("SELECT revision FROM transactions WHERE user_id=? AND id=?")
                 .bind(&user.id)
-                .bind(&id)
+                .bind(id)
                 .fetch_one(&mut *tx)
                 .await?;
-        revisions.insert(id, revision);
+        revisions.insert(id.clone(), revision);
     }
+    let draft =
+        crate::rules::queue::draft(&mut tx, &user.id, &input.ids, input.phrase.as_deref()).await?;
     tx.commit().await?;
-    Ok(Json(revisions))
+    Ok(Json(Categorised { revisions, draft }))
 }

@@ -272,3 +272,21 @@ recorded-history suggestions, deletion counts/atomicity, and target lifecycle.
 Frontend import tests cover manual precedence across suggestion refresh. Browser journeys define responsive rule
 editing, history scans and applications, conflicts, deletion confirmations,
 and CSV receipt draft dismissal and saving.
+
+### Categorise evidence and drafts
+
+The scoped queue requests `unsorted=true&evidence=true` from Entries. Each
+row's advice combines enabled category rules with exact case-insensitive,
+same-source history. At least two classified examples with a meaningful
+description are needed for history alone. A matching category rule can stand
+alone. Transfers and linked refunds do not support history. Disagreement or
+archived history blocks a suggestion and group selection. Correct the row
+individually in Focus. Accepting a suggestion sets only the category.
+
+An assignment can return a temporary Equals draft for repeats or a Contains
+draft for a reviewed group phrase. At least two same-source classified
+matches must agree. Check the proposed scope for other categories and active
+category rules, including other sources when the draft is source-free.
+Review rule opens the ordinary editor. Preview the current definition before
+Save. Dismissal changes nothing. Import decisions and existing entries are
+never rewritten by saving a rule.

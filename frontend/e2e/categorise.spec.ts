@@ -163,3 +163,60 @@ test('List applies a reviewed subset and refuses stale selections', async ({ pag
   await expect(page.getByText('3 remaining', { exact: true })).toBeVisible();
   expect((await read()).every((e) => !e.category)).toBeTruthy();
 });
+
+test('history needs agreement and a reviewed rule only suggests future imports', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-advice');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Log in').click();
+  await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
+  const headers = {
+    'X-CSRF-Token': (await (await page.request.get('/api/session')).json()).csrf_token,
+  };
+  async function post(path: string, data: unknown) {
+    const r = await page.request.post('/api/' + path, { headers, data });
+    expect(r.ok()).toBeTruthy();
+    return r.json();
+  }
+  const category = await post('classification', {
+    kind: 'category',
+    name: 'Groceries',
+    color: 'sage',
+  });
+  const csv =
+    'date,description,amount,external_id\n' +
+    [1, 2, 3, 4].map((i) => `2026-03-01,North Foods,-${i}.00,f${i}\n`).join('');
+  await post('imports/commit', { csv, decisions: [] });
+  await page.goto('/categorise');
+  const quick = page.locator('.choices button').first();
+  await quick.click();
+  await expect(page.getByText('3 remaining', { exact: true })).toBeVisible();
+  await expect(button('Review rule')).toHaveCount(0);
+  await quick.click();
+  await expect(page.getByText('2 remaining', { exact: true })).toBeVisible();
+  const read = async (path: string) => (await page.request.get('/api/' + path)).json();
+  const before = await read('entries');
+  const rules = await read('rules');
+  await button('Dismiss draft').click();
+  expect(await read('entries')).toEqual(before);
+  expect(await read('rules')).toEqual(rules);
+  await page.getByRole('button', { name: /Use Groceries.*History.*2 recorded/ }).click();
+  await button('Review rule').click();
+  await expect(button('Save rule')).toBeDisabled();
+  await button('Preview matching entries').click();
+  await expect(page.getByRole('region', { name: 'Matching entries' })).toContainText(
+    '4 matching entries',
+  );
+  await button('Save rule').click();
+  await expect(
+    page.getByRole('button', { name: /Use Groceries.*Rule.*North Foods/ }),
+  ).toBeVisible();
+  expect((await read('entries?unsorted=true')).unsorted_count).toBe(1);
+  const next = await post('imports/preview', {
+    csv: 'date,description,amount,external_id\n2026-04-01,North Foods,-6.00,next\n',
+  });
+  expect(next.rows[0].rule_suggestions.category_id).toBe(category.id);
+});

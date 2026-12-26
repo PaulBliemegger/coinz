@@ -187,6 +187,8 @@
     Back to filtered Ledger
   </button>
   <Queue
+    {sources}
+    {oncatalogchanged}
     {catalog}
     {query}
     scope={importBatch ? 'Selected import · Ledger filters' : 'Filtered Ledger'}

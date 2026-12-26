@@ -664,7 +664,9 @@ async fn categorise_checks_ownership_eligibility_and_exact_undo_revisions() {
     );
     let read = "/api/entries?unsorted=true&page_size=1";
     assert_eq!(alice.call("GET", read, None).await.1["unsorted_count"], 2);
-    let (status, revisions) = alice.call("POST", path, Some(sort.clone())).await;
+    let (status, saved) = alice.call("POST", path, Some(sort.clone())).await;
+    let revisions = saved["revisions"].clone();
+    assert_eq!(saved["draft"]["support"], 2);
     assert_eq!(status, StatusCode::OK);
     assert_ne!(alice.call("POST", path, Some(sort)).await.0, StatusCode::OK);
     let undo = json!({"ids":[a,b],"action":"set_category","category_id":null});
@@ -691,4 +693,41 @@ async fn categorise_checks_ownership_eligibility_and_exact_undo_revisions() {
         StatusCode::CONFLICT
     );
     assert_eq!(alice.call("GET", read, None).await.1["unsorted_count"], 0);
+}
+
+#[tokio::test]
+async fn categorise_mixed_history_prevents_stale_group_choice() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let food = classification_item(&mut alice, "category", "Food").await;
+    let other = classification_item(&mut alice, "category", "Other").await;
+    let a = alice.entry(None, "2026-03-01", "1", "expense").await;
+    let b = alice.entry(None, "2026-03-02", "2", "expense").await;
+    let c = alice.entry(None, "2026-03-03", "3", "expense").await;
+    let d = alice.entry(None, "2026-03-04", "4", "expense").await;
+    classify(
+        &mut alice,
+        json!({"ids":[a],"action":"set_category","category_id":food}),
+    )
+    .await;
+    let path = "/api/entries?unsorted=true&evidence=true";
+    let advice = alice.call("GET", path, None).await.1["entries"][0]["advice"].clone();
+    assert_eq!(advice["support"], 1);
+    assert!(advice["category_id"].is_null());
+    classify(
+        &mut alice,
+        json!({"ids":[b],"action":"set_category","category_id":other}),
+    )
+    .await;
+    let attempt = json!({"ids":[c,d],"category_id":food});
+    assert_eq!(
+        alice
+            .call("POST", "/api/transactions/categorise", Some(attempt))
+            .await
+            .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let page = alice.call("GET", path, None).await.1;
+    assert_eq!(page["unsorted_count"], 2);
+    assert_eq!(page["entries"][0]["advice"]["conflict"], true);
 }

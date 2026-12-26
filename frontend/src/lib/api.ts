@@ -17,6 +17,7 @@ export interface Source {
   latest_transaction_date: string | null;
 }
 export interface Transaction {
+  advice?: { category_id: string | null; support: number; rules: string[]; conflict: boolean };
   revision: number;
   purchase_id: string | null;
   purchase_description?: string | null;

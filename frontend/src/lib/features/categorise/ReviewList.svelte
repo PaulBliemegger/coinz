@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Advice from './Advice.svelte';
   import { selectEntry } from '../ledger/selection.ts';
   import RoundSelection from '#lib/components/selection/RoundSelection.svelte';
   import type { Transaction } from '#lib/api.ts';
@@ -17,7 +18,7 @@
     rows: Transaction[];
     categories: ClassificationItem[];
     busy: boolean;
-    save: (entries: Transaction[], category: string) => Promise<void>;
+    save: (entries: Transaction[], category: string, phrase?: string) => Promise<void>;
     pageNumber: number;
     pages: number;
     load: (page: number) => Promise<void>;
@@ -64,15 +65,16 @@
       </span>
     </button>
     {#if active === index}
+      {@const eligible = group.rows.filter((e) => !e.advice?.conflict)}
       {@const chosen = group.rows.filter((e) => selected.includes(e.id))}
       <div class="actions">
         <label>
           <input
             type="checkbox"
-            checked={chosen.length === group.rows.length}
+            checked={!!eligible.length && chosen.length === eligible.length}
             disabled={busy}
             onchange={(event) =>
-              (selected = event.currentTarget.checked ? group.rows.map((e) => e.id) : [])}
+              (selected = event.currentTarget.checked ? eligible.map((e) => e.id) : [])}
           /> Select group
         </label>
         <select aria-label="Category for selection" disabled={busy} bind:value={category}>
@@ -82,7 +84,12 @@
         <button
           class="button primary"
           disabled={busy || !category || !chosen.length}
-          onclick={() => save(chosen, category)}
+          onclick={() =>
+            save(
+              chosen,
+              category,
+              group.phrase === 'Individual entries' ? undefined : group.phrase,
+            )}
         >
           Apply to {chosen.length} selected
         </button>
@@ -92,7 +99,7 @@
           <RoundSelection
             label={'Select ' + entry.description + ' ' + money(entry.amount_cents, true)}
             selected={selected.includes(entry.id)}
-            disabled={busy}
+            disabled={busy || entry.advice?.conflict}
             onselect={(checked) => (selected = selectEntry(selected, entry.id, checked))}
           />
           <div>
@@ -100,6 +107,12 @@
               {dateLabel(entry.date)} · {entry.source_name ?? 'No source'}
               {entry.labels.map((l) => l.name).join(' · ')}
             </small>
+            <Advice
+              {entry}
+              {categories}
+              disabled={busy || !!chosen.length}
+              accept={(id) => save([entry], id)}
+            />
           </div>
           <strong>{money(entry.amount_cents, true)}</strong>
         </div>

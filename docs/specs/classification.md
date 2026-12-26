@@ -268,7 +268,7 @@ visit only and leaves the count unchanged. Review skipped starts another pass.
 
 `POST /api/transactions/categorise` takes ids and category_id with the Ledger
 revision header. It checks up to 100 distinct owned eligible entries in one
-write transaction and returns their new revisions keyed by ID. Undo uses those
+write transaction and returns `revisions` keyed by ID and an optional `draft`. Undo uses those
 revisions to clear just the last assignment through ordinary classification.
 Both edits preserve labels and advance import protection. Refresh and review
 after a stale edit. A failed save keeps the entry available.
