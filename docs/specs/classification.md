@@ -276,3 +276,13 @@ after a stale edit. A failed save keeps the entry available.
 Category names open Edit. The adjacent actions disclosure also offers Edit,
 Archive (or Restore) and Delete. Escape returns focus to the trigger. Shared
 pictograms are decorative and unmatched names use a folder.
+
+### List review
+
+List groups the same queue by source and shared import phrases or repeated
+whole descriptions. Generic payment words alone do not form groups. Amounts
+are signed page totals. Expand one group, select rows or select the group and
+exclude exceptions, choose a category and Apply to the stated number. Selection
+is local to this expanded group and page of up to 100. Changing page, group
+or view and refreshing discard it. Assignments and Undo return to page one
+because the set shrinks. Stale revisions reject the whole set.

@@ -20,6 +20,12 @@ export function importPatterns(
     };
   });
 
+  return sharedPatterns(rows);
+}
+
+export function sharedPatterns<T extends { record: number; description: string }>(
+  rows: { row: T; description: string; available: boolean }[],
+): { phrase: string; rows: T[] }[] {
   // Gather phrases from the start of descriptions. Check the full literal match
   // set below, because the saved rule can also match in the middle of a description.
   const prefixes = new Map<
@@ -44,7 +50,7 @@ export function importPatterns(
   }
 
   const used = new Set<number>();
-  const patterns: ImportPattern[] = [];
+  const patterns: { phrase: string; rows: T[] }[] = [];
   const repeated = [...prefixes.entries()]
     .filter(([, prefix]) => prefix.repeated)
     .sort(([a], [b]) => b.length - a.length);

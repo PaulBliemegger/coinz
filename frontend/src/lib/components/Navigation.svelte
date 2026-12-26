@@ -48,30 +48,40 @@
     };
   });
   const destinations = $derived([
-    ['home', 'Overview', month ? `/?month=${month}` : '/', 'M3 11 12 3l9 8v10H3Z M9 21v-7h6v7'],
+    [
+      'home',
+      'Overview',
+      resolve(month ? `/?month=${month}` : '/'),
+      'M3 11 12 3l9 8v10H3Z M9 21v-7h6v7',
+    ],
     [
       'insights',
       'Trends',
-      month ? `/insights?month=${month}` : '/insights',
+      resolve(month ? `/insights?month=${month}` : '/insights'),
       'M3 19V5m0 14h18M6 14l4-5 4 2 6-7',
     ],
     [
       'budgets',
       'Budget',
-      month ? `/budgets?month=${month}` : '/budgets',
+      resolve(month ? `/budgets?month=${month}` : '/budgets'),
       'M4 5h16v15H4zM4 10h16M8 3v4m8-4v4M8 15h4',
     ],
-    ['entries', 'Ledger', '/entries', 'M4 3h16v18H4zM8 3v18m4-13h4m-4 5h4'],
-    ['categorise', 'Categorise', '/categorise', 'M3 6h7l2 3h9v11H3zM8 14l3 3 6-6'],
-    ['imports', 'Imports', '/imports', 'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6'],
+    ['entries', 'Ledger', resolve('/entries'), 'M4 3h16v18H4zM8 3v18m4-13h4m-4 5h4'],
+    ['categorise', 'Categorise', resolve('/categorise'), 'M3 6h7l2 3h9v11H3zM8 14l3 3 6-6'],
+    ['imports', 'Imports', resolve('/imports'), 'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6'],
     [
       'category',
       'Categories',
-      '/organize?section=category',
+      resolve('/organize?section=category'),
       'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     ],
-    ['label', 'Labels', '/organize?section=label', 'M3 4h10l9 9-9 9-10-10zM8 8h1'],
-    ['rules', 'Rules', '/organize?section=rules', 'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4'],
+    ['label', 'Labels', resolve('/organize?section=label'), 'M3 4h10l9 9-9 9-10-10zM8 8h1'],
+    [
+      'rules',
+      'Rules',
+      resolve('/organize?section=rules'),
+      'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4',
+    ],
   ] as const);
 </script>
 
@@ -85,8 +95,9 @@
     {collapsed ? '»' : '«'}
   </button>
   {#each destinations as [id, name, path, icon] (id)}
+    <!-- eslint-disable svelte/no-navigation-without-resolve -- Each destination is resolved above. -->
     <a
-      href={resolve(path)}
+      href={path}
       aria-current={current === id ? 'page' : undefined}
       aria-label={name}
       title={id === 'categorise' && count !== undefined
@@ -99,6 +110,7 @@
       <span>{name}</span>
       {#if id === 'categorise' && count !== undefined}<small aria-hidden="true">{count}</small>{/if}
     </a>
+    <!-- eslint-enable svelte/no-navigation-without-resolve -->
   {/each}
   <button
     class="extra"

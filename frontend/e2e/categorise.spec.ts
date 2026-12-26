@@ -94,3 +94,72 @@ test('navigation and compact category actions stay reachable', async ({ page }, 
   await page.getByRole('button', { name: 'Edit ' + name }).click();
   await expect(page.locator('.classification-manage-form input').first()).toHaveValue(name);
 });
+
+test('List applies a reviewed subset and refuses stale selections', async ({ page }, info) => {
+  await page.goto('/');
+  await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-list');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Log in').click();
+  await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
+  const headers = {
+    'X-CSRF-Token': (await (await page.request.get('/api/session')).json()).csrf_token,
+  };
+  const post = async (path: string, data: unknown) => {
+    const res = await page.request.post('/api/' + path, { headers, data });
+    expect(res.ok()).toBeTruthy();
+    return res.json();
+  };
+  const category = await post('classification', {
+    kind: 'category',
+    name: 'Groceries',
+    color: 'sage',
+  });
+  const label = await post('classification', { kind: 'label', name: 'Weekend', color: 'blue' });
+  const csv =
+    'date,description,amount,external_id\n' +
+    [1, 2, 3].map((i) => `2026-03-01,Green Market ${i},-${i}.00,market${i}\n`).join('');
+  const batch = await post('imports/commit', { csv, decisions: [] });
+  const read = async () =>
+    (await (await page.request.get('/api/entries')).json()).entries as {
+      id: string;
+      revision: number;
+      category: { name: string } | null;
+      labels: { name: string }[];
+    }[];
+  const original = await read();
+  const first = original[0];
+  const revision = { 'X-Coinz-Revisions': JSON.stringify({ [first.id]: first.revision }) };
+  await page.goto('/categorise?import_batch=' + batch.batch_id);
+  await button('List').click();
+  async function choose() {
+    await page.getByRole('button', { name: /Green Market · 3/ }).click();
+    await page.getByLabel('Select group').check();
+    await page
+      .getByRole('checkbox', { name: /Select Green Market/ })
+      .last()
+      .uncheck();
+    await page.getByLabel('Category for selection').selectOption(category.id);
+  }
+  await choose();
+  const edited = await page.request.post('/api/transactions/classify', {
+    headers: { ...headers, ...revision },
+    data: { ids: [first.id], action: 'add_labels', label_ids: [label.id] },
+  });
+  expect(edited.ok()).toBeTruthy();
+  await button('Apply to 2 selected').click();
+  await expect(page.getByRole('alert')).toContainText('changed');
+  expect((await read()).every((e) => !e.category)).toBeTruthy();
+  await button('Refresh').click();
+  await choose();
+  await page.screenshot({ path: info.outputPath('list.png') });
+  await button('Apply to 2 selected').click();
+  await expect(page.getByText('1 remaining', { exact: true })).toBeVisible();
+  const sorted = await read();
+  expect(sorted.map((e) => e.category?.name)).toEqual(['Groceries', 'Groceries', undefined]);
+  expect(sorted[0].labels[0].name).toBe('Weekend');
+  await button('Focus').click();
+  await button('Undo 2').click();
+  await expect(page.getByText('3 remaining', { exact: true })).toBeVisible();
+  expect((await read()).every((e) => !e.category)).toBeTruthy();
+});

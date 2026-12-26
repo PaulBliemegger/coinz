@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { selectEntry } from './selection.ts';
   import { tick } from 'svelte';
   import { api, type Transaction } from '#lib/api.ts';
   import type {
@@ -134,9 +135,7 @@
   }
 
   function select(id: string, checked: boolean) {
-    selected = checked
-      ? [...new Set([...selected, id])].slice(0, 100)
-      : selected.filter((item) => item !== id);
+    selected = selectEntry(selected, id, checked);
   }
   function openDelete() {
     deleteError = '';

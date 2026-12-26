@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReviewList from './ReviewList.svelte';
   import CategoryIcon from '../classification/CategoryIcon.svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { onMount } from 'svelte';
@@ -15,6 +16,9 @@
   const results = $derived(
     categories.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase())),
   );
+  let list = $state(false);
+  let pageNumber = $state(1);
+  let pages = $state(1);
   let rows = $state<Transaction[]>([]);
   let skipped = $state<string[]>([]);
   const current = $derived(rows.find((e) => !skipped.includes(e.id)));
@@ -44,19 +48,21 @@
   });
   // Re-read from the front after mutations. Only advance a page past
   // still-outstanding skips, which haven't changed the result offsets.
-  async function load() {
+  async function load(start = 1) {
     busy = true;
     error = '';
     try {
       const params = new SvelteURLSearchParams(query);
       params.set('unsorted', 'true');
       params.set('page_size', '100');
-      for (let page = 1; ; page++) {
+      for (let page = start; ; page++) {
         params.set('page', String(page));
         const result = await api<EntriesPage>('/entries?' + params);
+        pageNumber = result.page;
+        pages = result.pages;
         rows = result.entries;
         remaining = result.unsorted_count;
-        if (current || page >= result.pages) break;
+        if (list || current || page >= result.pages) break;
       }
       unavailable = false;
     } catch (cause) {
@@ -110,6 +116,7 @@
   }
   function shortcut(event: KeyboardEvent) {
     if (
+      list ||
       event.defaultPrevented ||
       event.repeat ||
       event.isComposing ||
@@ -147,7 +154,28 @@
   </div>
   {#if detail}<p class="muted">{detail}</p>{/if}
   <div class="line">
-    <h2>Focus</h2>
+    <div class="view-switch" role="group" aria-label="Queue view">
+      <button
+        disabled={busy}
+        aria-pressed={!list}
+        onclick={() => {
+          list = false;
+          void load();
+        }}
+      >
+        Focus
+      </button>
+      <button
+        disabled={busy}
+        aria-pressed={list}
+        onclick={() => {
+          list = true;
+          void load();
+        }}
+      >
+        List
+      </button>
+    </div>
     <button
       class="button quiet"
       disabled={busy || !undo.length || unavailable}
@@ -156,8 +184,15 @@
       Undo{undo.length > 1 ? ' ' + undo.length : ''}
     </button>
   </div>
+  {#if error}<p class="error" role="alert">
+      {error} <button class="button" disabled={busy} onclick={() => load()}>Refresh</button>
+    </p>{/if}
   {#if !unavailable}
-    {#if current}
+    {#if list && rows.length}
+      {#key rows}
+        <ReviewList {rows} {categories} {busy} {save} {pageNumber} {pages} {load} />
+      {/key}
+    {:else if current}
       {@const entry = current}
       <div class="receipt" aria-live="polite" role="region" aria-label="Current entry">
         <strong class="amount">{money(entry.amount_cents, true)}</strong>
@@ -218,9 +253,6 @@
     {:else}<h3>All sorted in this scope.</h3>{/if}
   {/if}
   {#if status}<p role="status">{status}</p>{/if}
-  {#if error}<p class="error" role="alert">
-      {error} <button class="button" disabled={busy} onclick={() => load()}>Refresh</button>
-    </p>{/if}
   <p class="muted">
     Transfers and linked refunds are excluded. Change a refund’s category on the original purchase.
   </p>
@@ -240,7 +272,6 @@
     gap: 0.55rem;
     margin-bottom: 0.65rem;
   }
-  h2,
   h3 {
     margin: 0;
   }
