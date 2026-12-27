@@ -403,9 +403,20 @@ pub async fn assign(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Categorise {
+    #[serde(default)]
+    intent: Intent,
     phrase: Option<String>,
     ids: Vec<String>,
     category_id: String,
+}
+
+#[derive(Default, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum Intent {
+    #[default]
+    Review,
+    Suggestion,
+    Manual,
 }
 
 #[derive(Serialize)]
@@ -426,7 +437,7 @@ pub async fn categorise(
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     crate::ledger::check_revisions(&mut tx, &user.id, &input.ids, &headers).await?;
     let mut revisions = std::collections::HashMap::new();
-    let evidence = if input.ids.len() > 1 {
+    let evidence = if input.ids.len() > 1 || input.intent != Intent::Manual {
         Some(crate::rules::queue::Evidence::read(&mut tx, &user.id).await?)
     } else {
         None
@@ -439,13 +450,16 @@ pub async fn categorise(
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
-        if evidence
-            .as_ref()
-            .is_some_and(|e| e.advice(&description, &source).conflict)
-        {
-            return Err(AppError::invalid(
-                "Conflicting evidence. Refresh and review the entry individually.",
-            ));
+        if let Some(evidence) = &evidence {
+            let advice = evidence.advice(&description, &source);
+            if advice.conflict
+                || (input.intent == Intent::Suggestion
+                    && advice.category_id.as_ref() != Some(&input.category_id))
+            {
+                return Err(AppError::invalid(
+                    "Evidence changed or conflicts. Refresh and review individually in Focus.",
+                ));
+            }
         }
         if transfer || entry_category(&mut tx, &user.id, id).await?.is_some() {
             return Err(AppError::invalid(

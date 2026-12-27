@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import { MediaQuery } from 'svelte/reactivity';
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { api, type EntriesPage } from '#lib/api.ts';
@@ -47,6 +48,7 @@
       active = false;
     };
   });
+  const compact = new MediaQuery('(max-width:1000px)');
   const destinations = $derived([
     [
       'home',
@@ -83,6 +85,22 @@
       'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4',
     ],
   ] as const);
+  const mobileOrder = [
+    'home',
+    'entries',
+    'categorise',
+    'budgets',
+    'insights',
+    'imports',
+    'category',
+    'label',
+    'rules',
+  ];
+  const ordered = $derived(
+    compact.current
+      ? [...destinations].sort((a, b) => mobileOrder.indexOf(a[0]) - mobileOrder.indexOf(b[0]))
+      : destinations,
+  );
 </script>
 
 <nav aria-label="Main navigation" class:collapsed class:more use:escapeToCancel={close}>
@@ -94,7 +112,12 @@
   >
     {collapsed ? '»' : '«'}
   </button>
-  {#each destinations as [id, name, path, icon] (id)}
+  {#each ordered as [id, name, path, icon] (id)}
+    {#if compact.current && id === 'insights'}
+      <button class="toggle" bind:this={toggle} aria-expanded={more} onclick={() => (more = !more)}>
+        More
+      </button>
+    {/if}
     <!-- eslint-disable svelte/no-navigation-without-resolve -- Each destination is resolved above. -->
     <a
       href={path}
@@ -104,7 +127,6 @@
         ? `${count} unsorted across all entries`
         : name}
       class:extra={!['home', 'entries', 'categorise', 'budgets'].includes(id)}
-      class:budget={id === 'budgets'}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
       <span>{name}</span>
@@ -124,9 +146,6 @@
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" />
     </svg><span>Settings</span>
-  </button>
-  <button class="toggle" bind:this={toggle} aria-expanded={more} onclick={() => (more = !more)}>
-    More
   </button>
 </nav>
 
@@ -225,15 +244,11 @@
     nav:not(.more) .extra {
       display: none;
     }
-    .budget {
-      order: 1;
-    }
+
     .toggle {
       display: flex;
-      order: 2;
     }
     .extra {
-      order: 3;
       min-width: 30%;
     }
     small {
@@ -243,6 +258,22 @@
       font-size: 0.75rem;
       background: var(--paper);
       border-radius: 0.5rem;
+    }
+  }
+  @media (min-width: 375px) and (max-width: 620px) {
+    nav {
+      grid-row: 1;
+      grid-column: 2;
+      padding: 0;
+    }
+    nav a,
+    nav button {
+      padding: 0;
+      font-size: 0.82rem;
+    }
+    nav.more {
+      grid-row: 2;
+      grid-column: 1/-1;
     }
   }
   @media (max-width: 365px) {

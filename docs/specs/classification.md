@@ -262,14 +262,17 @@ purchase to change a refund category.
 
 `GET /api/entries` returns the all-page `unsorted_count` and accepts
 `unsorted=true` to restrict the same scope to eligible uncategorized entries.
-Focus keeps the first six active catalog choices in order. Use 1–6, or type
+Focus pins the first six active catalog choices for the visit, even if a rule edit creates another category. Use 1–6, or type
 to search and Enter to choose the first visible match. Skip lasts for this
 visit only and leaves the count unchanged. Review skipped starts another pass.
 
-`POST /api/transactions/categorise` takes ids and category_id with the Ledger
+`POST /api/transactions/categorise` takes ids, category_id, optional group phrase and intent with the Ledger
 revision header. It checks up to 100 distinct owned eligible entries in one
 write transaction and returns `revisions` keyed by ID and an optional `draft`. Undo uses those
 revisions to clear just the last assignment through ordinary classification.
+Review and suggestion intents recheck conflicts even for one selected row.
+Suggestions must still agree. Only a manual single choice can override mixed
+evidence.
 Both edits preserve labels and advance import protection. Refresh and review
 after a stale edit. A failed save keeps the entry available.
 
@@ -282,7 +285,7 @@ pictograms are decorative and unmatched names use a folder.
 List groups the same queue by source and shared import phrases or repeated
 whole descriptions. Generic payment words alone do not form groups. Amounts
 are signed page totals. Expand one group, select rows or select the group and
-exclude exceptions, choose a category and Apply to the stated number. Selection
+exclude exceptions, choose a category and Apply to the stated number. Individual entries have no group shortcut. Selection
 is local to this expanded group and page of up to 100. Changing page, group
 or view and refreshing discard it. Assignments and Undo return to page one
 because the set shrinks. Stale revisions reject the whole set.

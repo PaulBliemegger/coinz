@@ -18,7 +18,12 @@
     rows: Transaction[];
     categories: ClassificationItem[];
     busy: boolean;
-    save: (entries: Transaction[], category: string, phrase?: string) => Promise<void>;
+    save: (
+      entries: Transaction[],
+      category: string,
+      phrase?: string,
+      suggestion?: boolean,
+    ) => Promise<void>;
     pageNumber: number;
     pages: number;
     load: (page: number) => Promise<void>;
@@ -68,15 +73,15 @@
       {@const eligible = group.rows.filter((e) => !e.advice?.conflict)}
       {@const chosen = group.rows.filter((e) => selected.includes(e.id))}
       <div class="actions">
-        <label>
-          <input
-            type="checkbox"
-            checked={!!eligible.length && chosen.length === eligible.length}
-            disabled={busy}
-            onchange={(event) =>
-              (selected = event.currentTarget.checked ? eligible.map((e) => e.id) : [])}
-          /> Select group
-        </label>
+        {#if !group.individual}<label>
+            <input
+              type="checkbox"
+              checked={!!eligible.length && chosen.length === eligible.length}
+              disabled={busy || !eligible.length}
+              onchange={(event) =>
+                (selected = event.currentTarget.checked ? eligible.map((e) => e.id) : [])}
+            /> Select group
+          </label>{/if}
         <select aria-label="Category for selection" disabled={busy} bind:value={category}>
           <option value="">Choose category</option>
           {#each categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
@@ -84,12 +89,7 @@
         <button
           class="button primary"
           disabled={busy || !category || !chosen.length}
-          onclick={() =>
-            save(
-              chosen,
-              category,
-              group.phrase === 'Individual entries' ? undefined : group.phrase,
-            )}
+          onclick={() => save(chosen, category, group.individual ? undefined : group.phrase)}
         >
           Apply to {chosen.length} selected
         </button>
@@ -104,14 +104,16 @@
           />
           <div>
             {entry.description}<br /><small>
-              {dateLabel(entry.date)} · {entry.source_name ?? 'No source'}
+              {dateLabel(entry.date)} · {entry.source_name ?? 'No source'}{entry.labels.length
+                ? ' · '
+                : ''}
               {entry.labels.map((l) => l.name).join(' · ')}
             </small>
             <Advice
               {entry}
               {categories}
               disabled={busy || !!chosen.length}
-              accept={(id) => save([entry], id)}
+              accept={(id) => save([entry], id, undefined, true)}
             />
           </div>
           <strong>{money(entry.amount_cents, true)}</strong>

@@ -14,6 +14,6 @@ test('list uses literal phrases and exact repeats within one source, without gro
   assert.deepEqual(reviewGroups(rows), [
     { phrase: 'Market North', rows: rows.slice(2, 4) },
     { phrase: 'Deli', rows: rows.slice(4, 6) },
-    { phrase: 'Individual entries', rows: [rows[0], rows[1], rows[6]] },
+    { phrase: 'Individual entries', individual: true, rows: [rows[0], rows[1], rows[6]] },
   ]);
 });

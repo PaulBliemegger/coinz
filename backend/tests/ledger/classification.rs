@@ -712,6 +712,14 @@ async fn categorise_mixed_history_prevents_stale_group_choice() {
     .await;
     let path = "/api/entries?unsorted=true&evidence=true";
     let advice = alice.call("GET", path, None).await.1["entries"][0]["advice"].clone();
+    let stale = json!({"ids":[c],"category_id":food,"intent":"suggestion"});
+    assert_eq!(
+        alice
+            .call("POST", "/api/transactions/categorise", Some(stale))
+            .await
+            .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
     assert_eq!(advice["support"], 1);
     assert!(advice["category_id"].is_null());
     classify(
@@ -719,15 +727,26 @@ async fn categorise_mixed_history_prevents_stale_group_choice() {
         json!({"ids":[b],"action":"set_category","category_id":other}),
     )
     .await;
-    let attempt = json!({"ids":[c,d],"category_id":food});
-    assert_eq!(
-        alice
-            .call("POST", "/api/transactions/categorise", Some(attempt))
-            .await
-            .0,
-        StatusCode::UNPROCESSABLE_ENTITY
-    );
+    for ids in [json!([c]), json!([c, d])] {
+        let attempt = json!({"ids":ids,"category_id":food});
+        assert_eq!(
+            alice
+                .call("POST", "/api/transactions/categorise", Some(attempt))
+                .await
+                .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
     let page = alice.call("GET", path, None).await.1;
     assert_eq!(page["unsorted_count"], 2);
     assert_eq!(page["entries"][0]["advice"]["conflict"], true);
+
+    let manual = json!({"ids":[c],"category_id":food,"intent":"manual"});
+    assert_eq!(
+        alice
+            .call("POST", "/api/transactions/categorise", Some(manual))
+            .await
+            .0,
+        StatusCode::OK
+    );
 }

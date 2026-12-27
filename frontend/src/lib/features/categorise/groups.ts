@@ -16,7 +16,7 @@ export function reviewGroups<T extends { description: string; source_id: string 
     group.push(entry);
     sources.set(entry.source_id, group);
   }
-  const groups: { phrase: string; rows: T[] }[] = [];
+  const groups: { phrase: string; rows: T[]; individual?: boolean }[] = [];
   const singles: T[] = [];
   for (const items of sources.values()) {
     const used = new Set<T>();
@@ -47,6 +47,7 @@ export function reviewGroups<T extends { description: string; source_id: string 
     }
   }
   groups.sort((a, b) => b.rows.length - a.rows.length);
-  if (singles.length) groups.push({ phrase: 'Individual entries', rows: singles });
+  if (singles.length)
+    groups.push({ phrase: 'Individual entries', rows: singles, individual: true });
   return groups;
 }

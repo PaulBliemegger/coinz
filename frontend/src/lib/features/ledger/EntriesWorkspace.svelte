@@ -186,13 +186,13 @@
   >
     Back to filtered Ledger
   </button>
-  <Queue
-    {sources}
-    {oncatalogchanged}
-    {catalog}
-    {query}
-    scope={importBatch ? 'Selected import · Ledger filters' : 'Filtered Ledger'}
-  />
+  {#key refresh}<Queue
+      {sources}
+      {oncatalogchanged}
+      {catalog}
+      {query}
+      scope={importBatch ? 'Selected import · Ledger filters' : 'Filtered Ledger'}
+    />{/key}
 {:else}
   <h2 id="ledger-heading" tabindex="-1" class="sr-only">Entries workspace</h2>
   {#if importBatch}

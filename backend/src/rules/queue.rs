@@ -40,7 +40,7 @@ pub struct Evidence {
 
 #[derive(Serialize)]
 pub struct Advice {
-    category_id: Option<String>,
+    pub(crate) category_id: Option<String>,
     rules: Vec<String>,
     support: usize,
     pub(crate) conflict: bool,
@@ -79,19 +79,18 @@ impl Evidence {
         let mut candidates: BTreeSet<_> = suggestion.category_candidates.into_iter().collect();
         let mut support = 0;
         let mut archived = false;
-        if useful(text)
-            && let Some(item) = self.history.get(&(source.clone(), text.to_lowercase()))
-        {
+        if let Some(item) = self.history.get(&(source.clone(), text.to_lowercase())) {
             candidates.extend(item.categories.iter().cloned());
             support = item.count;
             archived = item.archived;
         }
         let conflict = archived || candidates.len() > 1;
-        let category_id = if !conflict && (support >= 2 || suggestion.category_id.is_some()) {
-            candidates.pop_first()
-        } else {
-            None
-        };
+        let category_id =
+            if !conflict && ((support >= 2 && useful(text)) || suggestion.category_id.is_some()) {
+                candidates.pop_first()
+            } else {
+                None
+            };
         Advice {
             category_id,
             rules,
@@ -175,4 +174,36 @@ pub async fn draft(
         category_id: category.clone(),
         support,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn generic_history_can_block_but_not_suggest() {
+        let mut evidence = Evidence {
+            rules: Snapshot {
+                revision: 0,
+                rules: vec![],
+            },
+            history: HashMap::new(),
+        };
+        let key = (None, "card payment".to_owned());
+        evidence.history.insert(
+            key.clone(),
+            History {
+                categories: BTreeSet::from(["food".into()]),
+                count: 3,
+                archived: false,
+            },
+        );
+        assert!(evidence.advice("CARD PAYMENT", &None).category_id.is_none());
+        evidence
+            .history
+            .get_mut(&key)
+            .unwrap()
+            .categories
+            .insert("travel".into());
+        assert!(evidence.advice("CARD PAYMENT", &None).conflict);
+    }
 }

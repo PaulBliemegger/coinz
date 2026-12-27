@@ -32,7 +32,12 @@
     if (editing && editor && !editor.open) editor.showModal();
   });
   const categories = $derived(catalog.categories.filter((c) => !c.archived));
-  const quick = $derived(categories.slice(0, 6));
+  // Creating a category in the rule editor must not remap shortcuts.
+  let quick = $state<typeof categories>([]);
+  $effect(() => {
+    if (!quick.length && categories.length) quick = categories.slice(0, 6);
+  });
+
   let search = $state('');
   let field = $state<HTMLInputElement>();
   const results = $derived(
@@ -95,6 +100,9 @@
       busy = false;
     }
   }
+  function showFailure(node: HTMLElement) {
+    if (list) node.focus();
+  }
   function skip() {
     if (!current || busy) return;
     skipped.push(current.id);
@@ -102,7 +110,12 @@
     status = 'Skipped for now.';
     if (!current) void load();
   }
-  async function save(entries: Transaction[], category: string | null, phrase?: string) {
+  async function save(
+    entries: Transaction[],
+    category: string | null,
+    phrase?: string,
+    suggestion = false,
+  ) {
     if (busy || !entries.length || unavailable) return;
     busy = true;
     error = '';
@@ -113,7 +126,12 @@
         const result = await api<{ revisions: Record<string, number>; draft: Draft | null }>(
           '/transactions/categorise',
           'POST',
-          { ids, category_id: category, phrase },
+          {
+            ids,
+            category_id: category,
+            phrase,
+            intent: suggestion ? 'suggestion' : list ? 'review' : 'manual',
+          },
           entries,
         );
         undo = entries.map((e) => ({ ...e, revision: result.revisions[e.id] }));
@@ -164,11 +182,12 @@
     const suggested = categories.find((c) => c.id === current?.advice?.category_id);
     if (
       event.key === 'Enter' &&
+      !search.trim() &&
       suggested &&
       !(target instanceof HTMLElement && target.closest('a,button,summary'))
     ) {
       event.preventDefault();
-      void save([current], suggested.id);
+      void save([current], suggested.id, undefined, true);
     } else if (/^[1-6]$/.test(event.key) && quick[Number(event.key) - 1]) {
       event.preventDefault();
       void save([current], quick[Number(event.key) - 1].id);
@@ -217,9 +236,12 @@
       Undo{undo.length > 1 ? ' ' + undo.length : ''}
     </button>
   </div>
-  {#if error}<p class="error" role="alert">
-      {error} <button class="button" disabled={busy} onclick={() => load()}>Refresh</button>
-    </p>{/if}
+  {#snippet failure()}
+    {#if error}<p class="error" role="alert" tabindex="-1" use:showFailure>
+        {error} <button class="button" disabled={busy} onclick={() => load()}>Refresh</button>
+      </p>{/if}
+  {/snippet}
+  {#if list}{@render failure()}{/if}
   {#if !unavailable}
     {#if list && rows.length}
       {#key rows}
@@ -227,12 +249,17 @@
       {/key}
     {:else if current}
       {@const entry = current}
-      <div class="receipt" aria-live="polite" role="region" aria-label="Current entry">
-        <strong class="amount">{money(entry.amount_cents, true)}</strong>
-        <h3>{entry.description}</h3>
-        <span>{dateLabel(entry.date)} · {entry.source_name ?? 'No source'}</span>
-        {#each entry.labels as label (label.id)}<span> · {label.name}</span>{/each}
-      </div>
+      {#key entry.id}<div
+          class="receipt"
+          aria-live="polite"
+          role="region"
+          aria-label="Current entry"
+        >
+          <strong class="amount">{money(entry.amount_cents, true)}</strong>
+          <h3>{entry.description}</h3>
+          <span>{dateLabel(entry.date)} · {entry.source_name ?? 'No source'}</span>
+          {#each entry.labels as label (label.id)}<span> · {label.name}</span>{/each}
+        </div>{/key}
       <div class="choices">
         {#each quick as item, i (item.id)}
           <button class="button" disabled={busy} onclick={() => save([entry], item.id)}>
@@ -266,11 +293,11 @@
             {entry}
             {categories}
             disabled={busy}
-            accept={(id) => save([entry], id)}
+            accept={(id) => save([entry], id, undefined, true)}
           />{/if}
         {#if search.trim()}
           {#each results as item (item.id)}<button
-              class="button"
+              class="button result"
               disabled={busy}
               onclick={() => save([entry], item.id)}
             >
@@ -291,6 +318,7 @@
       </button>
     {:else}<h3>All sorted in this scope.</h3>{/if}
   {/if}
+  {#if !list}{@render failure()}{/if}
   {#if draft}
     <aside class="notice" aria-label="Suggested rule">
       <strong>Use {categories.find((c) => c.id === draft?.category_id)?.name} next time?</strong>
@@ -370,6 +398,11 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .result {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
   .choices button {
     min-height: 3.25rem;
     height: 100%;
@@ -385,6 +418,16 @@
   input {
     min-width: 0;
     flex: 1;
+  }
+  @media (max-width: 420px) {
+    .choices button {
+      padding: 0.35rem;
+      gap: 0.3rem;
+      font-size: 0.94rem;
+    }
+    kbd {
+      display: none;
+    }
   }
   @media (min-width: 700px) {
     .choices {
