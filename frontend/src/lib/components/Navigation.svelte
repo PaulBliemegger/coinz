@@ -14,7 +14,7 @@
   }: { view: string; month: string | null; settings: () => void; refresh: number } = $props();
   let collapsed = $state(false);
   let more = $state(false);
-  let toggle: HTMLButtonElement;
+  let toggle = $state<HTMLButtonElement>();
   let updated = $state(0);
   let count = $state<number>();
   let section = $derived(page.url.searchParams.get('section') ?? 'category');
@@ -30,7 +30,7 @@
   function close() {
     if (more) {
       more = false;
-      toggle.focus();
+      toggle?.focus();
     }
   }
   $effect(() => {

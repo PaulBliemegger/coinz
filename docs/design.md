@@ -148,5 +148,5 @@ one focus sequence. Applied chips remain outside the collapsed controls. Keep th
 pencil and selection targets 44px and align signed amounts on the right.
 
 Give Expected income, Set aside for savings and Category targets equal headings
-and surfaces. Open each editor independently. Group the saved comparisons below
-the draft with a visible cutoff and separate the amount still expected.
+and surfaces. Open each editor independently. Keep the saved allocation above
+the draft. Group recorded comparisons below it with a visible cutoff and separate pending income.

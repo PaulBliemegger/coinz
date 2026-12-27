@@ -341,7 +341,7 @@
 
   @media (min-width: 820px) {
     .month-overview {
-      grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+      grid-template-columns: minmax(20rem, 3fr) minmax(0, 5fr);
     }
 
     .with-donut {
