@@ -272,7 +272,7 @@
     }
     nav a,
     nav button {
-      flex: 1 1 0;
+      flex: 1 1 1px;
       justify-content: center;
       flex-direction: column;
       gap: 0.12rem;

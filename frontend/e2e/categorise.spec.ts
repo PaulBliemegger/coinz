@@ -125,6 +125,11 @@ test('navigation and compact category actions stay reachable', async ({ page }, 
   if (info.project.name === 'phone') {
     const more = nav.getByRole('button', { name: 'More' });
     await more.press('Enter');
+    const ledger = await nav.getByRole('link', { name: 'Ledger' }).boundingBox();
+    expect(ledger!.width).toBeGreaterThan(50);
+    expect(ledger!.y).toBeGreaterThan(
+      (await nav.getByRole('link', { name: 'Rules' }).boundingBox())!.y,
+    );
     await page.screenshot({ path: info.outputPath('more.png') });
     await page.keyboard.press('Tab');
     await expect(nav.getByRole('link', { name: 'Trends' })).toBeFocused();
