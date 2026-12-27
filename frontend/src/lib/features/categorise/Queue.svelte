@@ -324,15 +324,16 @@
     }
   }
   function shortcut(event: KeyboardEvent) {
+    // Some keyboard layouts produce @ with AltGr, exposed as both Ctrl and Alt.
+    const labelViaAltGraph = event.key === '@' && event.getModifierState('AltGraph');
     if (
       list ||
       event.defaultPrevented ||
       event.repeat ||
       event.isComposing ||
       event.keyCode === 229 ||
-      event.altKey ||
+      ((event.altKey || event.ctrlKey) && !labelViaAltGraph) ||
       event.metaKey ||
-      event.ctrlKey ||
       !current ||
       busy ||
       unavailable ||

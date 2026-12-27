@@ -571,7 +571,13 @@ test('acceptance: label search, in-queue editing and global actions preserve the
   await expect(labelSearch).toBeHidden();
   if (info.project.name === 'phone')
     await action(page.getByRole('button', { name: /More labels/ }));
-  else await page.keyboard.press('@');
+  else
+    await current.dispatchEvent('keydown', {
+      key: '@',
+      ctrlKey: true,
+      altKey: true,
+      modifierAltGraph: true,
+    });
   await labelSearch.fill('ess');
   if (info.project.name === 'phone') await action(page.getByRole('option', { name: 'Essential' }));
   else await labelSearch.press('Enter');
