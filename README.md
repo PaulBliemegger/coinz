@@ -110,6 +110,10 @@ Use a synthetic username and enter a test password when prompted. There are no
 default credentials. Open [http://localhost:5173](http://localhost:5173) using that exact
 hostname. Native development stores its database under `data/` by default.
 
+For a ready-made local test database, run `make demo` after `make setup`.
+The [demo accounts](docs/development.md#local-demo-accounts) range from a fresh
+login to 500 entries. Stop the demo and use `make demo-reset` to restore them.
+
 Try **Import CSV** with the checked-in [synthetic demo](examples/imports/README.md).
 The walkthrough includes profile mappings, rules, expected totals and an overlap
 file. Use synthetic data in the development checkout.

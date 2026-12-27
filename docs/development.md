@@ -45,6 +45,47 @@ changes your local Git configuration.
 `--locked` so they use the reviewed dependency resolution. Include lockfile changes
 when intentionally updating Rust dependencies.
 
+## Local demo accounts
+
+After `make setup`, run `make demo` instead of creating a user. This builds the
+frontend and serves it with the Rust example at
+[http://127.0.0.1:4173](http://127.0.0.1:4173). The first launch seeds an
+isolated SQLite database. Later launches keep your changes. Restart the command
+to rebuild after code changes. Use `make dev` for hot reload.
+
+Use **`coinz-demo-only`** for all five logins. These public credentials are
+only for the loopback demo. Use synthetic data and a separate browser profile.
+Sign out to switch accounts or use separate browser profiles side by side.
+
+| Login | Starting point | Try this |
+| --- | --- | --- |
+| `blank` | First login, no setup | Walk through onboarding or restore settings |
+| `ready` | Empty Ledger, five categories, four labels, one source and two CSV profiles | Import `quick.csv` and categorise seven entries |
+| `rules` | Same as `ready` with five enabled rules | Import the same file and compare the three suggested assignments |
+| `inbox` | 106 uncategorised entries from `demo.csv` | Skip across pages, try Undo or preview `demo-overlap.csv` |
+| `history` | 500 entries, 22 monthly plans, labels and rules | Open Trends for 2026 or Budget for November 2026 |
+
+See [import examples](../examples/imports/README.md) for the files and expected
+results. Dates are fixed so you can compare runs. Pick the fixture month if the
+current month is empty.
+
+### Reset the demo
+
+Stop the demo with Ctrl-C. To replace **all five demo accounts**, including
+their sessions, imported entries and edits, run from the project root:
+
+```sh
+make demo-reset
+make demo
+```
+
+Reset exits after restoring the fixtures. It refuses to run while the demo
+holds its lock. Both commands use only the marked `.coinz-demo/` directory in
+this checkout and ignore `COINZ_DATA_DIR`, bind and origin overrides. They
+leave the regular `data/` directory alone. The regular server and container
+do not create these logins. No schema migration or additional dependencies
+are required.
+
 ## Tests and checks
 
 ```sh
@@ -67,6 +108,7 @@ Individual checks:
 ```sh
 node --test scripts/release.test.mjs
 cargo test --workspace --locked
+cargo test --locked --example demo  # Check fixture counts, isolation and reset
 cargo clippy --workspace --all-targets --locked -- -D warnings
 pnpm --dir frontend check
 pnpm --dir frontend test

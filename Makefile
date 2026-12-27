@@ -1,4 +1,4 @@
-.PHONY: setup dev backend frontend quickcheck check format hooks browser-install browser-build browser-test browser-debug
+.PHONY: setup dev demo demo-reset backend frontend quickcheck check format hooks browser-install browser-build browser-test browser-debug
 
 PLAYWRIGHT_ARGS ?=
 
@@ -7,6 +7,13 @@ setup:
 
 dev:
 	./scripts/dev.sh
+
+demo:
+	pnpm --dir frontend build
+	cargo run --locked --example demo
+
+demo-reset:
+	cargo run --locked --example demo -- reset
 
 backend:
 	COINZ_ORIGIN=http://localhost:5173 cargo run -- serve
@@ -25,6 +32,7 @@ check: quickcheck
 	bash scripts/ci-image-push.test.sh
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 	cargo test --workspace --locked
+	cargo test --locked --example demo
 	pnpm --dir frontend check
 	pnpm --dir frontend test
 	pnpm --dir frontend build
