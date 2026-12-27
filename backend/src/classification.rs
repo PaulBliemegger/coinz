@@ -346,6 +346,7 @@ pub async fn change_label(
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Assignment {
     SetCategory { category_id: Option<String> },
+    UndoCategory { added_label_id: String },
     AddLabels { label_ids: Vec<String> },
     RemoveLabels { label_ids: Vec<String> },
 }
@@ -381,6 +382,15 @@ pub async fn assign(
             Assignment::SetCategory { category_id } => {
                 set_category(&mut tx, &user.id, id, category_id.as_deref()).await?
             }
+            Assignment::UndoCategory { added_label_id } => {
+                if input.ids.len() != 1 {
+                    return Err(AppError::invalid(
+                        "Undo a labelled choice one entry at a time.",
+                    ));
+                }
+                set_category(&mut tx, &user.id, id, None).await?;
+                change_label(&mut tx, &user.id, id, added_label_id, false).await?;
+            }
             Assignment::AddLabels { label_ids } | Assignment::RemoveLabels { label_ids } => {
                 validate_ids(label_ids, false)?;
                 for label in label_ids {
@@ -406,6 +416,7 @@ pub struct Categorise {
     #[serde(default)]
     intent: Intent,
     phrase: Option<String>,
+    add_label_id: Option<String>,
     ids: Vec<String>,
     category_id: String,
 }
@@ -467,6 +478,19 @@ pub async fn categorise(
             ));
         }
         set_category(&mut tx, &user.id, id, Some(&input.category_id)).await?;
+        if let Some(label) = &input.add_label_id {
+            if input.ids.len() != 1
+                || entry_labels(&mut tx, &user.id, id)
+                    .await?
+                    .iter()
+                    .any(|item| item.id == *label)
+            {
+                return Err(AppError::invalid(
+                    "Choose one new label for a single entry.",
+                ));
+            }
+            change_label(&mut tx, &user.id, id, label, true).await?;
+        }
         let revision =
             sqlx::query_scalar("SELECT revision FROM transactions WHERE user_id=? AND id=?")
                 .bind(&user.id)

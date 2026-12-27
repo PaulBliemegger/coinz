@@ -193,6 +193,8 @@ fn totals(values: &[(i64, bool)]) -> Result<Totals> {
 }
 #[derive(Serialize)]
 pub struct Entries {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    category_frequency: Option<std::collections::HashMap<String, usize>>,
     unsorted_count: i64,
     entries: Vec<Entry>,
     totals: Totals,
@@ -232,14 +234,17 @@ pub async fn entries(
     let pages = (values.len() as u32).div_ceil(size).max(1);
     let page = filter.page.unwrap_or(1).min(pages);
     let mut entries = page_rows(&filter, &user.id, page, size, &mut tx).await?;
+    let mut category_frequency = None;
     if filter.unsorted && filter.evidence && !entries.is_empty() {
         let evidence = crate::rules::queue::Evidence::read(&mut tx, &user.id).await?;
         for entry in &mut entries {
             entry.advice = Some(evidence.advice(&entry.description, &entry.source_id));
         }
+        category_frequency = Some(evidence.frequency);
     }
     tx.commit().await?;
     Ok(Json(Entries {
+        category_frequency,
         unsorted_count,
         entries,
         totals,

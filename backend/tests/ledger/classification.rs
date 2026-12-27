@@ -750,3 +750,80 @@ async fn categorise_mixed_history_prevents_stale_group_choice() {
         StatusCode::OK
     );
 }
+
+#[tokio::test]
+async fn focus_labels_are_atomic_and_frequency_is_private() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let cat = classification_item(&mut alice, "category", "Travel").await;
+    let original = classification_item(&mut alice, "label", "Weekend").await;
+    let extra = classification_item(&mut alice, "label", "Trip").await;
+    let foreign = classification_item(&mut bob, "label", "Trip").await;
+    let a = alice.entry(None, "2026-03-01", "4", "expense").await;
+    alice.entry(None, "2026-03-02", "5", "expense").await;
+    bob.entry(None, "2026-03-01", "4", "expense").await;
+    let change = "/api/transactions/classify";
+    let sort = "/api/transactions/categorise";
+    let read = "/api/entries?unsorted=true&evidence=true";
+    let initial = json!({"ids":[a],"action":"add_labels","label_ids":[original]});
+    assert_eq!(
+        alice.call("POST", change, Some(initial)).await.0,
+        StatusCode::NO_CONTENT
+    );
+    for id in [&foreign, &original] {
+        let data = json!({"ids":[a],"category_id":cat,"add_label_id":id});
+        assert!(!alice.call("POST", sort, Some(data)).await.0.is_success());
+        assert_eq!(alice.call("GET", read, None).await.1["unsorted_count"], 2);
+    }
+    let data = json!({"ids":[a],"category_id":cat,"add_label_id":extra});
+    let (status, result) = alice.call("POST", sort, Some(data.clone())).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        alice.call("GET", read, None).await.1["category_frequency"][&cat],
+        1
+    );
+    assert_eq!(
+        bob.call("GET", read, None).await.1["category_frequency"],
+        json!({})
+    );
+    let undo = json!({"ids":[a],"action":"undo_category","added_label_id":extra});
+    assert_eq!(
+        alice
+            .request(
+                "POST",
+                change,
+                Some(undo.clone()),
+                true,
+                ORIGIN,
+                Some(result["revisions"].clone())
+            )
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let entries = alice.call("GET", read, None).await.1;
+    let labels = &entries["entries"][1]["labels"];
+    assert_eq!(labels.as_array().unwrap().len(), 1);
+    assert_eq!(labels[0]["id"], original);
+    let (_, saved) = alice.call("POST", sort, Some(data)).await;
+    let edit = json!({"field":"description","value":"Other tab"});
+    alice
+        .call("PATCH", &format!("/api/transactions/{a}"), Some(edit))
+        .await;
+    assert_eq!(
+        alice
+            .request(
+                "POST",
+                change,
+                Some(undo),
+                true,
+                ORIGIN,
+                Some(saved["revisions"].clone())
+            )
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(alice.call("GET", read, None).await.1["unsorted_count"], 1);
+}

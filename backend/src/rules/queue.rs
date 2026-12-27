@@ -36,6 +36,7 @@ struct History {
 pub struct Evidence {
     rules: Snapshot,
     history: HashMap<(Option<String>, String), History>,
+    pub(crate) frequency: HashMap<String, usize>,
 }
 
 #[derive(Serialize)]
@@ -56,8 +57,12 @@ impl Evidence {
     pub async fn read(conn: &mut SqliteConnection, owner: &str) -> Result<Self> {
         let rules = snapshot(conn, owner).await?;
         let mut history = HashMap::<_, History>::new();
+        let mut frequency = HashMap::new();
         for row in purchases(conn, owner).await? {
             if let Some(id) = row.category_id {
+                if !row.archived {
+                    *frequency.entry(id.clone()).or_default() += 1;
+                }
                 let item = history
                     .entry((row.source_id, row.description.to_lowercase()))
                     .or_default();
@@ -66,7 +71,11 @@ impl Evidence {
                 item.archived |= row.archived;
             }
         }
-        Ok(Self { rules, history })
+        Ok(Self {
+            rules,
+            history,
+            frequency,
+        })
     }
     pub fn advice(&self, text: &str, source: &Option<String>) -> Advice {
         let suggestion = suggest(&self.rules, text, source.as_deref());
@@ -187,6 +196,7 @@ mod tests {
                 rules: vec![],
             },
             history: HashMap::new(),
+            frequency: HashMap::new(),
         };
         let key = (None, "card payment".to_owned());
         evidence.history.insert(
