@@ -1,4 +1,4 @@
-import { navigate } from './navigation';
+import { navigate, transactionAction } from './navigation';
 import { expect, test } from '@playwright/test';
 
 test('Focus keeps failures, skips and undo distinct across 101 entries', async ({ page }, info) => {
@@ -106,7 +106,10 @@ test('Focus keeps failures, skips and undo distinct across 101 entries', async (
   await count(100);
   await page.screenshot({ path: info.outputPath('focus.png') });
   await page.getByRole('button', { name: 'List', exact: true }).click();
-  await page.getByRole('button', { name: /Local vendor · 100/ }).click();
+  await expect(page.getByRole('button', { name: /Local vendor · 100/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   await page.getByLabel('Select group').check();
   await page.getByLabel('Category for selection').selectOption({ label: 'Groceries' });
   await page.getByRole('button', { name: 'Apply to 100 selected' }).click();
@@ -215,7 +218,10 @@ test('List applies a reviewed subset and refuses stale selections', async ({ pag
   await expect(page.getByRole('region', { name: 'Current entry' })).toContainText('Green Market');
   await button('List').click();
   async function choose() {
-    await page.getByRole('button', { name: /Green Market · 3/ }).click();
+    await expect(page.getByRole('button', { name: /Green Market · 3/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     await page.getByLabel('Select group').check();
     await page
       .getByRole('checkbox', { name: /Select Green Market/ })
@@ -420,8 +426,9 @@ test('Focus ranks a large catalog, keeps pinned keys and undoes only the new lab
     await expect(button('More')).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByText('104 remaining', { exact: true })).toBeVisible();
   }
-  const label = page.getByLabel('Add label', { exact: true });
-  await label.selectOption({ label: 'Weekend' });
+  const label = button('Weekend');
+  if (info.project.name === 'phone') await label.tap();
+  else await label.click();
   await page.route(
     '**/api/transactions/categorise',
     (route) => route.fulfill({ status: 409, json: { error: 'Synthetic save failed' } }),
@@ -429,7 +436,7 @@ test('Focus ranks a large catalog, keeps pinned keys and undoes only the new lab
   );
   await keys.first().click();
   await expect(page.getByRole('alert')).toContainText('Synthetic save failed');
-  await expect(label.locator('option:checked')).toHaveText('Weekend');
+  await expect(label).toHaveAttribute('aria-pressed', 'true');
   if (info.project.name === 'phone') await keys.first().tap();
   else await page.keyboard.press('1');
   await expect(page.getByText('1 / 104 done')).toBeVisible();
@@ -448,7 +455,10 @@ test('Focus ranks a large catalog, keeps pinned keys and undoes only the new lab
   await page.screenshot({ path: info.outputPath('large-catalog.png') });
   await button('List').click();
   await button('Next').click();
-  await page.getByRole('button', { name: /Branch Market · 4/ }).click();
+  await expect(page.getByRole('button', { name: /Branch Market · 4/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   await page.getByLabel('Select group').check();
   await page
     .getByRole('checkbox', { name: /Select Branch Market/ })
@@ -461,4 +471,126 @@ test('Focus ranks a large catalog, keeps pinned keys and undoes only the new lab
   await button('Undo 3').click();
   await expect(page.getByText('0 / 104 done')).toBeVisible();
   await expect(page.getByText(/Page 2 of 2/)).toBeVisible();
+});
+
+test('acceptance: label search, in-queue editing and global actions preserve the task', async ({
+  page,
+}, info) => {
+  test.slow();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const action = async (control: ReturnType<typeof button>) => {
+    if (info.project.name === 'phone') await control.tap();
+    else await control.click();
+  };
+  await page.goto('/');
+  await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-acceptance-two');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
+  await button('Log in').click();
+  await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
+  const headers = {
+    'X-CSRF-Token': (await (await page.request.get('/api/session')).json()).csrf_token,
+  };
+  async function post(path: string, data: unknown) {
+    const response = await page.request.post('/api/' + path, { headers, data });
+    expect(response.ok()).toBeTruthy();
+    return response.status() === 204 ? undefined : response.json();
+  }
+  await post('classification/setup', {
+    categories: ['Groceries', 'Leisure', 'Transport'],
+    labels: ['Weekend'],
+  });
+  for (const name of [
+    'Birthday',
+    'Community',
+    'Essential',
+    'Long weekend packing list',
+    'Travel',
+    'Work',
+  ])
+    await post('classification', { kind: 'label', name, color: 'clay' });
+  const batch = await post('imports/commit', {
+    csv:
+      'date,description,amount,external_id\n' +
+      '2026-03-01,Green Market one,-1.00,accept-1\n' +
+      '2026-03-01,Green Market two,-2.00,accept-2\n' +
+      '2026-03-01,Green Market three,-3.00,accept-3\n',
+    decisions: [],
+  });
+  await page.goto('/categorise?import_batch=' + batch.batch_id);
+  const current = page.getByRole('region', { name: 'Current entry' });
+  const description = current.locator('h3');
+  const remaining = () => expect(page.getByText('3 remaining', { exact: true })).toBeVisible();
+  await remaining();
+  const original = await description.innerText();
+  await action(button('Birthday'));
+  await transactionAction(page, 'Add transaction');
+  await action(button('Close transaction'));
+  await expect(description).toHaveText(original);
+  await expect(button('Birthday')).toHaveAttribute('aria-pressed', 'true');
+  await transactionAction(page, 'Import CSV');
+  await action(button('Close import'));
+  await expect(description).toHaveText(original);
+  await expect(button('Birthday')).toHaveAttribute('aria-pressed', 'true');
+  await action(button('Edit entry'));
+  const editor = page.getByRole('dialog', { name: 'Edit transaction' });
+  await action(editor.getByRole('button', { name: 'Close transaction' }));
+  await expect(button('Birthday')).toHaveAttribute('aria-pressed', 'true');
+  await action(button('Edit entry'));
+  await editor.getByLabel('Description').fill(original + ' corrected');
+  await action(editor.getByRole('button', { name: 'Save changes' }));
+  await expect(description).toHaveText(original + ' corrected');
+  await expect(button('Birthday')).toHaveAttribute('aria-pressed', 'true');
+  if (info.project.name === 'phone') await action(page.locator('.choices button').first());
+  else await page.keyboard.press('1');
+  await expect(page.getByText('2 remaining', { exact: true })).toBeVisible();
+  await action(button('Undo both'));
+  await remaining();
+
+  const search = page.getByRole('combobox', { name: 'Search categories' });
+  await page.keyboard.type('lei');
+  await expect(search).toHaveValue('lei');
+  await expect(page.getByRole('option', { name: 'Leisure' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('');
+  await search.fill('x1');
+  await search.press('Enter');
+  await remaining();
+  await search.press('Escape');
+  await page.keyboard.type('gro');
+  await expect(page.getByRole('option', { name: 'Groceries' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('2 remaining', { exact: true })).toBeVisible();
+  await action(button('Undo'));
+  await remaining();
+  if (info.project.name === 'phone')
+    await action(page.getByRole('button', { name: /More labels/ }));
+  else await page.keyboard.press('@');
+  const labelSearch = page.getByRole('combobox', { name: 'Search labels' });
+  await labelSearch.fill('ess');
+  await labelSearch.press('Escape');
+  await expect(labelSearch).toBeHidden();
+  if (info.project.name === 'phone')
+    await action(page.getByRole('button', { name: /More labels/ }));
+  else await page.keyboard.press('@');
+  await labelSearch.fill('ess');
+  if (info.project.name === 'phone') await action(page.getByRole('option', { name: 'Essential' }));
+  else await labelSearch.press('Enter');
+  await expect(button('Essential')).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: info.outputPath('focus-staged.png') });
+  if (info.project.name === 'phone') await action(page.locator('.choices button').first());
+  else await page.keyboard.press('1');
+  await expect(page.getByText('2 remaining', { exact: true })).toBeVisible();
+  await action(button('Undo both'));
+  await remaining();
+
+  await action(button('List'));
+  const group = page.getByRole('button', { name: /Green Market · 3/ });
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await expect(button('Apply to 0 selected')).toBeDisabled();
+  await page.screenshot({ path: info.outputPath('list-direct.png') });
+  await action(page.getByRole('button', { name: /Edit entry: Green Market/ }).first());
+  await action(editor.getByRole('button', { name: 'Close transaction' }));
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await action(group);
+  await expect(group).toHaveAttribute('aria-expanded', 'false');
 });

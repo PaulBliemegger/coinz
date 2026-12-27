@@ -17,6 +17,12 @@ The collapsible desktop sidebar links to Overview, Trends, Budget, Ledger,
 Categorise, Imports, Categories, Labels, Rules and Settings. On phones use
 Overview, Ledger, Categorise, Budget and More. The Categorise badge counts
 eligible entries across all history. Ledger shows a separate scoped count.
+Desktop puts the coinz mark and global Add transaction and Import CSV
+actions above the grouped links. Account controls and Settings sit at the end.
+The phone heading has a single inline + opening the two actions in a sheet.
+The inline placement keeps the Ledger and queue controls clear. More contains
+Settings and the account controls. Cancelling a global action keeps the
+originating view and queue choices.
 Use the sidebar or bottom bar to switch views. Keep the selected month
 between Overview, Trends and Budget. Each transaction and organisation page
 has its own visible heading. The active link follows the route and section,

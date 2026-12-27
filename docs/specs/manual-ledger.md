@@ -353,8 +353,9 @@ alongside manual entry.
 
 ## Appearance and user menu
 
-Clicking the username opens a native disclosure containing Appearance, Settings,
-and Log out. Escape and outside pointer interaction close it. Settings opens the
+Clicking the username opens a native disclosure containing Appearance and
+Log out. On phones the account disclosure is in More. Escape and outside pointer
+interaction close it. The separate Settings action opens the
 sidebar with selection visibility and the implemented
 [data portability controls](data-portability.md).
 

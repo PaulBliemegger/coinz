@@ -1,3 +1,4 @@
+import { openSettings } from './navigation';
 import { revisionHeaders } from './revisions.ts';
 import { expect, test } from '@playwright/test';
 
@@ -18,8 +19,7 @@ test('Settings exports both files and restores settings before entries into a fr
       await page.getByRole('button', { name: 'Edit savings' }).click();
       await page.getByLabel('Savings amount (€)').fill('78');
     }
-    await page.locator('.user-menu > summary').click();
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
   }
   await login('source');
   const csrf = (await (await page.request.get('/api/session')).json()).csrf_token;
@@ -140,8 +140,7 @@ test('Settings exports both files and restores settings before entries into a fr
   await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
   await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await expect(page.getByText('€123.45 reserved')).toBeVisible();
-  await page.locator('.user-menu > summary').click();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await portability.getByRole('button', { name: 'Restore Entry CSV' }).click();
   const csv = page.getByRole('region', { name: 'Restore Entry CSV' });
   const picker = csv.getByLabel('Entry CSV file', { exact: true });

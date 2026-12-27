@@ -3,6 +3,7 @@
   import { currency, dates, dateFormat, numbers, numberFormat } from './regional.ts';
   import CurrencyChoice from './components/CurrencyChoice.svelte';
   import { onMount, tick } from 'svelte';
+  import { SvelteURL } from 'svelte/reactivity';
   import PaletteSelect from '#lib/features/settings/PaletteSelect.svelte';
   import Navigation from './components/Navigation.svelte';
   import CoinMark from '#lib/components/CoinMark.svelte';
@@ -71,11 +72,17 @@
       | 'categorise';
   } = $props();
   import { reportMonth } from './features/dashboard/month-navigation.ts';
-  const selectedMonth = $derived(reportMonth(new URL(page.url.href)));
+  const originUrl = $derived.by(() => {
+    const url = new SvelteURL(page.url.href);
+    if (page.state.importWorkspace && page.state.originSearch !== undefined)
+      url.search = page.state.originSearch;
+    return url;
+  });
+  const selectedMonth = $derived(reportMonth(originUrl));
   const subtitle = $derived(view === 'new-import' || view === 'categorise' ? '' : tagline(view));
   let refresh = $state(0);
   const transactionView = $derived(view === 'entries' || view === 'imports' || view === 'organize');
-  const section = $derived(page.url.searchParams.get('section'));
+  const section = $derived(originUrl.searchParams.get('section'));
   const library = $derived(
     section === 'rules' ? 'rules' : section === 'label' ? 'label' : 'category',
   );
@@ -147,9 +154,11 @@
   let loadVersion = 0;
   const importOpen = $derived(view === 'new-import' || page.state.importWorkspace === true);
   let importTrigger: HTMLElement | null = null;
+  let importScroll = 0;
   $effect(() => {
     if (!importOpen && importTrigger) {
-      importTrigger.focus();
+      importTrigger.focus({ preventScroll: true });
+      window.scrollTo(0, importScroll);
       importTrigger = null;
     }
   });
@@ -158,13 +167,18 @@
   }
   function startImport(restoreEntries: boolean) {
     resetImportReceipt();
+    importScroll = window.scrollY;
     importTrigger = restoreEntries
       ? (userMenu?.querySelector('summary') ?? null)
       : document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
     // Keep the originating view mounted so its month and filters survive the import.
-    pushState(resolve('/imports/new'), { importWorkspace: true, restoreEntries });
+    pushState(resolve('/imports/new'), {
+      importWorkspace: true,
+      restoreEntries,
+      originSearch: page.url.search,
+    });
     window.scrollTo(0, 0);
   }
   function closeImport() {
@@ -441,19 +455,27 @@
       importOpen ||
       entryOpen ||
       userMenu?.open ||
-      document.querySelector('dialog[open], [role="dialog"]:not([hidden])') ||
+      document.querySelector('dialog[open], nav.more, [role="dialog"]:not([hidden])') ||
       (event.target instanceof HTMLElement &&
         (event.target.isContentEditable ||
           event.target.closest('input, textarea, select, [role="textbox"], [role="combobox"]')))
     )
       return;
-    const trigger = document.getElementById('add-transaction');
+    const desktop = document.getElementById('add-transaction');
+    const trigger = desktop?.getClientRects().length ? desktop : mobileAction;
     if (!(trigger instanceof HTMLButtonElement) || trigger.disabled) return;
     event.preventDefault();
     trigger.focus();
     openEntry();
   }
 
+  let mobileAction = $state<HTMLButtonElement>();
+  let actionSheet: HTMLDialogElement;
+  function chooseAction(action: () => void) {
+    actionSheet.close();
+    mobileAction?.focus({ preventScroll: true });
+    action();
+  }
   function openEntry() {
     notice = '';
     entryOpen = true;
@@ -474,7 +496,7 @@
 
 <svelte:window
   onkeydown={entryShortcut}
-  onpointerdown={(event) => {
+  onclick={(event) => {
     if (userMenu?.open && event.target instanceof Node && !userMenu.contains(event.target))
       userMenu.open = false;
   }}
@@ -538,73 +560,61 @@
   />
 {:else}
   <div class="app-shell">
-    <header class="topbar">
-      <a
-        href={resolve(selectedMonth ? `/?month=${selectedMonth}` : '/')}
-        class="wordmark"
-        aria-label="coinz home"
-      >
-        <CoinMark />coinz<span>.</span>
-      </a>
-      <Navigation
-        view={importOpen ? 'imports' : view === 'organize' ? library : view}
-        month={selectedMonth}
-        {refresh}
-        settings={() => {
-          settingsOpen = true;
-          settingsDialog.showModal();
-        }}
-      />
-      <details
-        class="user-menu"
-        bind:this={userMenu}
-        use:escapeToCancel={() => {
-          if (userMenu) {
-            userMenu.open = false;
-            userMenu.querySelector('summary')?.focus();
-          }
-        }}
-      >
-        <summary aria-label={user.username}>
-          <span class="user-name">{user.username}</span><svg
-            class="profile-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="8" r="3" /><path d="M5 20v-2a7 7 0 0 1 14 0v2" />
-          </svg><span aria-hidden="true">▾</span>
-        </summary>
-        <div class="user-dropdown">
-          <label>
-            <span id="appearance-label">Appearance</span><select
-              aria-labelledby="appearance-label"
-              value={appearance}
-              onchange={(event) => chooseAppearance(event.currentTarget.value)}
+    <Navigation
+      view={importOpen ? 'imports' : view === 'organize' ? library : view}
+      month={selectedMonth}
+      {refresh}
+      actionsDisabled={importOpen || importRemovalBusy}
+      add={openEntry}
+      importcsv={openImport}
+      settings={() => {
+        if (userMenu) userMenu.open = false;
+        settingsOpen = true;
+        settingsDialog.showModal();
+      }}
+    >
+      {#snippet account()}
+        <details
+          class="user-menu"
+          bind:this={userMenu}
+          use:escapeToCancel={() => {
+            if (userMenu) {
+              userMenu.open = false;
+              userMenu.querySelector('summary')?.focus();
+            }
+          }}
+        >
+          <summary aria-label={user?.username} title={user?.username}>
+            <span class="user-name">{user?.username}</span><svg
+              class="profile-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              aria-hidden="true"
             >
-              <option value="system">System</option><option value="light">Light</option><option
-                value="dark"
+              <circle cx="12" cy="8" r="3" /><path d="M5 20v-2a7 7 0 0 1 14 0v2" />
+            </svg><span aria-hidden="true">▾</span>
+          </summary>
+          <div class="user-dropdown">
+            <label>
+              <span id="appearance-label">Appearance</span><select
+                aria-labelledby="appearance-label"
+                value={appearance}
+                onchange={(event) => chooseAppearance(event.currentTarget.value)}
               >
-                Dark
-              </option>
-            </select>
-          </label>
-          <button
-            class="button quiet"
-            onclick={() => {
-              if (userMenu) userMenu.open = false;
-              settingsOpen = true;
-              settingsDialog.showModal();
-            }}
-          >
-            Settings
-          </button>
-          <button class="button quiet" onclick={logout} disabled={busy}>Log out</button>
-        </div>
-      </details>
-    </header>
+                <option value="system">System</option><option value="light">Light</option><option
+                  value="dark"
+                >
+                  Dark
+                </option>
+              </select>
+            </label>
+            <button class="button quiet" onclick={logout} disabled={busy}>Log out</button>
+          </div>
+        </details>
+      {/snippet}
+    </Navigation>
     <main
       id="coinz-main"
       tabindex="-1"
@@ -698,30 +708,17 @@
             </h1>
             {#if !transactionView}<p class="muted page-subtitle">{subtitle}</p>{/if}
           </div>
-          {#if transactionView}
-            <div class="transaction-toolbar">
-              <div class="transaction-actions">
-                <button class="button" disabled={importRemovalBusy} onclick={openImport}>
-                  Import CSV
-                </button>
-                <button
-                  id="add-transaction"
-                  aria-keyshortcuts={view === 'entries' ? 'Shift+F2' : undefined}
-                  class="button primary"
-                  disabled={importRemovalBusy}
-                  onclick={openEntry}
-                >
-                  <span aria-hidden="true">+</span> Add transaction
-                  <kbd
-                    aria-hidden="true"
-                    style:visibility={view === 'entries' ? 'visible' : 'hidden'}
-                  >
-                    Shift+F2
-                  </kbd>
-                </button>
-              </div>
-            </div>
-          {/if}
+          <button
+            class="button primary mobile-action"
+            type="button"
+            aria-label="Transaction actions"
+            aria-haspopup="dialog"
+            disabled={importRemovalBusy}
+            bind:this={mobileAction}
+            onclick={() => actionSheet.showModal()}
+          >
+            <span aria-hidden="true">+</span>
+          </button>
         </div>
         {#if error}<div class="error banner" role="alert">
             {#if notice === 'Transaction recorded.'}Saved, but the page could not refresh.
@@ -791,8 +788,6 @@
             onunauthorized={sessionExpired}
             {refresh}
             {catalog}
-            onadd={openEntry}
-            onimport={openImport}
           />
         {:else if view === 'insights'}<Insights
             {refresh}
@@ -805,7 +800,7 @@
             onunauthorized={sessionExpired}
           />
         {:else if view === 'categorise'}
-          {@const batch = page.url.searchParams.get('import_batch')}
+          {@const batch = originUrl.searchParams.get('import_batch')}
           {#key batch}<Queue
               owner={user.id}
               {sources}
@@ -813,6 +808,8 @@
               {catalog}
               scope={batch ? 'Selected import' : 'All entries'}
               query={batch ? 'import_batch=' + encodeURIComponent(batch) : ''}
+              onsourcecreated={addTransactionSource}
+              onunauthorized={sessionExpired}
             />{/key}
         {:else if view === 'entries'}<EntriesWorkspace
             owner={user.id}
@@ -831,7 +828,7 @@
             onunauthorized={sessionExpired}
             {refresh}
             onchanged={changed}
-            initialBatch={page.url.searchParams.get('batch') ?? ''}
+            initialBatch={originUrl.searchParams.get('batch') ?? ''}
             bind:busy={importRemovalBusy}
           />{/if}
       </div>
@@ -839,6 +836,12 @@
     </main>
   </div>
 {/if}
+
+<dialog class="action-sheet" bind:this={actionSheet} aria-label="Transaction actions">
+  <button class="button primary" onclick={() => chooseAction(openEntry)}>Add transaction</button>
+  <button class="button" onclick={() => chooseAction(openImport)}>Import CSV</button>
+  <button class="button quiet" onclick={() => actionSheet.close()}>Cancel</button>
+</dialog>
 
 {#if entryOpen}
   <TransactionEditor
@@ -941,7 +944,7 @@
   {#key settingsOpen ? user?.id : null}
     {#if user && settingsOpen}
       <AccountBackup
-        username={user.username}
+        username={user?.username}
         disabled={importOpen || settingsBusy || importRemovalBusy}
         bind:busy={backupBusy}
         onreplaced={accountReplaced}
@@ -963,27 +966,33 @@
 </dialog>
 
 <style>
-  .topbar .wordmark {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-  .profile-icon {
+  .mobile-action {
     display: none;
-    width: 20px;
-    height: 20px;
   }
-  @media (max-width: 620px) {
-    .user-menu summary {
+  .action-sheet[open] {
+    display: grid;
+    gap: 0.45rem;
+    margin: auto auto calc(4.5rem + env(safe-area-inset-bottom));
+    width: min(94%, 28rem);
+  }
+  @media (max-width: 1000px) {
+    .mobile-action {
+      display: inline-flex;
+      flex: none;
+      font-size: 1.4rem;
+      width: 44px;
+      padding: 0;
       justify-content: center;
-      min-width: 44px;
     }
-    .user-name,
-    .user-menu summary > span[aria-hidden] {
-      display: none;
+    .page-heading {
+      display: flex;
+      flex-flow: row nowrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.4rem;
     }
-    .profile-icon {
-      display: block;
+    .page-heading > div {
+      min-width: 0;
     }
   }
   .import-page {
@@ -995,31 +1004,45 @@
     gap: 0.5rem;
   }
   .user-menu {
-    position: relative;
-    display: block;
-    margin-left: auto;
+    min-width: 0;
   }
   .user-menu summary {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.4rem;
+    padding-inline: 0.5rem;
     min-height: 44px;
     cursor: pointer;
     overflow-wrap: anywhere;
   }
+  .profile-icon {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
   .user-dropdown {
-    position: absolute;
-    right: 0;
-    top: 100%;
-    z-index: 10;
-    width: min(260px, calc(100vw - 2.5rem));
-    padding: 1rem;
+    padding: 0.55rem 0.35rem;
     background: var(--paper);
+    display: grid;
+    gap: 0.4rem;
+  }
+  .user-dropdown select {
+    width: 100%;
+  }
+  :global(nav.collapsed) .user-menu summary {
+    justify-content: center;
+  }
+  :global(nav.collapsed) .user-menu summary span {
+    display: none;
+  }
+  :global(nav.collapsed) .user-dropdown {
+    position: fixed;
+    left: 4.25rem;
+    bottom: 0.5rem;
+    width: 12rem;
     border: 1px solid var(--line);
     border-radius: 0.75rem;
-    box-shadow: 0 12px 35px #0002;
-    display: grid;
-    gap: 0.5rem;
+    padding: 0.75rem;
   }
 
   .palette-setting {

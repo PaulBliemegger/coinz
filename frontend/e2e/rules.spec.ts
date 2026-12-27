@@ -1,4 +1,4 @@
-import { navigate } from './navigation';
+import { navigate, transactionAction } from './navigation';
 import { revisionHeaders } from './revisions.ts';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -236,7 +236,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await editor.getByRole('button', { name: 'Save rule', exact: true }).click();
   await expect(editor).not.toBeVisible();
   await page.getByRole('link', { name: 'Overview', exact: true }).click();
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  await transactionAction(page, 'Add transaction');
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   await dialog.getByLabel('Description', { exact: true }).fill('Coffee from rule');
   await expect(dialog.getByRole('region', { name: 'Rule suggestions' })).toBeVisible();

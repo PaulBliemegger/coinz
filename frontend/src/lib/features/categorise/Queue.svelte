@@ -1,4 +1,8 @@
 <script lang="ts">
+  import LabelChoices from './LabelChoices.svelte';
+  import LabelChip from '../classification/LabelChip.svelte';
+  import TransactionEditor from '../ledger/TransactionEditor.svelte';
+  import { moveHighlight, searchNames } from './search.ts';
   import Favourites from './Favourites.svelte';
   import { rankCategories, readPins } from './shortcuts.ts';
   import { reviewGroups } from './groups.ts';
@@ -20,6 +24,8 @@
     scope,
     sources,
     oncatalogchanged,
+    onsourcecreated,
+    onunauthorized,
   }: {
     owner: string;
     catalog: ClassificationCatalog;
@@ -27,6 +33,8 @@
     scope: string;
     sources: Source[];
     oncatalogchanged: () => Promise<void>;
+    onsourcecreated: (source: Source) => void;
+    onunauthorized: () => void;
   } = $props();
   type Draft = Omit<RuleSeed, 'label_ids'> & { support: number };
   let draft = $state<Draft | null>(null);
@@ -64,16 +72,72 @@
 
   let search = $state('');
   let field = $state<HTMLInputElement>();
-  const results = $derived(
-    categories.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase())),
-  );
+  let index = $state(0);
+  let labelChoices = $state<ReturnType<typeof LabelChoices>>();
+  const searching = $derived(!!search.trim());
+  const results = $derived(searchNames(categories, search));
+  const choices = $derived(searching ? results.slice(0, 6) : quick);
+  function clearSearch() {
+    search = '';
+    index = 0;
+  }
+  function focusReceipt() {
+    queue?.querySelector<HTMLElement>('.receipt, .end')?.focus({ preventScroll: true });
+  }
+  async function searchKey(event: KeyboardEvent, entry: Transaction) {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      clearSearch();
+      focusReceipt();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (!event.repeat && searching && results[index]) void save([entry], results[index].id);
+    } else if (searching) {
+      index = moveHighlight(event, results.length, index);
+      if (event.defaultPrevented) {
+        await tick();
+        queue?.querySelector('[data-highlighted="true"]')?.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  }
   let list = $state(false);
   let pageNumber = $state(1);
   let pages = $state(1);
   let rows = $state<Transaction[]>([]);
   let skipped = $state<string[]>([]);
   const passRows = $derived(rows.filter((e) => !skipped.includes(e.id)));
-  const current = $derived(passRows[0]);
+  let preferred = $state('');
+  const current = $derived(passRows.find((row) => row.id === preferred) ?? passRows[0]);
+  let edited = $state<Transaction>();
+  let listAnchor = $state('');
+  async function editorClosed(entry: Transaction, saved: boolean) {
+    edited = undefined;
+    if (saved) {
+      const label = pendingLabel;
+      const activeGroup = list
+        ? reviewGroups(reviewing ? passRows : rows).find((group) =>
+            group.rows.some((row) => row.id === entry.id),
+          )
+        : undefined;
+      listAnchor = activeGroup?.rows.find((row) => row.id !== entry.id)?.id ?? entry.id;
+      // Changing a row can move it to a different page or outside the current scope.
+      const groupToKeep = reviewing ? activeGroup?.rows.map((row) => row.id) : undefined;
+      await load(list ? pageNumber : 1, entry.id, groupToKeep);
+      if (!list && current?.id === entry.id && availableLabels.some((item) => item.id === label))
+        pendingLabel = label;
+      window.dispatchEvent(new Event('coinz-sorted'));
+      if (list) status = 'Entry updated. Review the refreshed group before selecting again.';
+      else status = 'Entry updated.';
+    }
+    await tick();
+    const target = Array.from(
+      queue?.querySelectorAll<HTMLButtonElement>('[data-edit-entry]') ?? [],
+    ).find((button) => button.dataset.editEntry === entry.id);
+    if (target) target.focus({ preventScroll: true });
+    else if (list) queue?.querySelector<HTMLElement>('button[aria-expanded="true"]')?.focus();
+    else focusReceipt();
+  }
   let reviewing = $state('');
   const similar = $derived(
     !list && current && !current.advice?.conflict
@@ -120,7 +184,13 @@
   });
   // List keeps its page (clamped by the API). Focus starts from the front. Only advance a page past
   // still-outstanding skips, which haven't changed the result offsets.
-  async function load(start = list ? pageNumber : 1) {
+  async function load(
+    start = list ? pageNumber : 1,
+    keep = '',
+    groupToKeep?: string[],
+  ): Promise<void> {
+    preferred = '';
+    if (!keep) listAnchor = '';
     pendingLabel = '';
     reviewing = '';
     busy = true;
@@ -130,11 +200,33 @@
       params.set('unsorted', 'true');
       params.set('evidence', 'true');
       params.set('page_size', '100');
+      let fallback: EntriesPage | undefined;
       for (let page = start; ; page++) {
         params.set('page', String(page));
-        const result = await api<EntriesPage>('/entries?' + params);
+        let result = await api<EntriesPage>('/entries?' + params);
+        if (!list && keep) {
+          if (!fallback && result.entries.some((row) => !skipped.includes(row.id)))
+            fallback = result;
+          if (result.entries.some((row) => row.id === keep)) preferred = keep;
+          else if (page < result.pages) continue;
+          else result = fallback ?? result;
+        }
         pageNumber = result.page;
         pages = result.pages;
+        if (groupToKeep) {
+          const updated = reviewGroups(result.entries.filter((row) => !skipped.includes(row.id)));
+          const group = updated.find(
+            (item) =>
+              !item.individual &&
+              item.rows.some((row) => row.id !== keep && groupToKeep.includes(row.id)),
+          );
+          reviewing =
+            group?.rows.find((row) => row.id !== keep && groupToKeep.includes(row.id))?.id ?? '';
+          if (!reviewing) {
+            list = false;
+            return await load(1, keep);
+          }
+        }
         rows = result.entries;
         remaining = result.unsorted_count;
         total = Math.max(total, remaining);
@@ -166,7 +258,8 @@
     if (!current || busy) return;
     pendingLabel = '';
     skipped.push(current.id);
-    search = '';
+    preferred = '';
+    clearSearch();
     status = 'Skipped for now.';
     if (!current) void load();
   }
@@ -214,10 +307,16 @@
         draft = null;
         status = 'Undone.';
       }
-      search = '';
+      clearSearch();
       window.dispatchEvent(new Event('coinz-sorted'));
       if (reviewing) await returnToFocus();
-      else await load(list && !category ? undoPage : undefined);
+      else {
+        await load(list && !category ? undoPage : undefined);
+        if (!list) {
+          await tick();
+          focusReceipt();
+        }
+      }
     } catch (cause) {
       error = cause instanceof Error ? cause.message : 'Could not save this category.';
     } finally {
@@ -230,6 +329,7 @@
       event.defaultPrevented ||
       event.repeat ||
       event.isComposing ||
+      event.keyCode === 229 ||
       event.altKey ||
       event.metaKey ||
       event.ctrlKey ||
@@ -247,7 +347,10 @@
     )
       return;
     const suggested = categories.find((c) => c.id === current?.advice?.category_id);
-    if (
+    if (event.key === '@' && availableLabels.length) {
+      event.preventDefault();
+      void labelChoices?.open();
+    } else if (
       event.key === 'Enter' &&
       !search.trim() &&
       suggested &&
@@ -255,13 +358,14 @@
     ) {
       event.preventDefault();
       void save([current], suggested.id, undefined, true);
-    } else if (/^[1-6]$/.test(event.key) && quick[Number(event.key) - 1]) {
+    } else if (!searching && /^[1-6]$/.test(event.key) && quick[Number(event.key) - 1]) {
       event.preventDefault();
       void save([current], quick[Number(event.key) - 1].id);
     } else if (/^\p{L}$/u.test(event.key) && field) {
       event.preventDefault();
       field.focus();
       search = event.key;
+      index = 0;
     }
   }
 </script>
@@ -321,6 +425,8 @@
       {#key rows}
         <ReviewList
           {reviewing}
+          anchor={listAnchor}
+          edit={(entry) => (edited = entry)}
           rows={reviewing ? passRows : rows}
           {categories}
           {busy}
@@ -342,15 +448,24 @@
           <strong class="amount">{money(entry.amount_cents, true)}</strong>
           <h3>{entry.description}</h3>
           <span>{dateLabel(entry.date)} · {entry.source_name ?? 'No source'}</span>
-          {#each entry.labels as label (label.id)}<span> · {label.name}</span>{/each}
+          <div class="existing">
+            {#each entry.labels as label (label.id)}<LabelChip item={label} />{/each}
+          </div>
         </div>{/key}
-      <div class="choices">
-        {#each quick as item, i (item.id)}
-          <button class="button" disabled={busy} onclick={() => save([entry], item.id)}>
-            <kbd>{i + 1}</kbd><CategoryIcon name={item.name} />{item.name}
-          </button>
-        {/each}
-      </div>
+      {#snippet choice(item: (typeof categories)[number], i: number)}
+        <button
+          class="button result"
+          id={'focus-category-' + i}
+          disabled={busy}
+          data-highlighted={searching && i === index}
+          tabindex={searching ? -1 : undefined}
+          role={searching ? 'option' : undefined}
+          aria-selected={searching ? i === index : undefined}
+          onclick={() => save([entry], item.id)}
+        >
+          {#if !searching}<kbd>{i + 1}</kbd>{/if}<CategoryIcon name={item.name} />{item.name}
+        </button>
+      {/snippet}
       {#if categories.length}
         <div class="line">
           <input
@@ -359,32 +474,61 @@
             placeholder="Search categories"
             bind:this={field}
             bind:value={search}
-            onkeydown={(e) => {
-              if (e.isComposing || e.repeat) return;
-              if (e.key === 'Escape') {
-                search = '';
-                field?.blur();
-              }
-              if (e.key === 'Enter' && search.trim() && results.length) {
-                e.preventDefault();
-                void save([entry], results[0].id);
-              }
-            }}
+            oninput={() => (index = 0)}
+            onkeydown={(event) => searchKey(event, entry)}
+            role="combobox"
+            aria-expanded={searching}
+            aria-controls={searching ? 'focus-results' : undefined}
+            aria-autocomplete="list"
+            aria-activedescendant={searching && results[index]
+              ? 'focus-category-' + index
+              : undefined}
           />
           <button class="button quiet" disabled={busy} onclick={skip}>Skip</button>
         </div>
-        <div class="line options">
-          {#if availableLabels.length}
-            <select aria-label="Add label" disabled={busy} bind:value={pendingLabel}>
-              <option value="">Add label</option>
-              {#each availableLabels as label (label.id)}<option value={label.id}>
-                  {label.name}
-                </option>{/each}
-            </select>
+        {#if searching}<p class="muted result-count" role="status">
+            {results.length ? `${results.length} matching categories` : 'No matching categories.'}
+          </p>{/if}
+        <div
+          id="focus-results"
+          role={searching ? 'listbox' : undefined}
+          aria-label={searching ? 'Matching categories' : undefined}
+        >
+          <div class="choices">
+            {#each choices as item, i (item.id)}{@render choice(item, i)}{/each}
+          </div>
+          {#if searching && results.length > 6}
+            <div class="choices">
+              {#each results.slice(6) as item, i (item.id)}{@render choice(item, i + 6)}{/each}
+            </div>
           {/if}
-          <Favourites {categories} {pins} {busy} change={pin} />
         </div>
-        {#if pendingLabel}<p class="muted">Label saves with the category. Skip discards it.</p>{/if}
+        <LabelChoices
+          bind:this={labelChoices}
+          items={availableLabels}
+          pending={pendingLabel}
+          disabled={busy}
+          stage={(id) => {
+            pendingLabel = pendingLabel === id ? '' : id;
+            clearSearch();
+          }}
+          restoreFocus={focusReceipt}
+        />
+        {#if pendingLabel}<p class="muted">
+            Pending: {availableLabels.find((label) => label.id === pendingLabel)?.name}. Saves with
+            the category.
+          </p>{/if}
+        <div class="line options">
+          <Favourites {categories} {pins} {busy} change={pin} />
+          <button
+            class="button quiet"
+            disabled={busy}
+            data-edit-entry={entry.id}
+            onclick={() => (edited = entry)}
+          >
+            Edit entry
+          </button>
+        </div>
         {#if !search.trim()}<Advice
             {entry}
             {categories}
@@ -403,16 +547,17 @@
             Review {similar.rows.length} similar entries
           </button>
         {/if}
-        {#if search.trim()}
-          {#each results as item (item.id)}<button
-              class="button result"
-              disabled={busy}
-              onclick={() => save([entry], item.id)}
-            >
-              {item.name}
-            </button>{:else}<p>No matching categories.</p>{/each}
-        {/if}
-      {:else}<a href={resolve('/organize')}>Add categories to start</a>{/if}
+      {:else}
+        <button
+          class="button"
+          disabled={busy}
+          data-edit-entry={entry.id}
+          onclick={() => (edited = entry)}
+        >
+          Edit entry
+        </button>
+        <a href={resolve('/organize')}>Add categories to start</a>
+      {/if}
     {:else if busy}<p>Finding entries…</p>
     {:else if remaining}<p class="end" tabindex="-1">Only skipped entries remain.</p>
       <button
@@ -469,6 +614,19 @@
       </dialog>
     {/if}
   {/if}
+  {#if edited}
+    {@const entry = edited}
+    <TransactionEditor
+      {entry}
+      {sources}
+      {catalog}
+      refresh={0}
+      {onsourcecreated}
+      {oncatalogchanged}
+      {onunauthorized}
+      onclose={(saved) => editorClosed(entry, saved)}
+    />
+  {/if}
   {#if status}<p role="status">{status}</p>{/if}
   <p class="muted">
     Transfers and linked refunds are excluded. Change a refund’s category on the original purchase.
@@ -491,10 +649,20 @@
     height: 0.55rem;
     accent-color: var(--accent);
   }
-  .options select {
-    min-width: 0;
-    flex: 1;
-    max-width: 22rem;
+  .existing {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .options {
+    margin-top: 0.45rem;
+  }
+  .result-count {
+    margin: 0 0 0.4rem;
+  }
+  .result[data-highlighted='true'] {
+    border-color: var(--accent);
+    background: var(--soft);
   }
   .similar {
     margin-top: 0.45rem;

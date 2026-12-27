@@ -195,6 +195,8 @@
       {catalog}
       {query}
       scope={importBatch ? 'Selected import · Ledger filters' : 'Filtered Ledger'}
+      {onsourcecreated}
+      {onunauthorized}
     />{/key}
 {:else}
   <h2 id="ledger-heading" tabindex="-1" class="sr-only">Entries workspace</h2>

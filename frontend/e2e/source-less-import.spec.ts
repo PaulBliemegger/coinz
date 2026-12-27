@@ -1,4 +1,4 @@
-import { navigate } from './navigation';
+import { navigate, transactionAction } from './navigation';
 import { expect, test } from '@playwright/test';
 test('CSV import works without creating or choosing a source', async ({ page }, info) => {
   await page.goto('/');
@@ -27,7 +27,7 @@ test('CSV import works without creating or choosing a source', async ({ page }, 
   const profile = await saveProfile('No source fixture');
   expect(profile.ok()).toBeTruthy();
   const profileId = (await profile.json()).id;
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   const dialog = page.getByRole('region', { name: 'Import CSV', exact: true });
   await expect(page).toHaveURL(/\/imports\/new$/);
   await expect(dialog.getByLabel('Import source', { exact: true })).not.toBeVisible();
@@ -78,7 +78,7 @@ test('CSV import works without creating or choosing a source', async ({ page }, 
   expect(entries.entries[0].source_id).toBeNull();
 
   expect((await saveProfile('Another compatible fixture')).ok()).toBeTruthy();
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   await dialog.getByLabel('CSV file').setInputFiles(file);
   await expect(dialog.getByText(/^Matching profiles: /)).toContainText(
     'Another compatible fixture',
@@ -93,7 +93,7 @@ test('CSV import works without creating or choosing a source', async ({ page }, 
   await expect(dialog).not.toBeVisible();
   expect(await (await page.request.get('/api/imports/history')).json()).toEqual(historyBefore);
 
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   await dialog.getByLabel('CSV file', { exact: true }).setInputFiles({
     ...file,
     buffer: Buffer.from(
@@ -128,7 +128,7 @@ test('CSV import works without creating or choosing a source', async ({ page }, 
   await page.getByRole('button', { name: 'Delete 1 entry', exact: true }).click();
   await expect(page.getByText('0 matching', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   await dialog.getByLabel('CSV file').setInputFiles(file);
   await picker.selectOption(profileId);
   await dialog.getByRole('button', { name: 'Review entries', exact: true }).click();

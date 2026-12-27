@@ -1,3 +1,4 @@
+import { transactionAction, transactionTrigger } from './navigation';
 import { expect, test, type Locator } from '@playwright/test';
 
 test('keyboard entry retains only the date and separates saves from refresh failures', async ({
@@ -19,7 +20,7 @@ test('keyboard entry retains only the date and separates saves from refresh fail
   await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-keyboard');
   await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
   await page.getByLabel('Password', { exact: true }).press('Enter');
-  const add = page.getByRole('button', { name: 'Add transaction', exact: true });
+  const add = transactionTrigger(page, 'Add transaction');
   await expect(add).toBeVisible();
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   const amount = dialog.getByLabel('Amount (€)');
@@ -135,7 +136,7 @@ test('lost creation response retries once and preserves a second identical purch
   await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-keyboard');
   await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  await transactionAction(page, 'Add transaction');
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   const fill = async () => {
     await dialog.getByLabel('Amount (€)').fill('5');

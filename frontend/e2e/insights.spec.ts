@@ -307,7 +307,7 @@ test('monthly category spending links to its records, including archived and unc
   await page.emulateMedia({ colorScheme: 'dark' });
   const annualBudget = performance.getByRole('region', { name: 'Annual budget comparison table' });
   const paper = await page
-    .locator('.topbar')
+    .locator('nav[aria-label="Main navigation"]')
     .evaluate((node) => getComputedStyle(node).backgroundColor);
   await expect(annualBudget).toHaveCSS('background-color', paper);
   await expect(annualBudget.getByRole('columnheader', { name: 'Month', exact: true })).toHaveCSS(

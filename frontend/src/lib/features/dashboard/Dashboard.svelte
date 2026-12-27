@@ -19,16 +19,12 @@
     reportFailed = $bindable(false),
     refresh,
     catalog,
-    onadd,
-    onimport,
     onunauthorized,
   }: {
     onunauthorized: () => void;
     reportFailed?: boolean;
     refresh: number;
     catalog: ClassificationCatalog;
-    onadd: () => void;
-    onimport: () => void;
   } = $props();
   let month = $state(reportMonth(new URL(window.location.href)) ?? localDate().slice(0, 7));
   let data = $state<DashboardData | null>(null);
@@ -122,17 +118,6 @@
 
 <div class="month-toolbar">
   <MonthPicker value={month} onchange={(value) => (month = chooseMonth(value))} />
-  <div class="dashboard-actions">
-    <button class="button" onclick={onimport}>Import CSV</button>
-    <button
-      id="add-transaction"
-      aria-keyshortcuts="Shift+F2"
-      class="button primary"
-      onclick={onadd}
-    >
-      <span aria-hidden="true">+</span> Add transaction <kbd aria-hidden="true">Shift+F2</kbd>
-    </button>
-  </div>
 </div>
 {#if error}<p class="error" role="alert">
     Could not refresh Overview. {error}
@@ -297,8 +282,7 @@
     font-weight: 600;
   }
 
-  .month-toolbar :global(.overview-picker),
-  .month-toolbar .dashboard-actions {
+  .month-toolbar :global(.overview-picker) {
     margin: 0;
   }
 

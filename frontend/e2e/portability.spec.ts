@@ -1,4 +1,4 @@
-import { navigate } from './navigation';
+import { navigate, transactionAction, openSettings } from './navigation';
 import { revisionHeaders } from './revisions.ts';
 import { expect, test } from '@playwright/test';
 
@@ -61,8 +61,7 @@ test('all-entry CSV download restores classification and optional sources throug
   await expect(page.getByRole('button', { name: 'Download Entry CSV', exact: true })).toHaveCount(
     0,
   );
-  await page.locator('.user-menu > summary').click();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(settings.getByRole('region', { name: 'Export and Restore' })).toBeVisible();
   await settings.screenshot({ path: info.outputPath('settings-export.png') });
@@ -74,7 +73,7 @@ test('all-entry CSV download restores classification and optional sources throug
   await download.saveAs(file);
   await settings.getByRole('button', { name: 'Close settings', exact: true }).click();
   await post('/transactions/bulk-delete', { ids });
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   const dialog = page.getByRole('region', { name: 'Import CSV', exact: true });
   await dialog.getByLabel('CSV file', { exact: true }).setInputFiles(file);
   await expect(dialog).toContainText('Coinz export detected');
@@ -98,7 +97,7 @@ test('all-entry CSV download restores classification and optional sources throug
     ),
   ).toBe(true);
   expect(entries.filter((e: { source_id: string | null }) => e.source_id === null)).toHaveLength(1);
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   await dialog.getByLabel('CSV file', { exact: true }).setInputFiles(file);
   await expect(dialog).toContainText('Coinz export detected');
   await dialog.getByRole('button', { name: 'Review entries', exact: true }).click();

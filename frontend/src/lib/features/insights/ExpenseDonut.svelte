@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CategoryIcon from '../classification/CategoryIcon.svelte';
   import { resolve } from '$app/paths';
   import { money } from '#lib/money.ts';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -74,6 +75,7 @@
       <ul>
         {#each slices as slice (slice.category?.id ?? 'uncategorized')}<li>
             <a href={resolve(path(slice.category?.id ?? null))}>
+              <CategoryIcon name={slice.category?.name ?? 'Uncategorized'} />
               {slice.category?.name ?? 'Uncategorized'} · {money(slice.amount_cents)}
             </a>
           </li>{/each}
@@ -94,9 +96,13 @@
             onfocus={() => onpreview?.(key, 'focus')}
             onblur={() => onpreview?.(null, 'focus')}
             href={resolve(path(slice.category?.id ?? null))}
-            aria-label={`${slice.category?.name ?? 'Uncategorized'}: ${money(slice.amount_cents)}. View entries.`}
+            aria-label={`$<CategoryIcon name={slice.category?.name ?? 'Uncategorized'} />
+                {slice.category?.name ?? 'Uncategorized'}: ${money(slice.amount_cents)}. View entries.`}
           >
-            <title>{slice.category?.name ?? 'Uncategorized'} · {money(slice.amount_cents)}</title>
+            <title>
+              <CategoryIcon name={slice.category?.name ?? 'Uncategorized'} />
+              {slice.category?.name ?? 'Uncategorized'} · {money(slice.amount_cents)}
+            </title>
             <circle
               cx="21"
               cy="21"
@@ -119,6 +125,7 @@
         {#each segments as slice (slice.category?.id ?? 'uncategorized')}<li>
             <a href={resolve(path(slice.category?.id ?? null))}>
               <span class="swatch" style:background={slice.color} aria-hidden="true"></span><span>
+                <CategoryIcon name={slice.category?.name ?? 'Uncategorized'} />
                 {slice.category?.name ?? 'Uncategorized'}{slice.category?.archived
                   ? ' · Archived'
                   : ''}
@@ -136,6 +143,10 @@
 </section>
 
 <style>
+  .donut-legend :global(svg) {
+    vertical-align: middle;
+    margin-inline-end: 0.2rem;
+  }
   section {
     min-width: 0;
   }

@@ -8,6 +8,10 @@ and label meaning, assignment, archival, and deletion.
 
 ## Rule definition and management
 
+Organise can filter saved rules by name, condition or target, including labels.
+Clear search restores the full list and filtering preserves the current editor.
+
+
 Organise → Rules lists owned rules with conditions, category, label and transfer actions,
 active/paused state, and editing controls. New/Edit opens an inline form. A rule
 has a name (1–60 trimmed characters), a Rule status, one description condition,

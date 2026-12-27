@@ -22,6 +22,7 @@
     household: 'M7 3h10l4 10H3zM12 13v8m-5 0h10m0-8v4',
     insurance: 'M4 6l8-3 8 3q0 12-8 15Q4 18 4 6zM9 11l2 3 5-5',
     'sports & fitness': 'M5 6h4v12H5zM15 6h4v12h-4zM9 12h6M2 9v6m20-6v6',
+    cash: 'M2 5h20v14H2zM5 8h2m10 8h2M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0z',
     technology: 'M5 5h14v12H5zM2 19h20',
   };
   const key = $derived(name.trim().toLowerCase());
@@ -38,7 +39,7 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <circle fill="var(--soft)" stroke="none" cx="12" cy="12" r="10" /><path
+  <circle fill="var(--icon-foil)" stroke="none" cx="13" cy="13" r="8" /><path
     d={paths[key === 'travel' ? 'vacation' : key] ?? 'M3 6h7l2 3h9v11H3Z'}
   />
 </svg>

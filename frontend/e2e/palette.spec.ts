@@ -1,3 +1,4 @@
+import { openAccount, openSettings } from './navigation';
 import { expect, test, type Page } from '@playwright/test';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -32,10 +33,9 @@ test('first choice, Settings, reload and independent System and Dark modes', asy
   await expect(html).toHaveCSS('background-color', 'rgb(42, 34, 32)');
   await expect(firstLaunch).toBeHidden();
 
-  const profile = page.locator('summary').filter({ hasText: username });
-  await profile.click();
+  await openAccount(page);
   await page.getByLabel('Appearance', { exact: true }).selectOption('dark');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByLabel('Color palette').selectOption('lavender');
   await expect(html).toHaveAttribute('data-appearance', 'dark');

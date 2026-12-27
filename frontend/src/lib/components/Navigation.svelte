@@ -1,4 +1,6 @@
 <script lang="ts">
+  import CoinMark from './CoinMark.svelte';
+  import type { Snippet } from 'svelte';
   import { resolve } from '$app/paths';
 
   import { MediaQuery } from 'svelte/reactivity';
@@ -11,7 +13,20 @@
     month,
     settings,
     refresh,
-  }: { view: string; month: string | null; settings: () => void; refresh: number } = $props();
+    add,
+    importcsv,
+    actionsDisabled,
+    account,
+  }: {
+    view: string;
+    month: string | null;
+    settings: () => void;
+    refresh: number;
+    add: () => void;
+    importcsv: () => void;
+    actionsDisabled: boolean;
+    account: Snippet;
+  } = $props();
   let collapsed = $state(false);
   let more = $state(false);
   let toggle = $state<HTMLButtonElement>();
@@ -116,14 +131,46 @@
   class:more
   use:escapeToCancel={close}
 >
-  <button
-    class="collapse"
-    aria-expanded={!collapsed}
-    aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-    onclick={() => (collapsed = !collapsed)}
-  >
-    {collapsed ? '»' : '«'}
-  </button>
+  {#if !compact.current}
+    <div class="brand">
+      <a href={resolve(month ? `/?month=${month}` : '/')} class="wordmark" aria-label="coinz home">
+        <CoinMark /><span>coinz.</span>
+      </a>
+      <button
+        class="collapse"
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        onclick={() => (collapsed = !collapsed)}
+      >
+        {collapsed ? '»' : '«'}
+      </button>
+    </div>
+    <div class="global-actions">
+      <button
+        id="add-transaction"
+        class="button primary"
+        aria-label="Add transaction"
+        title="Add transaction"
+        aria-keyshortcuts={view === 'home' || view === 'entries' ? 'Shift+F2' : undefined}
+        disabled={actionsDisabled}
+        onclick={add}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <span>Add transaction</span>
+      </button>
+      <button
+        aria-label="Import CSV"
+        title="Import CSV"
+        disabled={actionsDisabled}
+        onclick={importcsv}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6" />
+        </svg>
+        <span>Import CSV</span>
+      </button>
+    </div>
+  {/if}
   {#each ordered as [id, name, path, icon] (id)}
     {#if !compact.current && (id === 'entries' || id === 'category')}
       <div class="divider"><span>{id === 'entries' ? 'Transactions' : 'Organise'}</span></div>
@@ -151,7 +198,9 @@
         : name}
       class:extra={!['home', 'entries', 'categorise', 'budgets'].includes(id)}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        {#if view === id}<circle class="foil" cx="12" cy="12" r="10" />{/if}<path d={icon} />
+      </svg>
       <span>{name}</span>
       {#if id === 'categorise' && count !== undefined}<small aria-hidden="true">{count}</small>{/if}
     </a>
@@ -162,7 +211,7 @@
     aria-label="Open Settings"
     title="Settings"
     onclick={() => {
-      more = false;
+      if (compact.current) close();
       settings();
     }}
   >
@@ -170,6 +219,7 @@
       <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" />
     </svg><span>Settings</span>
   </button>
+  <div class="extra account" inert={compact.current && !more}>{@render account()}</div>
 </nav>
 
 <style>
@@ -198,7 +248,38 @@
     text-decoration: none;
     font-size: 0.94rem;
   }
+  .brand {
+    display: flex;
+    align-items: center;
+    margin-bottom: 0.45rem;
+  }
+  nav .wordmark {
+    font-size: 1.5rem;
+    gap: 0.3rem;
+    padding-inline: 0.3rem;
+  }
+  nav .collapse {
+    width: auto;
+  }
+  .global-actions {
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--line);
+  }
+  nav .primary {
+    background: var(--accent);
+    color: var(--accent-text, var(--paper));
+  }
+  nav .primary:hover {
+    filter: brightness(1.07);
+    font-weight: inherit;
+  }
+  .foil {
+    fill: var(--icon-foil);
+    stroke: none;
+  }
   svg {
+    flex: none;
     width: 20px;
     height: 20px;
     fill: none;
@@ -239,6 +320,9 @@
       border-top: 1px solid var(--line);
       border-radius: 0;
     }
+    .collapsed .brand {
+      flex-direction: column-reverse;
+    }
     .collapsed .divider {
       padding: 0;
       margin: 0.5rem;
@@ -247,7 +331,9 @@
     nav.collapsed {
       width: 4rem;
     }
-    .collapsed span,
+    .collapsed a > span,
+    .collapsed button > span,
+    .collapsed .divider span,
     .collapsed small {
       display: none;
     }
@@ -296,6 +382,11 @@
       order: -1;
       flex: 0 0 33.333%;
       min-height: 56px;
+    }
+    nav .account {
+      flex: 0 0 100%;
+      min-height: 0;
+      border-top: 1px solid var(--line);
     }
     nav.more::before {
       content: '';

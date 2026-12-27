@@ -1,4 +1,4 @@
-import { navigate } from './navigation';
+import { navigate, transactionAction } from './navigation';
 import { expect, test } from '@playwright/test';
 
 test('categories and labels stay distinct through editing, filtering and archiving', async ({
@@ -29,14 +29,21 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await expect(page.getByRole('heading', { name: 'Label library', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Add label', exact: true }).click();
   await page.getByLabel('New label', { exact: true }).fill('Italy fixture');
-  await page.getByLabel('Colour', { exact: true }).selectOption('blue');
+  await page.getByRole('radio', { name: /^blue/i }).check();
+  const labelSearch = page.getByRole('searchbox', { name: 'Search labels' });
+  await labelSearch.fill('nothing matches this');
+  await expect(page.getByText('No matching labels.')).toBeVisible();
+  await expect(page.getByLabel('New label', { exact: true })).toHaveValue('Italy fixture');
+  await expect(page.getByRole('radio', { name: /^blue/i })).toBeChecked();
+  await expect(page.locator('.swatches .label-chip')).toHaveAttribute('data-color', 'blue');
+  await page.getByRole('button', { name: 'Clear search', exact: true }).click();
   await page.getByRole('button', { name: 'Create label', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit Italy fixture', exact: true })).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Ledger', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  await transactionAction(page, 'Add transaction');
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   await dialog.getByLabel('Description', { exact: true }).fill('Synthetic holiday dinner');
   await dialog.getByLabel('Amount (€)', { exact: true }).fill('40');

@@ -1,3 +1,4 @@
+import { openSettings } from './navigation';
 import { expect, test } from '@playwright/test';
 
 test('account replacement requires a fresh preview and explicit consent', async ({
@@ -7,8 +8,7 @@ test('account replacement requires a fresh preview and explicit consent', async 
   await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-backup');
   await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
-  await page.locator('.user-menu > summary').click();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await expect(page.getByText(/^Coinz v\d+\.\d+\.\d+ · (local build|[a-f0-9]{12})$/)).toBeVisible();
   const region = page.getByRole('region', { name: 'Account backup' });
   const downloading = page.waitForEvent('download');

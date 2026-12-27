@@ -9,3 +9,30 @@ export async function navigate(page: Page, name: string) {
   await link.click();
   await expect(nav.locator('a[aria-current="page"]')).toHaveAttribute('aria-label', name);
 }
+
+export function transactionTrigger(page: Page, name: 'Add transaction' | 'Import CSV') {
+  return page.getByRole('button', { name: new RegExp(`^(${name}|Transaction actions)$`) });
+}
+
+export async function transactionAction(page: Page, name: 'Add transaction' | 'Import CSV') {
+  const mobile = page.getByRole('button', { name: 'Transaction actions', exact: true });
+  if (await mobile.isVisible()) await mobile.click();
+  await page.getByRole('button', { name, exact: true }).click();
+}
+
+async function revealMore(page: Page, control: ReturnType<Page['locator']>) {
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  if ((await more.isVisible()) && !(await control.isVisible())) await more.click();
+}
+
+export async function openAccount(page: Page) {
+  const profile = page.locator('.user-menu > summary');
+  await revealMore(page, profile);
+  await profile.click();
+}
+
+export async function openSettings(page: Page) {
+  const settings = page.getByRole('button', { name: 'Open Settings', exact: true });
+  await revealMore(page, settings);
+  await settings.click();
+}

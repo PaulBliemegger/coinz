@@ -269,7 +269,11 @@ by account. Without storage, changes last for this visit. Fill open slots
 by assignment frequency, breaking ties with everyday categories then catalog
 order. Ignore archived and missing IDs. Keep this order for the visit unless
 the user edits favourites, including when a rule creates another category.
-Use 1–6, or type to search and Enter to choose the first visible match. Skip lasts for this
+Use 1–6 to assign from the default slots. Typing a letter searches categories.
+The slots show ranked matches by exact name, prefix, word prefix, then substring,
+using catalog order to break ties. Extra results follow the first six. Arrow keys
+move the highlight and Enter assigns it. Escape clears the query and returns to
+the entry. Numbers typed in a field are text. Skip lasts for this
 visit only and leaves the count unchanged. Review skipped starts another pass
 from the front, hiding the previous page while entries reload.
 
@@ -278,8 +282,12 @@ the total if more entries become eligible, and show completed as total
 minus remaining. Skip leaves progress unchanged. Undo reduces completed.
 Changing scope starts a new basis. No financial or reward value is implied.
 
-**Add label** optionally stages one active, unassigned label on the current
-entry. Choosing a category saves both changes together. Skip or changing
+Coloured label pills stage one active, unassigned label on the current entry.
+Labels already on the entry remain visible on its receipt. Select a pending pill
+again or use **Clear label** to unstage it. Press **@** or open the label chooser
+to search all available labels using the same ranking. Enter stages the
+highlighted label and Escape closes the chooser. Either returns focus to the
+entry, so a category key can assign immediately. Choosing a category saves both changes together. Skip or changing
 views discards the pending label. Failed saves retain the choice for retry.
 **Undo both** reverses the category and just that added label.
 
@@ -302,7 +310,8 @@ pictograms are decorative and unmatched names use a folder.
 
 List groups the same queue by source and shared import phrases or repeated
 whole descriptions. Generic payment words alone do not form groups. Amounts
-are signed page totals. Expand one group, select rows or select the group and
+are signed page totals. List initially opens the first group with zero rows
+selected. Collapse it or open another group, select rows or select the group and
 exclude exceptions, choose a category and Apply to the stated number. Individual entries have no group shortcut. Selection
 is local to this expanded group and page of up to 100. Changing page, group
 or view and refreshing discard it. Filter categories by name. A unique match selects the
@@ -314,3 +323,15 @@ In Focus, **Review N similar entries** opens the current group directly,
 excluding skips from this pass. Apply returns to Focus within the same
 scope. Choosing Focus cancels the group selection. Ordinary List includes
 skipped entries. Stale revisions reject the whole set.
+
+**Edit entry** opens the Ledger editor from the Focus receipt or any List row.
+Cancel keeps the current entry, group and pending choices. Saving refreshes
+queue eligibility, advice and counts. Focus retains the edited entry and its
+pending label while both are still eligible. List clears selections for review
+after a successful edit. A contextual review follows the surviving group or
+returns to Focus if that group no longer exists.
+
+Organise searches categories and labels by name within the current **Include
+archived** scope. Filtering leaves the editor draft in place. The label editor
+shows the five supported colours with examples from existing active labels and
+a live preview.
