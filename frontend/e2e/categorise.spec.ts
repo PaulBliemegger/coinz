@@ -48,7 +48,27 @@ test('Focus keeps failures, skips and undo distinct across 101 entries', async (
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.getByText('Only skipped entries remain.')).toBeVisible();
   await count(101);
+  const restart = page.waitForRequest('**/api/entries?**');
+  let resume!: () => void;
+  const paused = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route(
+    '**/api/entries?**',
+    async (route) => {
+      await paused;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await page.getByRole('button', { name: 'Review skipped' }).click();
+  await restart;
+  try {
+    await expect(page.getByText('Finding entries…')).toBeVisible();
+    await expect(receipt).toHaveCount(0);
+  } finally {
+    resume();
+  }
   await expect(receipt).toBeVisible();
   expect(await receipt.innerText()).toBe(first);
   const quick = page.locator('.choices button').first();

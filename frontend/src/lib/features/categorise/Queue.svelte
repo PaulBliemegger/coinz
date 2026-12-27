@@ -310,6 +310,8 @@
       <button
         class="button"
         onclick={() => {
+          // Clearing skips would expose the last page while page one loads.
+          rows = [];
           skipped = [];
           void load();
         }}

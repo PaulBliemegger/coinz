@@ -264,7 +264,8 @@ purchase to change a refund category.
 `unsorted=true` to restrict the same scope to eligible uncategorized entries.
 Focus pins the first six active catalog choices for the visit, even if a rule edit creates another category. Use 1–6, or type
 to search and Enter to choose the first visible match. Skip lasts for this
-visit only and leaves the count unchanged. Review skipped starts another pass.
+visit only and leaves the count unchanged. Review skipped starts another pass
+from the front, hiding the previous page while entries reload.
 
 `POST /api/transactions/categorise` takes ids, category_id, optional group phrase and intent with the Ledger
 revision header. It checks up to 100 distinct owned eligible entries in one
