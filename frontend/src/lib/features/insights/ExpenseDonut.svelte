@@ -96,13 +96,9 @@
             onfocus={() => onpreview?.(key, 'focus')}
             onblur={() => onpreview?.(null, 'focus')}
             href={resolve(path(slice.category?.id ?? null))}
-            aria-label={`$<CategoryIcon name={slice.category?.name ?? 'Uncategorized'} />
-                {slice.category?.name ?? 'Uncategorized'}: ${money(slice.amount_cents)}. View entries.`}
+            aria-label={`${slice.category?.name ?? 'Uncategorized'}: ${money(slice.amount_cents)}. View entries.`}
           >
-            <title>
-              <CategoryIcon name={slice.category?.name ?? 'Uncategorized'} />
-              {slice.category?.name ?? 'Uncategorized'} · {money(slice.amount_cents)}
-            </title>
+            <title>{slice.category?.name ?? 'Uncategorized'} · {money(slice.amount_cents)}</title>
             <circle
               cx="21"
               cy="21"

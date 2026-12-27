@@ -668,9 +668,11 @@
           restoreEntries={page.state.restoreEntries === true}
           oncatalogchanged={reloadCatalog}
           initialSource=""
-          onclose={() => {
+          onclose={(commitAttempted) => {
             closeImport();
-            void loadData();
+            // The import library may contain a saved profile, and an attempted
+            // commit may have recorded rows even if its response was lost.
+            if (commitAttempted || view === 'imports') void loadData();
           }}
           onimported={async (result) => {
             const summary = `${result.added} added, ${result.matched} matched, ${result.known} already processed, ${result.excluded} left for later.`;

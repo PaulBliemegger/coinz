@@ -599,4 +599,18 @@ test('acceptance: label search, in-queue editing and global actions preserve the
   await expect(group).toHaveAttribute('aria-expanded', 'true');
   await action(group);
   await expect(group).toHaveAttribute('aria-expanded', 'false');
+
+  await page.goto('/entries?import_batch=' + batch.batch_id);
+  await action(button('Categorise 3 unsorted'));
+  await expect(page.getByText('Selected import · Ledger filters')).toBeVisible();
+  await action(button('Birthday'));
+  await transactionAction(page, 'Import CSV');
+  await action(button('Close import'));
+  await expect(button('Birthday')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Selected import · Ledger filters')).toBeVisible();
+  if (info.project.name === 'phone') await action(page.locator('.choices button').first());
+  else await page.keyboard.press('1');
+  await expect(page.getByText('2 remaining', { exact: true })).toBeVisible();
+  await action(button('Undo both'));
+  await remaining();
 });
