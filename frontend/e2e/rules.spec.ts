@@ -102,7 +102,7 @@ test('history suggestions keep draft, save and historical application separate',
     enabled: true,
   });
   await page.reload();
-  await navigate(page, 'Rules');
+  await expect(page.getByRole('heading', { name: 'Rules', level: 1 })).toBeVisible();
   let finishScan!: () => void;
   const release = new Promise<void>((resolve) => (finishScan = resolve));
   await page.route(

@@ -1214,6 +1214,10 @@ dialog form {
   html {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
+  /* Keep in-page pickers below the fixed navigation, including open Ledger filters. */
+  .app-shell main {
+    isolation: isolate;
+  }
   .app-shell {
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }

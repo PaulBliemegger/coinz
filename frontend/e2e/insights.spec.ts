@@ -252,7 +252,10 @@ test('monthly category spending links to its records, including archived and unc
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('button', { name: /^Categories/ }).click();
   await expect(page.getByLabel('Uncategorized', { exact: true })).toBeChecked();
-  await page.getByRole('link', { name: 'Overview', exact: true }).click();
+  // The open filter must never cover the bottom bar. Navigate without dismissing it.
+  const overviewLink = page.getByRole('link', { name: 'Overview', exact: true });
+  if (info.project.name === 'phone') await overviewLink.tap();
+  else await overviewLink.click();
   await chooseMonth(page, '2025', 'January');
   await expect(panel).toContainText('No spending recorded for January 2025 yet.');
   await expect(panel.getByRole('link')).toHaveCount(0);
