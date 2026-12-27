@@ -1,22 +1,27 @@
 <script lang="ts">
+  import Favourites from './Favourites.svelte';
+  import { rankCategories, readPins } from './shortcuts.ts';
+  import { reviewGroups } from './groups.ts';
   import Advice from './Advice.svelte';
   import RuleEditor from '../rules/RuleEditor.svelte';
   import type { RuleSeed } from '../rules/types.ts';
   import ReviewList from './ReviewList.svelte';
   import CategoryIcon from '../classification/CategoryIcon.svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { resolve } from '$app/paths';
   import { api, type EntriesPage, type Source, type Transaction } from '#lib/api.ts';
   import { money, dateLabel } from '#lib/money.ts';
   import type { ClassificationCatalog } from '../classification/types.ts';
   let {
+    owner,
     catalog,
     query,
     scope,
     sources,
     oncatalogchanged,
   }: {
+    owner: string;
     catalog: ClassificationCatalog;
     query: string;
     scope: string;
@@ -32,11 +37,30 @@
     if (editing && editor && !editor.open) editor.showModal();
   });
   const categories = $derived(catalog.categories.filter((c) => !c.archived));
-  // Creating a category in the rule editor must not remap shortcuts.
-  let quick = $state<typeof categories>([]);
+  let pins = $state<string[]>([]);
+  let ranking = $state<string[]>([]);
+  let frequency = $state<Record<string, number>>();
+  // Snapshot once per visit, including when the catalog arrives after the queue.
   $effect(() => {
-    if (!quick.length && categories.length) quick = categories.slice(0, 6);
+    if (!ranking.length && frequency && categories.length) {
+      ranking = rankCategories(categories, frequency);
+      pins = readPins(owner).filter((id) => ranking.includes(id));
+    }
   });
+  const quick = $derived(
+    [...new Set([...pins, ...ranking])]
+      .map((id) => categories.find((c) => c.id === id))
+      .filter((c) => c !== undefined)
+      .slice(0, 6),
+  );
+  function pin(ids: string[]) {
+    pins = ids;
+    try {
+      localStorage.setItem('coinz.focus.' + owner, JSON.stringify(ids));
+    } catch {
+      status = 'Favourites changed for this visit only.';
+    }
+  }
 
   let search = $state('');
   let field = $state<HTMLInputElement>();
@@ -48,7 +72,28 @@
   let pages = $state(1);
   let rows = $state<Transaction[]>([]);
   let skipped = $state<string[]>([]);
-  const current = $derived(rows.find((e) => !skipped.includes(e.id)));
+  const passRows = $derived(rows.filter((e) => !skipped.includes(e.id)));
+  const current = $derived(passRows[0]);
+  let reviewing = $state('');
+  const similar = $derived(
+    !list && current && !current.advice?.conflict
+      ? reviewGroups(passRows).find(
+          (group) =>
+            !group.individual &&
+            group.rows.includes(current) &&
+            group.rows.filter((e) => !e.advice?.conflict).length > 1,
+        )
+      : undefined,
+  );
+  let total = $state(0);
+  let pendingLabel = $state('');
+  let undoLabel = $state('');
+  let undoPage = $state(1);
+  const availableLabels = $derived(
+    catalog.labels.filter(
+      (label) => !label.archived && !current?.labels.some((existing) => existing.id === label.id),
+    ),
+  );
   let remaining = $state<number>();
   let undo = $state<Transaction[]>([]);
   let busy = $state(false);
@@ -73,9 +118,11 @@
   onMount(() => {
     void load();
   });
-  // Re-read from the front after mutations. Only advance a page past
+  // List keeps its page (clamped by the API). Focus starts from the front. Only advance a page past
   // still-outstanding skips, which haven't changed the result offsets.
-  async function load(start = 1) {
+  async function load(start = list ? pageNumber : 1) {
+    pendingLabel = '';
+    reviewing = '';
     busy = true;
     error = '';
     try {
@@ -90,6 +137,8 @@
         pages = result.pages;
         rows = result.entries;
         remaining = result.unsorted_count;
+        total = Math.max(total, remaining);
+        frequency ??= result.category_frequency;
         if (list || current || page >= result.pages) break;
       }
       unavailable = false;
@@ -100,11 +149,22 @@
       busy = false;
     }
   }
+  let queue = $state<HTMLElement>();
+  async function returnToFocus() {
+    list = false;
+    rows = [];
+    await load();
+    await tick();
+    const target = queue?.querySelector<HTMLElement>('.receipt, .end, [role="alert"]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }
   function showFailure(node: HTMLElement) {
     if (list) node.focus();
   }
   function skip() {
     if (!current || busy) return;
+    pendingLabel = '';
     skipped.push(current.id);
     search = '';
     status = 'Skipped for now.';
@@ -129,6 +189,7 @@
           {
             ids,
             category_id: category,
+            add_label_id: !list && pendingLabel ? pendingLabel : undefined,
             phrase,
             intent: suggestion ? 'suggestion' : list ? 'review' : 'manual',
           },
@@ -136,21 +197,27 @@
         );
         undo = entries.map((e) => ({ ...e, revision: result.revisions[e.id] }));
         draft = result.draft;
-        status = 'Category saved.';
+        undoLabel = list ? '' : pendingLabel;
+        undoPage = pageNumber;
+        status = undoLabel ? 'Category and label saved. Undo reverses both.' : 'Category saved.';
       } else {
         await api(
           '/transactions/classify',
           'POST',
-          { ids, action: 'set_category', category_id: null },
+          undoLabel
+            ? { ids, action: 'undo_category', added_label_id: undoLabel }
+            : { ids, action: 'set_category', category_id: null },
           entries,
         );
         undo = [];
+        undoLabel = '';
         draft = null;
         status = 'Undone.';
       }
       search = '';
       window.dispatchEvent(new Event('coinz-sorted'));
-      await load();
+      if (reviewing) await returnToFocus();
+      else await load(list && !category ? undoPage : undefined);
     } catch (cause) {
       error = cause instanceof Error ? cause.message : 'Could not save this category.';
     } finally {
@@ -169,7 +236,7 @@
       !current ||
       busy ||
       unavailable ||
-      document.querySelector('dialog[open],.user-menu[open]') ||
+      document.querySelector('dialog[open],.user-menu[open],nav.more') ||
       field?.closest('[hidden]')
     )
       return;
@@ -200,10 +267,17 @@
 </script>
 
 <svelte:window onkeydown={shortcut} />
-<section class="queue" aria-label="Categorise entries">
+<section bind:this={queue} class="queue" aria-label="Categorise entries">
   <div class="line">
     <strong>{scope}</strong><span aria-live="polite">{remaining ?? '…'} remaining</span>
   </div>
+  {#if remaining !== undefined}
+    <div class="progress">
+      <span>{total - remaining} / {total} done</span>
+      <progress aria-label="Completed in this scope" value={total - remaining} max={total || 1}
+      ></progress>
+    </div>
+  {/if}
   {#if detail}<p class="muted">{detail}</p>{/if}
   <div class="line">
     <div class="view-switch" role="group" aria-label="Queue view">
@@ -211,8 +285,7 @@
         disabled={busy}
         aria-pressed={!list}
         onclick={() => {
-          list = false;
-          void load();
+          if (list) void returnToFocus();
         }}
       >
         Focus
@@ -230,10 +303,11 @@
     </div>
     <button
       class="button quiet"
+      title={undoLabel ? 'Undo category and added label' : 'Undo last category assignment'}
       disabled={busy || !undo.length || unavailable}
       onclick={() => save(undo, null)}
     >
-      Undo{undo.length > 1 ? ' ' + undo.length : ''}
+      Undo{undoLabel ? ' both' : undo.length > 1 ? ' ' + undo.length : ''}
     </button>
   </div>
   {#snippet failure()}
@@ -245,11 +319,21 @@
   {#if !unavailable}
     {#if list && rows.length}
       {#key rows}
-        <ReviewList {rows} {categories} {busy} {save} {pageNumber} {pages} {load} />
+        <ReviewList
+          {reviewing}
+          rows={reviewing ? passRows : rows}
+          {categories}
+          {busy}
+          {save}
+          {pageNumber}
+          {pages}
+          {load}
+        />
       {/key}
     {:else if current}
       {@const entry = current}
       {#key entry.id}<div
+          tabindex="-1"
           class="receipt"
           aria-live="polite"
           role="region"
@@ -289,12 +373,36 @@
           />
           <button class="button quiet" disabled={busy} onclick={skip}>Skip</button>
         </div>
+        <div class="line options">
+          {#if availableLabels.length}
+            <select aria-label="Add label" disabled={busy} bind:value={pendingLabel}>
+              <option value="">Add label</option>
+              {#each availableLabels as label (label.id)}<option value={label.id}>
+                  {label.name}
+                </option>{/each}
+            </select>
+          {/if}
+          <Favourites {categories} {pins} {busy} change={pin} />
+        </div>
+        {#if pendingLabel}<p class="muted">Label saves with the category. Skip discards it.</p>{/if}
         {#if !search.trim()}<Advice
             {entry}
             {categories}
             disabled={busy}
             accept={(id) => save([entry], id, undefined, true)}
           />{/if}
+        {#if similar && !search.trim()}
+          <button
+            class="button similar"
+            disabled={busy || !!pendingLabel}
+            onclick={() => {
+              reviewing = entry.id;
+              list = true;
+            }}
+          >
+            Review {similar.rows.length} similar entries
+          </button>
+        {/if}
         {#if search.trim()}
           {#each results as item (item.id)}<button
               class="button result"
@@ -306,7 +414,7 @@
         {/if}
       {:else}<a href={resolve('/organize')}>Add categories to start</a>{/if}
     {:else if busy}<p>Finding entries…</p>
-    {:else if remaining}<p>Only skipped entries remain.</p>
+    {:else if remaining}<p class="end" tabindex="-1">Only skipped entries remain.</p>
       <button
         class="button"
         onclick={() => {
@@ -318,7 +426,7 @@
       >
         Review skipped
       </button>
-    {:else}<h3>All sorted in this scope.</h3>{/if}
+    {:else}<h3 class="end" tabindex="-1">All sorted in this scope.</h3>{/if}
   {/if}
   {#if !list}{@render failure()}{/if}
   {#if draft}
@@ -368,6 +476,29 @@
 </section>
 
 <style>
+  .progress {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin-bottom: 0.75rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  progress {
+    flex: 1;
+    min-width: 0;
+    height: 0.55rem;
+    accent-color: var(--accent);
+  }
+  .options select {
+    min-width: 0;
+    flex: 1;
+    max-width: 22rem;
+  }
+  .similar {
+    margin-top: 0.45rem;
+  }
   .queue {
     max-width: 42rem;
     margin: auto;

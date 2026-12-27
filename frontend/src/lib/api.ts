@@ -210,6 +210,7 @@ export interface Totals {
   transaction_count: number;
 }
 export interface EntriesPage {
+  category_frequency?: Record<string, number>;
   unsorted_count: number;
   entries: Transaction[];
   totals: Totals;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Advice from './Advice.svelte';
   import { selectEntry } from '../ledger/selection.ts';
   import RoundSelection from '#lib/components/selection/RoundSelection.svelte';
@@ -7,6 +8,7 @@
   import type { ClassificationItem } from '../classification/types.ts';
   import { reviewGroups } from './groups.ts';
   let {
+    reviewing,
     rows,
     categories,
     busy,
@@ -15,6 +17,7 @@
     pages,
     load,
   }: {
+    reviewing: string;
     rows: Transaction[];
     categories: ClassificationItem[];
     busy: boolean;
@@ -28,22 +31,35 @@
     pages: number;
     load: (page: number) => Promise<void>;
   } = $props();
-  const groups = $derived(reviewGroups(rows));
-  let active = $state(-1);
+  const groups = $derived(
+    reviewGroups(rows).filter(
+      (group) => !reviewing || group.rows.some((row) => row.id === reviewing),
+    ),
+  );
+  let active = $state(untrack(() => (reviewing ? 0 : -1)));
+  let search = $state('');
+  const matches = $derived(
+    categories.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase())),
+  );
   let selected = $state<string[]>([]);
   let category = $state('');
+  function focusReview(node: HTMLButtonElement) {
+    if (reviewing) node.focus();
+  }
   function toggle(index: number) {
     active = index === active ? -1 : index;
     selected = [];
     category = '';
+    search = '';
   }
 </script>
 
 <p class="muted">
-  Page {pageNumber} of {pages} · Review one group on this page at a time (up to 100). Changing groups
-  or pages clears your selection. Assigned entries stay in Ledger.
+  {#if reviewing}Review this group. Apply returns to Focus. Choose Focus to go back without saving.
+  {:else}Page {pageNumber} of {pages} · Select within one group on this page (up to 100). Changing group
+    or page clears the selection.{/if}
 </p>
-{#if pages > 1}<div class="actions">
+{#if pages > 1 && !reviewing}<div class="actions">
     <button class="button" disabled={busy || pageNumber === 1} onclick={() => load(pageNumber - 1)}>
       Previous
     </button>
@@ -59,6 +75,7 @@
   {@const total = group.rows.reduce((sum, e) => sum + BigInt(e.amount_cents), 0n)}
   <section>
     <button
+      use:focusReview
       class="heading"
       aria-expanded={active === index}
       disabled={busy}
@@ -73,6 +90,9 @@
       {@const eligible = group.rows.filter((e) => !e.advice?.conflict)}
       {@const chosen = group.rows.filter((e) => selected.includes(e.id))}
       <div class="actions">
+        <strong class="scope" aria-live="polite">
+          {chosen.length} of {eligible.length} available selected · {group.phrase} · Page {pageNumber}
+        </strong>
         {#if !group.individual}<label>
             <input
               type="checkbox"
@@ -82,9 +102,24 @@
                 (selected = event.currentTarget.checked ? eligible.map((e) => e.id) : [])}
             /> Select group
           </label>{/if}
+        <input
+          type="search"
+          aria-label="Filter categories"
+          placeholder="Find category"
+          disabled={busy}
+          value={search}
+          oninput={(event) => {
+            search = event.currentTarget.value;
+            category = matches.length === 1 ? matches[0].id : '';
+          }}
+          onkeydown={(event) => {
+            if (event.key === 'Enter' && !event.isComposing && matches.length)
+              category = matches[0].id;
+          }}
+        />
         <select aria-label="Category for selection" disabled={busy} bind:value={category}>
-          <option value="">Choose category</option>
-          {#each categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+          <option value="">{matches.length ? 'Choose category' : 'No matching categories'}</option>
+          {#each matches as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
         </select>
         <button
           class="button primary"
@@ -157,7 +192,13 @@
     padding: 0.6rem;
     border-radius: 0.7rem;
   }
+  .scope {
+    flex-basis: 100%;
+    font-size: 0.875rem;
+  }
+  input[type='search'],
   select {
+    max-width: 100%;
     flex: 1;
     min-width: 9rem;
   }
@@ -167,7 +208,7 @@
     gap: 0.4rem;
     min-height: 44px;
   }
-  input {
+  input[type='checkbox'] {
     width: 20px;
     min-height: 20px;
   }

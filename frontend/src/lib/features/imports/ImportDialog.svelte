@@ -1235,7 +1235,7 @@
   .review-scroll :global(:focus) {
     scroll-margin-block-end: min(18rem, 40vh);
   }
-  @media (max-width: 620px), (max-height: 620px) {
+  @media (max-width: 1000px), (max-height: 620px) {
     .import-bottom {
       position: static;
     }

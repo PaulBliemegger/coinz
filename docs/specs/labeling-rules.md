@@ -281,7 +281,10 @@ same-source history. At least two classified examples with a meaningful
 description are needed for history alone. A matching category rule can stand
 alone. Transfers and linked refunds do not support history. Disagreement or
 archived history blocks a suggestion and group selection. Correct the row
-individually in Focus. Accepting a suggestion sets only the category.
+individually in Focus. Accepting a suggestion sets its category and any label
+explicitly staged in Focus. Branch-number variations can open a similar
+group and a reviewed Contains draft. They never broaden exact history
+or an enabled rule automatically.
 
 An assignment can return a temporary Equals draft for repeats or a Contains
 draft for a reviewed group phrase. At least two same-source classified

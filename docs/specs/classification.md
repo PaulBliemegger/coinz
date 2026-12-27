@@ -192,7 +192,7 @@ All routes require session ownership; writes also require CSRF/Origin checks.
   the dedicated action for assignment changes.
 - `POST /api/transactions/classify` requires the [ledger revision header](manual-ledger.md#direct-editing-selection-and-provenance), `ids` plus an `action`: `set_category` with
   nullable `category_id`, or `add_labels`/`remove_labels` with nonempty `label_ids`.
-  Returns 204. A single entry uses the same action as bulk changes.
+  The single-entry action `undo_category` with `added_label_id` clears the category and removes the added label together. Returns 204.
 - `GET /api/entries` accepts comma-separated `category_ids`, `label_ids`,
   `uncategorized=true`, `unlabeled=true`, `label_match=any|all`. IDs must be distinct
   owned UUIDs (up to 100 per list). Foreign/missing IDs return 404. Filter totals
@@ -262,19 +262,36 @@ purchase to change a refund category.
 
 `GET /api/entries` returns the all-page `unsorted_count` and accepts
 `unsorted=true` to restrict the same scope to eligible uncategorized entries.
-Focus pins the first six active catalog choices for the visit, even if a rule edit creates another category. Use 1–6, or type
-to search and Enter to choose the first visible match. Skip lasts for this
+With evidence enabled, the response includes `category_frequency` for the
+signed-in user's active categories across eligible history. Focus keeps up
+to six favourites in pin order on this browser. Only IDs are stored, keyed
+by account. Without storage, changes last for this visit. Fill open slots
+by assignment frequency, breaking ties with everyday categories then catalog
+order. Ignore archived and missing IDs. Keep this order for the visit unless
+the user edits favourites, including when a rule creates another category.
+Use 1–6, or type to search and Enter to choose the first visible match. Skip lasts for this
 visit only and leaves the count unchanged. Review skipped starts another pass
 from the front, hiding the previous page while entries reload.
 
-`POST /api/transactions/categorise` takes ids, category_id, optional group phrase and intent with the Ledger
+Progress is scoped to this visit. Start with the outstanding count, grow
+the total if more entries become eligible, and show completed as total
+minus remaining. Skip leaves progress unchanged. Undo reduces completed.
+Changing scope starts a new basis. No financial or reward value is implied.
+
+**Add label** optionally stages one active, unassigned label on the current
+entry. Choosing a category saves both changes together. Skip or changing
+views discards the pending label. Failed saves retain the choice for retry.
+**Undo both** reverses the category and just that added label.
+
+`POST /api/transactions/categorise` takes ids, category_id, optional `add_label_id` for one entry, group phrase and intent with the Ledger
 revision header. It checks up to 100 distinct owned eligible entries in one
 write transaction and returns `revisions` keyed by ID and an optional `draft`. Undo uses those
-revisions to clear just the last assignment through ordinary classification.
+revisions with the classify endpoint. Use `set_category` with null for a
+category alone, or `undo_category` with `added_label_id` for a combined edit.
 Review and suggestion intents recheck conflicts even for one selected row.
 Suggestions must still agree. Only a manual single choice can override mixed
 evidence.
-Both edits preserve labels and advance import protection. Refresh and review
+Both edits preserve pre-existing labels and advance import protection. Refresh and review
 after a stale edit. A failed save keeps the entry available.
 
 Category names open Edit. The adjacent actions disclosure also offers Edit,
@@ -288,5 +305,12 @@ whole descriptions. Generic payment words alone do not form groups. Amounts
 are signed page totals. Expand one group, select rows or select the group and
 exclude exceptions, choose a category and Apply to the stated number. Individual entries have no group shortcut. Selection
 is local to this expanded group and page of up to 100. Changing page, group
-or view and refreshing discard it. Assignments and Undo return to page one
-because the set shrinks. Stale revisions reject the whole set.
+or view and refreshing discard it. Filter categories by name. A unique match selects the
+category, Enter chooses the first match, and Apply remains explicit.
+Keep the reviewed page after Apply and restore it on Undo, clamping to
+the last available page. Cross-group and cross-page selection are deferred.
+
+In Focus, **Review N similar entries** opens the current group directly,
+excluding skips from this pass. Apply returns to Focus within the same
+scope. Choosing Focus cancels the group selection. Ordinary List includes
+skipped entries. Stale revisions reject the whole set.

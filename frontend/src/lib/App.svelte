@@ -807,6 +807,7 @@
         {:else if view === 'categorise'}
           {@const batch = page.url.searchParams.get('import_batch')}
           {#key batch}<Queue
+              owner={user.id}
               {sources}
               oncatalogchanged={reloadCatalog}
               {catalog}
@@ -814,6 +815,7 @@
               query={batch ? 'import_batch=' + encodeURIComponent(batch) : ''}
             />{/key}
         {:else if view === 'entries'}<EntriesWorkspace
+            owner={user.id}
             bind:reportFailed
             onunauthorized={sessionExpired}
             {sources}

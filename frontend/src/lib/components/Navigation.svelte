@@ -26,6 +26,9 @@
     window.addEventListener('coinz-sorted', update);
     return () => window.removeEventListener('coinz-sorted', update);
   });
+  $effect(() => {
+    if (!compact.current) more = false;
+  });
   afterNavigate(() => {
     more = false;
   });

@@ -13,6 +13,7 @@
   import EntriesList from './EntriesList.svelte';
   import EntryClassificationFilters from './EntryClassificationFilters.svelte';
   let {
+    owner,
     reportFailed = $bindable(false),
     sources,
     catalog,
@@ -31,6 +32,7 @@
     oncatalogchanged: () => Promise<void>;
     onsourcecreated: (source: Source) => void;
     always: boolean;
+    owner: string;
     reportFailed?: boolean;
     refresh: number;
     onchanged: (notice: string) => Promise<void>;
@@ -187,6 +189,7 @@
     Back to filtered Ledger
   </button>
   {#key refresh}<Queue
+      {owner}
       {sources}
       {oncatalogchanged}
       {catalog}

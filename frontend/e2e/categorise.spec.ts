@@ -207,6 +207,12 @@ test('List applies a reviewed subset and refuses stale selections', async ({ pag
   const first = original[0];
   const revision = { 'X-Coinz-Revisions': JSON.stringify({ [first.id]: first.revision }) };
   await page.goto('/categorise?import_batch=' + batch.batch_id);
+  await page.screenshot({ path: info.outputPath('focus-before.png') });
+  await button('Review 3 similar entries').click();
+  await expect(page.getByLabel('Select group')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Green Market · 3/ })).toBeFocused();
+  await button('Focus').click();
+  await expect(page.getByRole('region', { name: 'Current entry' })).toContainText('Green Market');
   await button('List').click();
   async function choose() {
     await page.getByRole('button', { name: /Green Market · 3/ }).click();
@@ -228,10 +234,25 @@ test('List applies a reviewed subset and refuses stale selections', async ({ pag
   await expect(page.getByRole('alert')).toBeFocused();
   expect((await read()).every((e) => !e.category)).toBeTruthy();
   await button('Refresh').click();
-  await choose();
+  await button('Focus').click();
+  await button('Review 3 similar entries').click();
+  await page.getByLabel('Select group').check();
+  await page
+    .getByRole('checkbox', { name: /Select Green Market/ })
+    .last()
+    .uncheck();
+  await page.getByLabel('Filter categories').fill('grocer');
+  await expect(page.getByText('2 of 3 available selected', { exact: false })).toBeVisible();
   await page.screenshot({ path: info.outputPath('list.png') });
   await button('Apply to 2 selected').click();
   await expect(page.getByText('1 remaining', { exact: true })).toBeVisible();
+  await expect(button('Focus')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'Current entry' })).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Current entry' })).toContainText('Green Market');
+  await expect(page.getByRole('complementary', { name: 'Suggested rule' })).toContainText(
+    'Contains “Green Market”',
+  );
+  await page.screenshot({ path: info.outputPath('focus-after.png') });
   const sorted = await read();
   expect(sorted.map((e) => e.category?.name)).toEqual(['Groceries', 'Groceries', undefined]);
   expect(sorted[0].labels[0].name).toBe('Weekend');
@@ -239,6 +260,16 @@ test('List applies a reviewed subset and refuses stale selections', async ({ pag
   await button('Undo 2').click();
   await expect(page.getByText('3 remaining', { exact: true })).toBeVisible();
   expect((await read()).every((e) => !e.category)).toBeTruthy();
+  const receipt = page.getByRole('region', { name: 'Current entry' });
+  const skipped = await receipt.innerText();
+  await button('Skip').click();
+  await button('Review 2 similar entries').click();
+  await page.getByLabel('Select group').check();
+  await page.getByLabel('Category for selection').selectOption(category.id);
+  await button('Apply to 2 selected').click();
+  await button('Review skipped').click();
+  await expect(page.getByText('2 / 3 done')).toBeVisible();
+  expect(await receipt.innerText()).toBe(skipped);
 });
 
 test('history needs agreement and a reviewed rule only suggests future imports', async ({
@@ -280,6 +311,7 @@ test('history needs agreement and a reviewed rule only suggests future imports',
   await button('Dismiss draft').click();
   expect(await read('entries')).toEqual(before);
   expect(await read('rules')).toEqual(rules);
+  await page.screenshot({ path: info.outputPath('history-suggestion.png') });
   await page.getByRole('button', { name: /Use Groceries.*History.*2 recorded/ }).click();
   await button('Review rule').click();
   await expect(button('Save rule')).toBeDisabled();
@@ -296,4 +328,137 @@ test('history needs agreement and a reviewed rule only suggests future imports',
     csv: 'date,description,amount,external_id\n2026-04-01,North Foods,-6.00,next\n',
   });
   expect(next.rows[0].rule_suggestions.category_id).toBe(category.id);
+  const other = await post('classification', {
+    kind: 'category',
+    name: 'Transport',
+    color: 'blue',
+  });
+  await post('rules', {
+    name: 'Conflicting grocery',
+    operator: 'contains',
+    pattern: 'Foods',
+    category_id: other.id,
+    enabled: true,
+  });
+  await page.reload();
+  await expect(page.getByText(/Conflicting or archived/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Use Groceries/ })).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('1 remaining', { exact: true })).toBeVisible();
+});
+
+test('Focus ranks a large catalog, keeps pinned keys and undoes only the new label', async ({
+  page,
+}, info) => {
+  test.slow();
+  await page.emulateMedia({ colorScheme: info.project.name === 'phone' ? 'dark' : 'light' });
+  await page.goto('/');
+  await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-pins');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Log in').click();
+  await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
+  const headers = {
+    'X-CSRF-Token': (await (await page.request.get('/api/session')).json()).csrf_token,
+  };
+  const read = async (path: string) => await (await page.request.get('/api/' + path)).json();
+  async function post(path: string, data: unknown) {
+    const response = await page.request.post('/api/' + path, { headers, data });
+    expect(response.ok()).toBeTruthy();
+  }
+  const long = 'Z'.repeat(60);
+  await post('classification/setup', {
+    categories: [
+      ...Array.from({ length: 20 }, (_, i) => 'Category ' + i),
+      'Travel',
+      'Groceries',
+      long,
+    ],
+    labels: ['Existing', 'Weekend'],
+  });
+  const catalog = await read('classification');
+  const travel = catalog.categories.find((c: { name: string }) => c.name === 'Travel').id;
+  const csv =
+    'date,description,amount,external_id\n' +
+    Array.from(
+      { length: 106 },
+      (_, i) => '2026-03-01,Branch Market ' + i + ',-' + (i + 1) + '.00,m' + i + '\n',
+    ).join('');
+  await post('imports/commit', { csv });
+  const [first, second, third] = (await read('entries')).entries;
+  const seed = await page.request.post('/api/transactions/categorise', {
+    headers: {
+      ...headers,
+      'X-Coinz-Revisions': JSON.stringify({
+        [first.id]: first.revision,
+        [second.id]: second.revision,
+      }),
+    },
+    data: { ids: [first.id, second.id], category_id: travel },
+  });
+  expect(seed.ok()).toBeTruthy();
+  const labelled = await page.request.post('/api/transactions/classify', {
+    headers: { ...headers, 'X-Coinz-Revisions': JSON.stringify({ [third.id]: third.revision }) },
+    data: { ids: [third.id], action: 'add_labels', label_ids: [catalog.labels[0].id] },
+  });
+  expect(labelled.ok()).toBeTruthy();
+  await page.goto('/categorise');
+  const keys = page.locator('.choices button');
+  await expect(keys.first()).toContainText('Travel');
+  await expect(page.getByText('0 / 104 done')).toBeVisible();
+  await button('Favourites').click();
+  await page.getByLabel('Find favourites').fill('ZZZ');
+  await page.getByRole('checkbox', { name: long }).check();
+  await button('Done').click();
+  await page.reload();
+  await expect(keys.first()).toContainText(long);
+  await expect(keys.nth(1)).toContainText('Travel');
+  if (info.project.name === 'phone') {
+    await button('More').tap();
+    await page.keyboard.press('1');
+    await page.keyboard.press('Escape');
+    await expect(button('More')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByText('104 remaining', { exact: true })).toBeVisible();
+  }
+  const label = page.getByLabel('Add label', { exact: true });
+  await label.selectOption({ label: 'Weekend' });
+  await page.route(
+    '**/api/transactions/categorise',
+    (route) => route.fulfill({ status: 409, json: { error: 'Synthetic save failed' } }),
+    { times: 1 },
+  );
+  await keys.first().click();
+  await expect(page.getByRole('alert')).toContainText('Synthetic save failed');
+  await expect(label.locator('option:checked')).toHaveText('Weekend');
+  if (info.project.name === 'phone') await keys.first().tap();
+  else await page.keyboard.press('1');
+  await expect(page.getByText('1 / 104 done')).toBeVisible();
+  await expect(keys.first()).toContainText(long);
+  const saved = (await read('entries')).entries[2];
+  expect(saved.category.name).toBe(long);
+  expect(saved.labels).toHaveLength(2);
+  await button('Undo both').click();
+  await expect(page.getByText('0 / 104 done')).toBeVisible();
+  expect((await read('entries')).entries[2].labels.map((l: { name: string }) => l.name)).toEqual([
+    'Existing',
+  ]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    page.viewportSize()!.width,
+  );
+  await page.screenshot({ path: info.outputPath('large-catalog.png') });
+  await button('List').click();
+  await button('Next').click();
+  await page.getByRole('button', { name: /Branch Market · 4/ }).click();
+  await page.getByLabel('Select group').check();
+  await page
+    .getByRole('checkbox', { name: /Select Branch Market/ })
+    .first()
+    .uncheck();
+  await page.getByLabel('Filter categories').fill('travel');
+  await button('Apply to 3 selected').click();
+  await expect(page.getByText(/Page 2 of 2/)).toBeVisible();
+  await expect(page.getByText('3 / 104 done')).toBeVisible();
+  await button('Undo 3').click();
+  await expect(page.getByText('0 / 104 done')).toBeVisible();
+  await expect(page.getByText(/Page 2 of 2/)).toBeVisible();
 });
