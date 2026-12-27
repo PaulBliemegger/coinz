@@ -17,9 +17,10 @@ The collapsible desktop sidebar links to Overview, Trends, Budget, Ledger,
 Categorise, Imports, Categories, Labels, Rules and Settings. On phones use
 Overview, Ledger, Categorise, Budget and More. The Categorise badge counts
 eligible entries across all history. Ledger shows a separate scoped count.
-The Overview heading holds the Month and Trends switch.
-Ledger, Imports, and Organise share a switch whose
-position stays consistent across the three views. The active tab names the workspace. Its actions wrap below the switch on phones. The shell
+Use the sidebar or bottom bar to switch views. Keep the selected month
+between Overview, Trends and Budget. Each transaction and organisation page
+has its own visible heading. The active link follows the route and section,
+including direct links, Back and Forward. The shell
 remains visible during navigation, including Back and Forward, while the
 destination shows its loading state.
 

@@ -241,7 +241,7 @@ test('monthly category spending links to its records, including archived and unc
     page.getByRole('heading', { name: 'Follow the patterns.', exact: true }),
   ).toBeVisible();
   await expect(
-    page.locator('.view-switch').getByRole('link', { name: 'Trends', exact: true }),
+    page.locator('nav[aria-label="Main navigation"] a[aria-label="Trends"]'),
   ).toHaveAttribute('aria-current', 'page');
   await expect(panel).toHaveCount(0);
   await page.getByRole('link', { name: 'Overview', exact: true }).click();

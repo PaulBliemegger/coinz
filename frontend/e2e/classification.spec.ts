@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { expect, test } from '@playwright/test';
 
 test('categories and labels stay distinct through editing, filtering and archiving', async ({
@@ -14,7 +15,7 @@ test('categories and labels stay distinct through editing, filtering and archivi
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Organise', exact: true }).click();
+  await navigate(page, 'Categories');
   await page.getByRole('button', { name: 'Choose defaults', exact: true }).click();
   await page.getByRole('button', { name: 'Start empty', exact: true }).click();
   await page.getByRole('button', { name: 'Add category', exact: true }).click();
@@ -23,16 +24,8 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await expect(
     page.getByRole('button', { name: 'Edit Dining fixture', exact: true }),
   ).toBeVisible();
-  const manager = page.getByRole('group', { name: 'Manage classification' });
-  await expect(manager.getByRole('button', { name: 'Categories', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await manager.getByRole('button', { name: 'Labels', exact: true }).click();
-  await expect(manager.getByRole('button', { name: 'Labels', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(page.getByRole('heading', { name: 'Categories', exact: true })).toBeVisible();
+  await navigate(page, 'Labels');
   await expect(page.getByRole('heading', { name: 'Label library', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Add label', exact: true }).click();
   await page.getByLabel('New label', { exact: true }).fill('Italy fixture');
@@ -110,8 +103,8 @@ test('categories and labels stay distinct through editing, filtering and archivi
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Organise', exact: true }).click();
-  await page.getByRole('button', { name: 'Labels', exact: true }).click();
+  await navigate(page, 'Categories');
+  await navigate(page, 'Labels');
   await page.getByRole('button', { name: 'Archive Italy fixture', exact: true }).click();
   await page.getByLabel('Include archived', { exact: true }).check();
   await expect(

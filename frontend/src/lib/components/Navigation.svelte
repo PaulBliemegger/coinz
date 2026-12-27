@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { page } from '$app/state';
+
   import { MediaQuery } from 'svelte/reactivity';
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
@@ -17,8 +17,10 @@
   let toggle = $state<HTMLButtonElement>();
   let updated = $state(0);
   let count = $state<number>();
-  let section = $derived(page.url.searchParams.get('section') ?? 'category');
-  let current = $derived(view === 'organize' ? section : view);
+  let menu = $state<HTMLElement>();
+  function dismiss(event: Event) {
+    if (more && event.target instanceof Node && !menu?.contains(event.target)) more = false;
+  }
   onMount(() => {
     const update = () => updated++;
     window.addEventListener('coinz-sorted', update);
@@ -103,7 +105,14 @@
   );
 </script>
 
-<nav aria-label="Main navigation" class:collapsed class:more use:escapeToCancel={close}>
+<svelte:window onpointerdown={dismiss} onfocusin={dismiss} />
+<nav
+  bind:this={menu}
+  aria-label="Main navigation"
+  class:collapsed
+  class:more
+  use:escapeToCancel={close}
+>
   <button
     class="collapse"
     aria-expanded={!collapsed}
@@ -113,15 +122,26 @@
     {collapsed ? '»' : '«'}
   </button>
   {#each ordered as [id, name, path, icon] (id)}
+    {#if !compact.current && (id === 'entries' || id === 'category')}
+      <div class="divider"><span>{id === 'entries' ? 'Transactions' : 'Organise'}</span></div>
+    {/if}
     {#if compact.current && id === 'insights'}
-      <button class="toggle" bind:this={toggle} aria-expanded={more} onclick={() => (more = !more)}>
+      <button
+        class:active={mobileOrder.indexOf(view) >= 4}
+        bind:this={toggle}
+        aria-expanded={more}
+        onclick={() => (more = !more)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 12h1m6 0h1m6 0h1" stroke-width="4" />
+        </svg>
         More
       </button>
     {/if}
     <!-- eslint-disable svelte/no-navigation-without-resolve -- Each destination is resolved above. -->
     <a
       href={path}
-      aria-current={current === id ? 'page' : undefined}
+      aria-current={view === id ? 'page' : undefined}
       aria-label={name}
       title={id === 'categorise' && count !== undefined
         ? `${count} unsorted across all entries`
@@ -135,7 +155,7 @@
     <!-- eslint-enable svelte/no-navigation-without-resolve -->
   {/each}
   <button
-    class="extra"
+    class="extra settings"
     aria-label="Open Settings"
     title="Settings"
     onclick={() => {
@@ -184,6 +204,7 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+  nav .active,
   nav [aria-current],
   a:hover,
   button:hover {
@@ -195,10 +216,31 @@
     color: var(--accent);
     margin-left: auto;
   }
-  .toggle {
-    display: none;
-  }
   @media (min-width: 1001px) {
+    nav {
+      display: flex;
+      flex-direction: column;
+    }
+    .divider {
+      margin: 0.85rem 0.4rem 0.3rem;
+      padding-top: 0.7rem;
+      border-top: 1px solid var(--line);
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .settings {
+      margin-top: auto;
+    }
+    nav .settings {
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+    }
+    .collapsed .divider {
+      padding: 0;
+      margin: 0.5rem;
+    }
+
     nav.collapsed {
       width: 4rem;
     }
@@ -219,68 +261,53 @@
   }
   @media (max-width: 1000px) {
     nav {
-      position: static;
-      grid-column: 1/-1;
-      grid-row: 2;
+      inset: auto 0 0;
+      width: 100%;
+      padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
       display: flex;
       flex-wrap: wrap;
-      width: 100%;
-      padding: 0 0 0.25rem;
-      border: none;
-      overflow: visible;
+      border: 0;
+      border-top: 1px solid var(--line);
+      max-height: 70dvh;
     }
     nav a,
     nav button {
-      flex: 1;
+      flex: 1 1 0;
       justify-content: center;
       flex-direction: column;
-      gap: 0;
-      padding: 0 0.2rem;
+      gap: 0.12rem;
+      padding: 0;
+      min-width: 0;
       width: auto;
-      font-size: 0.875rem;
+      font-size: clamp(0.75rem, 3.55vw, 0.9rem);
       position: relative;
+    }
+    nav a:nth-of-type(3) {
+      flex-grow: 1.28;
     }
     nav .collapse,
     nav:not(.more) .extra {
       display: none;
     }
-
-    .toggle {
-      display: flex;
+    nav .extra {
+      order: -1;
+      flex: 0 0 33.333%;
+      min-height: 56px;
     }
-    .extra {
-      min-width: 30%;
+    nav.more::before {
+      content: '';
+      flex-basis: 100%;
+      border-top: 1px solid var(--line);
+      margin: 0.3rem 0;
     }
     small {
       position: absolute;
-      top: -0.25rem;
-      right: 0;
+      top: -0.2rem;
+      left: 60%;
       font-size: 0.75rem;
       background: var(--paper);
       border-radius: 0.5rem;
-    }
-  }
-  @media (min-width: 375px) and (max-width: 620px) {
-    nav {
-      grid-row: 1;
-      grid-column: 2;
-      padding: 0;
-    }
-    nav a,
-    nav button {
-      padding: 0;
-      font-size: 0.82rem;
-    }
-    nav.more {
-      grid-row: 2;
-      grid-column: 1/-1;
-    }
-  }
-  @media (max-width: 365px) {
-    nav a,
-    nav button {
-      font-size: 0.8rem;
-      padding: 0;
+      padding-inline: 0.15rem;
     }
   }
 </style>

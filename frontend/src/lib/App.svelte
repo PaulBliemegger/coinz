@@ -75,6 +75,11 @@
   const subtitle = $derived(view === 'new-import' || view === 'categorise' ? '' : tagline(view));
   let refresh = $state(0);
   const transactionView = $derived(view === 'entries' || view === 'imports' || view === 'organize');
+  const section = $derived(page.url.searchParams.get('section'));
+  const library = $derived(
+    section === 'rules' ? 'rules' : section === 'label' ? 'label' : 'category',
+  );
+  const libraryNames = { category: 'Categories', label: 'Labels', rules: 'Rules' };
   let importRemovalBusy = $state(false);
 
   let user = $state<User | null>(null);
@@ -542,7 +547,7 @@
         <CoinMark />coinz<span>.</span>
       </a>
       <Navigation
-        view={importOpen ? 'imports' : view}
+        view={importOpen ? 'imports' : view === 'organize' ? library : view}
         month={selectedMonth}
         {refresh}
         settings={() => {
@@ -675,7 +680,7 @@
       {/if}
       <div hidden={importOpen}>
         <div class="page-heading">
-          <div class:transaction-title={transactionView}>
+          <div>
             <h1>
               {view === 'home'
                 ? 'The bigger picture.'
@@ -688,33 +693,13 @@
                       : view === 'entries'
                         ? 'Ledger'
                         : view === 'organize'
-                          ? 'Organise'
+                          ? libraryNames[library]
                           : 'Imports'}
             </h1>
             {#if !transactionView}<p class="muted page-subtitle">{subtitle}</p>{/if}
           </div>
           {#if transactionView}
             <div class="transaction-toolbar">
-              <nav class="view-switch" aria-label="Transaction views">
-                <a
-                  href={resolve('/entries')}
-                  aria-current={view === 'entries' ? 'page' : undefined}
-                >
-                  Ledger
-                </a>
-                <a
-                  href={resolve('/imports')}
-                  aria-current={view === 'imports' ? 'page' : undefined}
-                >
-                  Imports
-                </a>
-                <a
-                  href={resolve('/organize')}
-                  aria-current={view === 'organize' ? 'page' : undefined}
-                >
-                  Organise
-                </a>
-              </nav>
               <div class="transaction-actions">
                 <button class="button" disabled={importRemovalBusy} onclick={openImport}>
                   Import CSV
@@ -736,21 +721,6 @@
                 </button>
               </div>
             </div>
-          {:else if view === 'home' || view === 'insights'}
-            <nav class="view-switch" aria-label="Overview views">
-              <a
-                href={resolve(selectedMonth ? `/?month=${selectedMonth}` : '/')}
-                aria-current={view === 'home' ? 'page' : undefined}
-              >
-                Month
-              </a>
-              <a
-                href={resolve(selectedMonth ? `/insights?month=${selectedMonth}` : '/insights')}
-                aria-current={view === 'insights' ? 'page' : undefined}
-              >
-                Trends
-              </a>
-            </nav>
           {/if}
         </div>
         {#if error}<div class="error banner" role="alert">
@@ -809,6 +779,7 @@
           </p>
         {/if}
         {#if view === 'organize'}<ClassificationManager
+            section={library}
             {catalog}
             {sources}
             onchanged={changed}

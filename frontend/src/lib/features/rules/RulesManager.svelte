@@ -216,7 +216,7 @@
 
 <section aria-label="Labeling rules" class="rules-manager">
   <div class="section-heading">
-    <h2>Rules</h2>
+    <h2>Saved rules</h2>
     <div class="rule-heading-actions">
       <button
         class="button"

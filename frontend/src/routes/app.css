@@ -514,14 +514,6 @@ dialog form {
   flex-wrap: wrap;
 }
 @media (max-width: 760px) {
-  .transaction-title {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 .sr-only {
   position: absolute;
@@ -1218,12 +1210,14 @@ dialog form {
   }
 }
 
-@media (min-width: 375px) and (max-width: 620px) {
-  .topbar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    padding-inline: 0.25rem;
+@media (max-width: 1000px) {
+  html {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
-  .topbar .user-menu {
-    grid-column: 3;
+  .app-shell {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+  .topbar .wordmark {
+    font-size: 1.4rem;
   }
 }

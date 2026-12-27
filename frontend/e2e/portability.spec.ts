@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { revisionHeaders } from './revisions.ts';
 import { expect, test } from '@playwright/test';
 
@@ -55,7 +56,7 @@ test('all-entry CSV download restores classification and optional sources throug
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.locator('.view-switch').getByRole('link', { name: 'Imports', exact: true }).click();
+  await navigate(page, 'Imports');
   await expect(page.getByRole('heading', { name: 'Imports', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download Entry CSV', exact: true })).toHaveCount(
     0,

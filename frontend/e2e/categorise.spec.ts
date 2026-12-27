@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { expect, test } from '@playwright/test';
 
 test('Focus keeps failures, skips and undo distinct across 101 entries', async ({ page }, info) => {
@@ -124,10 +125,12 @@ test('navigation and compact category actions stay reachable', async ({ page }, 
   if (info.project.name === 'phone') {
     const more = nav.getByRole('button', { name: 'More' });
     await more.press('Enter');
+    await page.screenshot({ path: info.outputPath('more.png') });
     await page.keyboard.press('Tab');
     await expect(nav.getByRole('link', { name: 'Trends' })).toBeFocused();
   } else {
     await nav.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await page.screenshot({ path: info.outputPath('collapsed.png') });
     await nav.getByRole('button', { name: 'Expand sidebar' }).click();
   }
   await nav.getByRole('link', { name: 'Categories' }).click();
@@ -148,6 +151,17 @@ test('navigation and compact category actions stay reachable', async ({ page }, 
     );
     await page.screenshot({ path: info.outputPath('categories-' + width + '.png') });
   }
+  for (const section of ['Labels', 'Rules']) {
+    await navigate(page, section);
+    await expect(page.getByRole('heading', { level: 1, name: section })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: section })).toBeVisible();
+  }
+  await page.goBack();
+  await expect(page.locator('h1')).toHaveText('Labels');
+  await page.goForward();
+  await expect(page.locator('h1')).toHaveText('Rules');
+  await navigate(page, 'Categories');
   await page.getByRole('button', { name: 'Edit ' + name }).click();
   await expect(page.locator('.classification-manage-form input').first()).toHaveValue(name);
 });

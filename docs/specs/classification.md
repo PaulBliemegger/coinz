@@ -23,8 +23,8 @@ with no labels.
 ## Core management and setup
 
 The [account setup walkthrough](onboarding.md) offers the starter categories and
-labels on the fresh path. **Organise** keeps **Choose defaults** available beside
-its Categories, Labels, and Rules switch. Starter options are individually
+labels on the fresh path. **Organise** keeps **Choose defaults** available on
+the Categories, Labels and Rules pages. Starter options are individually
 selectable in both places. Start empty records classification setup without
 inserting defaults. The explicit Organise action can add missing names to an
 existing catalog while preserving names and prior assignments. Each library shows its filtered count. Add or Edit reveals the form

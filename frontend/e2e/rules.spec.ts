@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { revisionHeaders } from './revisions.ts';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -35,8 +36,7 @@ test('history suggestions keep draft, save and historical application separate',
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Organise', exact: true }).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await navigate(page, 'Rules');
   const find = page.getByRole('button', { name: 'Find rule suggestions', exact: true });
   const suggestions = page.getByRole('region', { name: 'Rule suggestions from history' });
   await expect(suggestions).toHaveCount(0);
@@ -102,7 +102,7 @@ test('history suggestions keep draft, save and historical application separate',
     enabled: true,
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await navigate(page, 'Rules');
   let finishScan!: () => void;
   const release = new Promise<void>((resolve) => (finishScan = resolve));
   await page.route(
@@ -206,8 +206,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Organise', exact: true }).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await navigate(page, 'Rules');
   await page.getByRole('button', { name: '+ New rule', exact: true }).click();
   const editor = page.getByRole('region', { name: 'New rule', exact: true });
   await editor.getByLabel('Rule name', { exact: true }).fill('Coffee rule fixture');
@@ -344,8 +343,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Organise', exact: true }).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await navigate(page, 'Rules');
   const pausedRule = page.getByRole('listitem').filter({ hasText: 'Coffee from ledger fixture' });
   await expect(
     pausedRule.getByRole('checkbox', { name: 'Paused Coffee from ledger fixture' }),
@@ -359,7 +357,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await expect(history).toContainText('1 entries would change');
   await history.getByRole('button', { name: 'Apply to 1 existing entries', exact: true }).click();
   await expect(history).not.toBeVisible();
-  await page.getByRole('button', { name: 'Labels', exact: true }).click();
+  await navigate(page, 'Labels');
   await page.getByRole('button', { name: 'Delete Rule optional fixture', exact: true }).click();
   const warning = page.getByRole('alert');
   await expect(warning).toContainText('affects 1 entries');
@@ -367,7 +365,7 @@ test('local rules preview, suggest, preserve edits and pause after counted delet
   await warning.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Delete Rule optional fixture', exact: true }).click();
   await page.getByRole('button', { name: 'Delete label', exact: true }).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await navigate(page, 'Rules');
   await expect(
     page.getByRole('checkbox', { name: 'Paused Coffee rule fixture', exact: true }),
   ).not.toBeChecked();

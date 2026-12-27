@@ -4,9 +4,6 @@
   import { api, ApiError, type Source } from '#lib/api.ts';
   import RulesManager from '#lib/features/rules/RulesManager.svelte';
   import CategoryActions from './CategoryActions.svelte';
-  import { page } from '$app/state';
-  import { replaceState } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import { untrack } from 'svelte';
   import LabelChip from './LabelChip.svelte';
   import StarterChoices from './StarterChoices.svelte';
@@ -18,12 +15,14 @@
     type ClassificationKind,
   } from './types.ts';
   let {
+    section,
     catalog,
     sources,
     onchanged,
     oncatalogchanged,
     onunauthorized = () => {},
   }: {
+    section: ClassificationKind | 'rules';
     catalog: ClassificationCatalog;
     sources: Source[];
     onchanged: (notice: string) => Promise<void>;
@@ -65,13 +64,10 @@
     error = '';
   }
   $effect(() => {
-    const section = page.url.searchParams.get('section');
-    untrack(() =>
-      chooseView(section === 'label' || section === 'rules' ? section : 'category', false),
-    );
+    const view = section;
+    untrack(() => chooseView(view));
   });
-  function chooseView(view: ClassificationKind | 'rules', navigate = true) {
-    if (navigate) replaceState(resolve(`/organize?section=${view}`), page.state);
+  function chooseView(view: ClassificationKind | 'rules') {
     if (view === (showRules ? 'rules' : kind)) return;
     showDefaults = false;
     showRules = view === 'rules';
@@ -192,32 +188,6 @@
 
 <section aria-label="Classification management">
   <div class="organize-toolbar">
-    <div class="view-switch" role="group" aria-label="Manage classification">
-      <button
-        type="button"
-        aria-pressed={!showRules && kind === 'category'}
-        disabled={busy}
-        onclick={() => chooseView('category')}
-      >
-        Categories
-      </button>
-      <button
-        type="button"
-        aria-pressed={!showRules && kind === 'label'}
-        disabled={busy}
-        onclick={() => chooseView('label')}
-      >
-        Labels
-      </button>
-      <button
-        type="button"
-        aria-pressed={showRules}
-        disabled={busy}
-        onclick={() => chooseView('rules')}
-      >
-        Rules
-      </button>
-    </div>
     <button
       type="button"
       class="button quiet"
