@@ -16,13 +16,17 @@ export function transactionTrigger(page: Page, name: 'Add transaction' | 'Import
 
 export async function transactionAction(page: Page, name: 'Add transaction' | 'Import CSV') {
   const mobile = page.getByRole('button', { name: 'Transaction actions', exact: true });
+  const action = page.getByRole('button', { name, exact: true });
+  // Some journeys call this immediately after submitting the login form.
+  await expect(mobile.or(action).filter({ visible: true }).first()).toBeVisible();
   if (await mobile.isVisible()) await mobile.click();
-  await page.getByRole('button', { name, exact: true }).click();
+  await action.click();
 }
 
 async function revealMore(page: Page, control: ReturnType<Page['locator']>) {
   const more = page.getByRole('button', { name: 'More', exact: true });
-  if ((await more.isVisible()) && !(await control.isVisible())) await more.click();
+  await expect(more.or(control).filter({ visible: true }).first()).toBeVisible();
+  if (!(await control.isVisible())) await more.click();
 }
 
 export async function openAccount(page: Page) {
