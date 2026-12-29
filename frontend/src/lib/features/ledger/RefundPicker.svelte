@@ -15,6 +15,13 @@
     onunauthorized: () => void;
   } = $props();
   let open = $state(false);
+  let trigger = $state<HTMLElement>();
+  export function dismissPicker() {
+    if (!open || selected) return false;
+    open = false;
+    trigger?.focus();
+    return true;
+  }
   let search = $state('');
   let page = $state(1);
   let results = $state<EntriesPage>();
@@ -71,7 +78,7 @@
   </section>
 {:else}
   <details bind:open>
-    <summary>Link as a refund</summary>
+    <summary bind:this={trigger}>Link as a refund</summary>
     {#if open}
       <label>
         Find a purchase<input

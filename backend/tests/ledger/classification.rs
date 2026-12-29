@@ -759,9 +759,10 @@ async fn focus_labels_are_atomic_and_frequency_is_private() {
     let cat = classification_item(&mut alice, "category", "Travel").await;
     let original = classification_item(&mut alice, "label", "Weekend").await;
     let extra = classification_item(&mut alice, "label", "Trip").await;
+    let second = classification_item(&mut alice, "label", "Friends").await;
     let foreign = classification_item(&mut bob, "label", "Trip").await;
     let a = alice.entry(None, "2026-03-01", "4", "expense").await;
-    alice.entry(None, "2026-03-02", "5", "expense").await;
+    let b = alice.entry(None, "2026-03-02", "5", "expense").await;
     bob.entry(None, "2026-03-01", "4", "expense").await;
     let change = "/api/transactions/classify";
     let sort = "/api/transactions/categorise";
@@ -771,14 +772,26 @@ async fn focus_labels_are_atomic_and_frequency_is_private() {
         alice.call("POST", change, Some(initial)).await.0,
         StatusCode::NO_CONTENT
     );
-    for id in [&foreign, &original] {
-        let data = json!({"ids":[a],"category_id":cat,"add_label_id":id});
+    let before = alice.call("GET", read, None).await.1;
+    for data in [
+        json!({"ids":[a,b],"category_id":cat,"add_label_ids":[extra]}),
+        json!({"ids":[a],"category_id":cat,"add_label_ids":[extra,foreign]}),
+        json!({"ids":[a],"category_id":cat,"add_label_ids":[extra,original]}),
+        json!({"ids":[a],"category_id":cat,"add_label_ids":[extra,extra]}),
+        json!({"ids":[a],"category_id":cat,"add_label_id":original}),
+    ] {
         assert!(!alice.call("POST", sort, Some(data)).await.0.is_success());
-        assert_eq!(alice.call("GET", read, None).await.1["unsorted_count"], 2);
+        assert_eq!(alice.call("GET", read, None).await.1, before);
     }
-    let data = json!({"ids":[a],"category_id":cat,"add_label_id":extra});
+    let data = json!({"ids":[a],"category_id":cat,"add_label_ids":[extra,second]});
     let (status, result) = alice.call("POST", sort, Some(data.clone())).await;
     assert_eq!(status, StatusCode::OK);
+    assert_eq!(result["added_label_ids"], json!([extra, second]));
+    let sorted = alice.call("GET", "/api/entries", None).await.1;
+    let entry = &sorted["entries"][1];
+    assert_eq!(entry["category"]["id"], cat);
+    assert_eq!(entry["labels"].as_array().unwrap().len(), 3);
+    assert_eq!(result["revisions"][&a], entry["revision"]);
     assert_eq!(
         alice.call("GET", read, None).await.1["category_frequency"][&cat],
         1
@@ -787,7 +800,15 @@ async fn focus_labels_are_atomic_and_frequency_is_private() {
         bob.call("GET", read, None).await.1["category_frequency"],
         json!({})
     );
-    let undo = json!({"ids":[a],"action":"undo_category","added_label_id":extra});
+    let invalid_undo =
+        json!({"ids":[a],"action":"undo_category","added_label_ids":[extra,foreign]});
+    assert_eq!(
+        alice.call("POST", change, Some(invalid_undo)).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(alice.call("GET", "/api/entries", None).await.1, sorted);
+    let undo =
+        json!({"ids":[a],"action":"undo_category","added_label_ids":result["added_label_ids"]});
     assert_eq!(
         alice
             .request(
@@ -806,7 +827,17 @@ async fn focus_labels_are_atomic_and_frequency_is_private() {
     let labels = &entries["entries"][1]["labels"];
     assert_eq!(labels.as_array().unwrap().len(), 1);
     assert_eq!(labels[0]["id"], original);
-    let (_, saved) = alice.call("POST", sort, Some(data)).await;
+    let stale = json!({&a: before["entries"][1]["revision"]});
+    assert_eq!(
+        alice
+            .request("POST", sort, Some(data.clone()), true, ORIGIN, Some(stale))
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(alice.call("GET", read, None).await.1, entries);
+    let (status, saved) = alice.call("POST", sort, Some(data)).await;
+    assert_eq!(status, StatusCode::OK);
     let edit = json!({"field":"description","value":"Other tab"});
     alice
         .call("PATCH", &format!("/api/transactions/{a}"), Some(edit))
@@ -825,5 +856,8 @@ async fn focus_labels_are_atomic_and_frequency_is_private() {
             .0,
         StatusCode::CONFLICT
     );
-    assert_eq!(alice.call("GET", read, None).await.1["unsorted_count"], 1);
+    let latest = alice.call("GET", "/api/entries", None).await.1;
+    assert_eq!(latest["entries"][1]["description"], "Other tab");
+    assert_eq!(latest["entries"][1]["category"]["id"], cat);
+    assert_eq!(latest["entries"][1]["labels"], entry["labels"]);
 }

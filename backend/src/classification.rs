@@ -317,9 +317,9 @@ pub async fn change_label(
     entry: &str,
     label: &str,
     add: bool,
-) -> Result<()> {
+) -> Result<bool> {
     let item = owned_item(conn, owner, label, Kind::Label).await?;
-    if add {
+    let result = if add {
         let exists: bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM entry_labels WHERE user_id=? AND transaction_id=? AND label_id=?)").bind(owner).bind(entry).bind(label).fetch_one(&mut *conn).await?;
         if item.archived && !exists {
             return Err(AppError::invalid("Restore this label before assigning it."));
@@ -331,24 +331,51 @@ pub async fn change_label(
         .bind(owner)
         .bind(label)
         .execute(conn)
-        .await?;
+        .await?
     } else {
         sqlx::query("DELETE FROM entry_labels WHERE user_id=? AND transaction_id=? AND label_id=?")
             .bind(owner)
             .bind(entry)
             .bind(label)
             .execute(conn)
-            .await?;
-    }
-    Ok(())
+            .await?
+    };
+    Ok(result.rows_affected() == 1)
 }
+
+// Accept the original single-label request from an already open queue.
+fn focus_labels<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Labels {
+        One(String),
+        Many(Vec<String>),
+    }
+    Ok(match Option::<Labels>::deserialize(deserializer)? {
+        Some(Labels::One(id)) => vec![id],
+        Some(Labels::Many(ids)) => ids,
+        None => Vec::new(),
+    })
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Assignment {
-    SetCategory { category_id: Option<String> },
-    UndoCategory { added_label_id: String },
-    AddLabels { label_ids: Vec<String> },
-    RemoveLabels { label_ids: Vec<String> },
+    SetCategory {
+        category_id: Option<String>,
+    },
+    UndoCategory {
+        #[serde(alias = "added_label_id", deserialize_with = "focus_labels")]
+        added_label_ids: Vec<String>,
+    },
+    AddLabels {
+        label_ids: Vec<String>,
+    },
+    RemoveLabels {
+        label_ids: Vec<String>,
+    },
 }
 #[derive(Deserialize)]
 pub struct BulkAssignment {
@@ -382,14 +409,21 @@ pub async fn assign(
             Assignment::SetCategory { category_id } => {
                 set_category(&mut tx, &user.id, id, category_id.as_deref()).await?
             }
-            Assignment::UndoCategory { added_label_id } => {
+            Assignment::UndoCategory { added_label_ids } => {
+                validate_ids(added_label_ids, false)?;
                 if input.ids.len() != 1 {
                     return Err(AppError::invalid(
                         "Undo a labelled choice one entry at a time.",
                     ));
                 }
                 set_category(&mut tx, &user.id, id, None).await?;
-                change_label(&mut tx, &user.id, id, added_label_id, false).await?;
+                for label in added_label_ids {
+                    if !change_label(&mut tx, &user.id, id, label, false).await? {
+                        return Err(AppError::invalid(
+                            "The label to undo is no longer assigned.",
+                        ));
+                    }
+                }
             }
             Assignment::AddLabels { label_ids } | Assignment::RemoveLabels { label_ids } => {
                 validate_ids(label_ids, false)?;
@@ -416,7 +450,8 @@ pub struct Categorise {
     #[serde(default)]
     intent: Intent,
     phrase: Option<String>,
-    add_label_id: Option<String>,
+    #[serde(default, alias = "add_label_id", deserialize_with = "focus_labels")]
+    add_label_ids: Vec<String>,
     ids: Vec<String>,
     category_id: String,
 }
@@ -432,6 +467,7 @@ enum Intent {
 
 #[derive(Serialize)]
 pub struct Categorised {
+    added_label_ids: Vec<String>,
     revisions: std::collections::HashMap<String, i64>,
     draft: Option<crate::rules::queue::Draft>,
 }
@@ -445,6 +481,10 @@ pub async fn categorise(
 ) -> Result<Json<Categorised>> {
     let user = auth::user(&session, &state.pool).await?;
     validate_ids(&input.ids, false)?;
+    validate_ids(&input.add_label_ids, true)?;
+    if input.ids.len() != 1 && !input.add_label_ids.is_empty() {
+        return Err(AppError::invalid("Add labels to a single entry in Focus."));
+    }
     let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     crate::ledger::check_revisions(&mut tx, &user.id, &input.ids, &headers).await?;
     let mut revisions = std::collections::HashMap::new();
@@ -478,18 +518,12 @@ pub async fn categorise(
             ));
         }
         set_category(&mut tx, &user.id, id, Some(&input.category_id)).await?;
-        if let Some(label) = &input.add_label_id {
-            if input.ids.len() != 1
-                || entry_labels(&mut tx, &user.id, id)
-                    .await?
-                    .iter()
-                    .any(|item| item.id == *label)
-            {
+        for label in &input.add_label_ids {
+            if !change_label(&mut tx, &user.id, id, label, true).await? {
                 return Err(AppError::invalid(
-                    "Choose one new label for a single entry.",
+                    "Choose only labels not already on this entry.",
                 ));
             }
-            change_label(&mut tx, &user.id, id, label, true).await?;
         }
         let revision =
             sqlx::query_scalar("SELECT revision FROM transactions WHERE user_id=? AND id=?")
@@ -502,5 +536,9 @@ pub async fn categorise(
     let draft =
         crate::rules::queue::draft(&mut tx, &user.id, &input.ids, input.phrase.as_deref()).await?;
     tx.commit().await?;
-    Ok(Json(Categorised { revisions, draft }))
+    Ok(Json(Categorised {
+        revisions,
+        draft,
+        added_label_ids: input.add_label_ids,
+    }))
 }

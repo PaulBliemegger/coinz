@@ -251,7 +251,7 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   const editor = page.getByRole('dialog', { name: 'Edit transaction', exact: true });
   await lunch.click();
   await expect(editor).toHaveAccessibleDescription('A very precise lunch');
-  await expect(editor.getByRole('heading', { name: 'Edit transaction' })).toBeFocused();
+  await expect(editor.getByLabel('Amount (€)', { exact: true })).toBeFocused();
   // Opening the modal makes the ledger inert, so inspect its position directly.
   const row = page.locator('.entry-row').filter({ hasText: 'Salary' });
   expect(
@@ -1480,7 +1480,8 @@ test('a stale editor keeps the draft after another tab corrects the amount', asy
     data: { field: 'amount', kind: 'expense', value: '25' },
   });
   expect(edit.ok()).toBeTruthy();
-  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await page.keyboard.press('Control+Enter');
+  await expect(dialog.getByRole('alert')).toBeFocused();
   await expect(dialog.getByRole('alert')).toContainText('reload the ledger');
   await expect(amount).toHaveValue('22');
 });

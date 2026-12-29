@@ -4,10 +4,12 @@
     categories,
     pins,
     change,
+    restoreFocus,
     busy,
   }: {
     categories: ClassificationItem[];
     pins: string[];
+    restoreFocus: () => void;
     change: (pins: string[]) => void;
     busy: boolean;
   } = $props();
@@ -25,7 +27,7 @@
 >
   Favourites
 </button>
-<dialog bind:this={dialog} aria-label="Pin favourite categories">
+<dialog bind:this={dialog} onclose={restoreFocus} aria-label="Pin favourite categories">
   <form method="dialog">
     <div><strong>Favourites · {pins.length}/6</strong><button class="button">Done</button></div>
     <p>Pin in shortcut order on this browser. Frequent categories fill the remaining slots.</p>

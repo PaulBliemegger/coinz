@@ -69,6 +69,7 @@
     };
   });
   const compact = new MediaQuery('(max-width:1000px)');
+  const addShortcut = $derived(view === 'home' || view === 'entries');
   const destinations = $derived([
     [
       'home',
@@ -151,11 +152,15 @@
         class="button primary"
         aria-label="Add transaction"
         title="Add transaction"
-        aria-keyshortcuts={view === 'home' || view === 'entries' ? 'Shift+F2' : undefined}
+        aria-keyshortcuts={addShortcut ? 'Plus Shift+F2' : undefined}
         disabled={actionsDisabled}
         onclick={add}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        {#if addShortcut && !collapsed}
+          <kbd aria-hidden="true">+</kbd>
+        {:else}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        {/if}
         <span>Add transaction</span>
       </button>
       <button

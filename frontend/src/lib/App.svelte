@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { revealKeyboardHints } from './keyboard.ts';
   import { copy, tagline } from '#lib/voice.ts';
   import { currency, dates, dateFormat, numbers, numberFormat } from './regional.ts';
   import CurrencyChoice from './components/CurrencyChoice.svelte';
@@ -157,7 +158,8 @@
   let importScroll = 0;
   $effect(() => {
     if (!importOpen && importTrigger) {
-      importTrigger.focus({ preventScroll: true });
+      const receipt = document.querySelector<HTMLElement>('[data-focus-receipt]');
+      (receipt ?? importTrigger).focus({ preventScroll: true });
       window.scrollTo(0, importScroll);
       importTrigger = null;
     }
@@ -441,15 +443,18 @@
     }
   }
 
+  onMount(revealKeyboardHints);
+
   function entryShortcut(event: KeyboardEvent) {
     if (
-      event.key !== 'F2' ||
-      !event.shiftKey ||
+      (event.key !== '+' && !(event.key === 'F2' && event.shiftKey)) ||
+      event.getModifierState('AltGraph') ||
       event.altKey ||
       event.metaKey ||
       event.ctrlKey ||
       event.defaultPrevented ||
       event.isComposing ||
+      event.keyCode === 229 ||
       event.repeat ||
       (view !== 'home' && view !== 'entries') ||
       importOpen ||

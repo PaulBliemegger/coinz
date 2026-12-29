@@ -192,7 +192,7 @@ All routes require session ownership; writes also require CSRF/Origin checks.
   the dedicated action for assignment changes.
 - `POST /api/transactions/classify` requires the [ledger revision header](manual-ledger.md#direct-editing-selection-and-provenance), `ids` plus an `action`: `set_category` with
   nullable `category_id`, or `add_labels`/`remove_labels` with nonempty `label_ids`.
-  The single-entry action `undo_category` with `added_label_id` clears the category and removes the added label together. Returns 204.
+  The single-entry action `undo_category` with `added_label_ids` clears the category and removes the specified additions together. Returns 204.
 - `GET /api/entries` accepts comma-separated `category_ids`, `label_ids`,
   `uncategorized=true`, `unlabeled=true`, `label_match=any|all`. IDs must be distinct
   owned UUIDs (up to 100 per list). Foreign/missing IDs return 404. Filter totals
@@ -269,33 +269,49 @@ by account. Without storage, changes last for this visit. Fill open slots
 by assignment frequency, breaking ties with everyday categories then catalog
 order. Ignore archived and missing IDs. Keep this order for the visit unless
 the user edits favourites, including when a rule creates another category.
-Use 1–6 to assign from the default slots. Typing a letter searches categories.
-The slots show ranked matches by exact name, prefix, word prefix, then substring,
-using catalog order to break ties. Extra results follow the first six. Arrow keys
-move the highlight and Enter assigns it. Escape clears the query and returns to
-the entry. Numbers typed in a field are text. Skip lasts for this
-visit only and leaves the count unchanged. Review skipped starts another pass
-from the front, hiding the previous page while entries reload.
+Focus remembers **Category only** (default) or **Category + label** per account
+in this browser. In either step, 1–6 select the numbered choices while search
+is empty, including immediately after deleting the last character. Type to
+search the full active catalog. Rank exact names, prefixes, word prefixes and
+substrings in that order, breaking ties by catalog order. Digits inside a
+query are text. ↑/↓ move the highlight and Enter chooses it. Escape clears
+search and returns to the receipt. With no query Enter accepts a visible
+category suggestion. **Shortcuts** or idle **?** opens help. Escape closes it.
+The hint line follows the step and query. Touch layouts reveal hints on hardware
+keyboard use. Shortcuts leave menus, dialogs, composition and native controls alone.
+
+Right arrow in idle category selection skips for this visit without changing
+the count. Tab from the skipped screen to **Review skipped** and press Enter
+to start another pass from the front. Hide the previous page while loading.
 
 Progress is scoped to this visit. Start with the outstanding count, grow
 the total if more entries become eligible, and show completed as total
 minus remaining. Skip leaves progress unchanged. Undo reduces completed.
 Changing scope starts a new basis. No financial or reward value is implied.
 
-Coloured label pills stage one active, unassigned label on the current entry.
-Labels already on the entry remain visible on its receipt. Select a pending pill
-again or use **Clear label** to unstage it. Press **@** or open the label chooser
-to search all available labels using the same ranking. Enter stages the
-highlighted label and Escape closes the chooser. Either returns focus to the
-entry, so a category key can assign immediately. Choosing a category saves both changes together. Skip or changing
-views discards the pending label. Failed saves retain the choice for retry.
-**Undo both** reverses the category and just that added label.
+**Category only** immediately saves a category. Optionally select a coloured
+pill first or use **@** to search labels. Enter stages one new label and Escape
+closes this picker. Select the pill again or use **Clear label** to unstage it.
 
-`POST /api/transactions/categorise` takes ids, category_id, optional `add_label_id` for one entry, group phrase and intent with the Ledger
-revision header. It checks up to 100 distinct owned eligible entries in one
-write transaction and returns `revisions` keyed by ID and an optional `draft`. Undo uses those
-revisions with the classify endpoint. Use `set_category` with null for a
-category alone, or `undo_category` with `added_label_id` for a combined edit.
+**Category + label** stages the category without writing. Choose a numbered
+label or search and select a match to save. Shift+number toggles extra labels
+by physical number key. The adjacent + or Stage action does the same without
+a keyboard. **0** or Finish saves the category and all staged additions, even
+with no labels available. Backspace with empty search returns to categories,
+retaining pending labels. Existing labels stay on the receipt. Skip, changing
+mode or leaving Focus discards pending choices. Failed writes retain the draft.
+Ctrl/Cmd+Z outside text editing undoes the last completed assignment, including
+on the end screen. A transaction correction stays saved.
+
+`POST /api/transactions/categorise` takes ids, category_id, optional
+`add_label_ids` (up to 100 distinct new labels for one entry), group phrase
+and intent with the Ledger revision header. It checks up to 100 distinct owned
+eligible entries in one write transaction and returns `revisions` keyed by ID,
+the exact `added_label_ids` and an optional `draft`. Undo uses those revisions
+with the classify endpoint. Use `set_category` with null for a category alone,
+or `undo_category` with the returned `added_label_ids` for a combined edit.
+The singular fields remain accepted for older clients. A stale revision rejects
+the entire write, including undo.
 Review and suggestion intents recheck conflicts even for one selected row.
 Suggestions must still agree. Only a manual single choice can override mixed
 evidence.
@@ -324,10 +340,15 @@ excluding skips from this pass. Apply returns to Focus within the same
 scope. Choosing Focus cancels the group selection. Ordinary List includes
 skipped entries. Stale revisions reject the whole set.
 
-**Edit entry** opens the Ledger editor from the Focus receipt or any List row.
+**Edit entry** opens the Ledger editor from Focus or any List row. Shift+Enter
+in either Focus step, including search, opens it before selecting a match.
 Cancel keeps the current entry, group and pending choices. Saving refreshes
 queue eligibility, advice and counts. Focus retains the edited entry and its
-pending label while both are still eligible. List clears selections for review
+step, query and valid pending choices while eligible. Saved classifications
+take precedence. A changed suggestion requires a fresh category choice.
+Leaving the scope advances without transferring the draft. The
+[20-entry journey](../../frontend/e2e/focus-keyboard.spec.ts) checks saved
+values and focus through correction, skip, revisit and final undo. List clears selections for review
 after a successful edit. A contextual review follows the surviving group or
 returns to Focus if that group no longer exists.
 

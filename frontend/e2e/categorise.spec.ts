@@ -32,17 +32,15 @@ test('Focus keeps failures, skips and undo distinct across 101 entries', async (
   await count(101);
   const first = await receipt.innerText();
   // Drive the first page without a hundred Playwright network round trips.
-  const seen = await page
-    .getByRole('button', { name: 'Skip', exact: true })
-    .evaluate(async (button) => {
-      const descriptions = new Set<string>();
-      for (let i = 0; i < 100; i++) {
-        descriptions.add(document.querySelector('.receipt h3')?.textContent ?? '');
-        (button as HTMLButtonElement).click();
-        await Promise.resolve();
-      }
-      return [...descriptions];
-    });
+  const seen = await page.evaluate(async () => {
+    const descriptions = new Set<string>();
+    for (let i = 0; i < 100; i++) {
+      descriptions.add(document.querySelector('.receipt h3')?.textContent ?? '');
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      await Promise.resolve();
+    }
+    return [...descriptions];
+  });
   expect(seen).toHaveLength(100);
   await expect(receipt).toBeVisible();
   expect(seen).not.toContain(await receipt.locator('h3').textContent());
@@ -318,6 +316,20 @@ test('history needs agreement and a reviewed rule only suggests future imports',
   expect(await read('entries')).toEqual(before);
   expect(await read('rules')).toEqual(rules);
   await page.screenshot({ path: info.outputPath('history-suggestion.png') });
+  await button('Category + label').click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('No more labels available.', { exact: false })).toBeVisible();
+  await page.keyboard.press('Shift+Enter');
+  const dialog = page.getByRole('dialog', { name: 'Edit transaction' });
+  await dialog.getByLabel('Description').fill('Different merchant');
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByText(/suggestion changed/)).toBeVisible();
+  await expect(page.getByLabel('Search categories')).toBeVisible();
+  await page.keyboard.press('Shift+Enter');
+  await dialog.getByLabel('Description').fill('North Foods');
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByRole('region', { name: 'Current entry' })).toContainText('North Foods');
+  await button('Category only').click();
   await page.getByRole('button', { name: /Use Groceries.*History.*2 recorded/ }).click();
   await button('Review rule').click();
   await expect(button('Save rule')).toBeDisabled();
@@ -416,6 +428,7 @@ test('Focus ranks a large catalog, keeps pinned keys and undoes only the new lab
   await page.getByLabel('Find favourites').fill('ZZZ');
   await page.getByRole('checkbox', { name: long }).check();
   await button('Done').click();
+  await expect(page.getByRole('region', { name: 'Current entry' })).toBeFocused();
   await page.reload();
   await expect(keys.first()).toContainText(long);
   await expect(keys.nth(1)).toContainText('Travel');
@@ -608,9 +621,26 @@ test('acceptance: label search, in-queue editing and global actions preserve the
   await action(button('Close import'));
   await expect(button('Birthday')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Selected import · Ledger filters')).toBeVisible();
+  await expect(current).toBeFocused();
   if (info.project.name === 'phone') await action(page.locator('.choices button').first());
   else await page.keyboard.press('1');
   await expect(page.getByText('2 remaining', { exact: true })).toBeVisible();
   await action(button('Undo both'));
   await remaining();
+  await action(button('Category + label'));
+  await action(button('Groceries'));
+  await action(button('Toggle Birthday without saving'));
+  await expect(current).toBeFocused();
+  await action(button('Finish'));
+  await expect(page.getByText('2 remaining', { exact: true })).toBeVisible();
+  await action(button('Undo both'));
+  await remaining();
+  await action(button('Edit entry'));
+  await action(editor.getByRole('button', { name: /Change category/ }));
+  await action(editor.getByRole('button', { name: 'Leisure', exact: true }));
+  await action(editor.getByRole('button', { name: 'Save changes' }));
+  await expect(page.getByText('2 remaining', { exact: true })).toBeVisible();
+  await expect(current).toBeFocused();
+  await expect(description).not.toHaveText(original + ' corrected');
+  await expect(page.getByLabel('Search categories')).toBeVisible();
 });

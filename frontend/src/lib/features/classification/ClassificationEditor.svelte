@@ -67,14 +67,18 @@
   );
   function escapePicker(node: HTMLElement) {
     const handle = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && mode) {
+      if (event.key === 'Escape' && !event.isComposing && dismissPicker()) {
         event.preventDefault();
         event.stopPropagation();
-        if (!busy) close();
       }
     };
     node.addEventListener('keydown', handle);
     return { destroy: () => node.removeEventListener('keydown', handle) };
+  }
+  export function dismissPicker() {
+    if (!mode) return false;
+    if (!busy) close();
+    return true;
   }
   function close() {
     const target = mode === 'category' ? categoryTrigger : labelTrigger;
