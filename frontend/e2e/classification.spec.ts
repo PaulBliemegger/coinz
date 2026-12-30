@@ -1,3 +1,4 @@
+import { navigate, transactionAction } from './navigation';
 import { expect, test } from '@playwright/test';
 
 test('categories and labels stay distinct through editing, filtering and archiving', async ({
@@ -12,9 +13,9 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Organise', exact: true }).click();
+  await navigate(page, 'Categories');
   await page.getByRole('button', { name: 'Choose defaults', exact: true }).click();
   await page.getByRole('button', { name: 'Start empty', exact: true }).click();
   await page.getByRole('button', { name: 'Add category', exact: true }).click();
@@ -23,24 +24,26 @@ test('categories and labels stay distinct through editing, filtering and archivi
   await expect(
     page.getByRole('button', { name: 'Edit Dining fixture', exact: true }),
   ).toBeVisible();
-  const manager = page.getByRole('group', { name: 'Manage classification' });
-  await expect(manager.getByRole('button', { name: 'Categories', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await manager.getByRole('button', { name: 'Labels', exact: true }).click();
-  await expect(manager.getByRole('button', { name: 'Labels', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(page.getByRole('heading', { name: 'Categories', exact: true })).toBeVisible();
+  await navigate(page, 'Labels');
   await expect(page.getByRole('heading', { name: 'Label library', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Add label', exact: true }).click();
   await page.getByLabel('New label', { exact: true }).fill('Italy fixture');
-  await page.getByLabel('Colour', { exact: true }).selectOption('blue');
+  await page.getByRole('radio', { name: /^blue/i }).check();
+  const labelSearch = page.getByRole('searchbox', { name: 'Search labels' });
+  await labelSearch.fill('nothing matches this');
+  await expect(page.getByText('No matching labels.')).toBeVisible();
+  await expect(page.getByLabel('New label', { exact: true })).toHaveValue('Italy fixture');
+  await expect(page.getByRole('radio', { name: /^blue/i })).toBeChecked();
+  await expect(page.locator('.swatches .label-chip')).toHaveAttribute('data-color', 'blue');
+  await page.getByRole('button', { name: 'Clear search', exact: true }).click();
   await page.getByRole('button', { name: 'Create label', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit Italy fixture', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Ledger', exact: true })
+    .click();
+  await transactionAction(page, 'Add transaction');
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   await dialog.getByLabel('Description', { exact: true }).fill('Synthetic holiday dinner');
   await dialog.getByLabel('Amount (€)', { exact: true }).fill('40');
@@ -105,16 +108,19 @@ test('categories and labels stay distinct through editing, filtering and archivi
   });
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Organise', exact: true }).click();
-  await page.getByRole('button', { name: 'Labels', exact: true }).click();
+  await navigate(page, 'Categories');
+  await navigate(page, 'Labels');
   await page.getByRole('button', { name: 'Archive Italy fixture', exact: true }).click();
   await page.getByLabel('Include archived', { exact: true }).check();
   await expect(
     page.getByRole('button', { name: 'Restore Italy fixture', exact: true }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Ledger', exact: true })
+    .click();
   if (page.viewportSize()!.width <= 760)
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();

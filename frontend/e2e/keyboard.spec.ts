@@ -1,3 +1,4 @@
+import { transactionAction, transactionTrigger } from './navigation';
 import { expect, test, type Locator } from '@playwright/test';
 
 test('keyboard entry retains only the date and separates saves from refresh failures', async ({
@@ -19,13 +20,20 @@ test('keyboard entry retains only the date and separates saves from refresh fail
   await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-keyboard');
   await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
   await page.getByLabel('Password', { exact: true }).press('Enter');
-  const add = page.getByRole('button', { name: 'Add transaction', exact: true });
+  const add = transactionTrigger(page, 'Add transaction');
   await expect(add).toBeVisible();
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   const amount = dialog.getByLabel('Amount (€)');
   const description = dialog.getByLabel('Description');
   const date = dialog.getByLabel('Date', { exact: true });
-  await key('Shift+F2');
+  if (info.project.name === 'desktop') await expect(add.locator('kbd')).toHaveText('+');
+  await key('Control+Shift+Equal');
+  await key('Meta+Shift+Equal');
+  await expect(dialog).toBeHidden();
+  await key('Shift+Equal');
+  await expect(amount).toBeFocused();
+  await expect(dialog.locator('kbd')).toBeVisible();
+  await key('Control+Enter');
   await expect(amount).toBeFocused();
   await page.keyboard.type('0');
   await key('Tab');
@@ -37,7 +45,7 @@ test('keyboard entry retains only the date and separates saves from refresh fail
   await expect(dialog.getByText('Keep editing')).toBeFocused();
   await key('Enter');
   await expect(description).toBeFocused();
-  await key('Enter');
+  await key('Control+Enter');
   await expect(dialog.getByRole('alert')).toBeFocused();
   await expect(description).toHaveValue('Market');
   await tabTo(amount);
@@ -87,7 +95,10 @@ test('keyboard entry retains only the date and separates saves from refresh fail
   await page.keyboard.type('5');
   await key('Tab');
   await page.keyboard.type('Tea');
+  await tabTo(category);
   await key('Enter');
+  await page.keyboard.type('Uncommitted choice');
+  await key('Meta+Enter');
   await expect(dialog).toBeHidden();
   await expect(add).toBeFocused();
   const { entries } = await (await page.request.get('/api/entries')).json();
@@ -116,8 +127,15 @@ test('keyboard entry retains only the date and separates saves from refresh fail
   const search = page.getByLabel('Search descriptions');
   await search.focus();
   await key('Shift+F2');
+  await key('Shift+Equal');
+  await expect(search).toHaveValue('+');
   await expect(search).toBeFocused();
+  await key('Backspace');
   await key('Tab');
+  await key('NumpadAdd');
+  await expect(amount).toBeFocused();
+  await key('Escape');
+  await expect(add).toBeFocused();
   await key('Shift+F2');
   await expect(amount).toBeFocused();
   await key('Escape');
@@ -135,8 +153,9 @@ test('lost creation response retries once and preserves a second identical purch
   await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-keyboard');
   await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  await transactionAction(page, 'Add transaction');
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
+  if (info.project.name === 'phone') await expect(dialog.locator('kbd')).toBeHidden();
   const fill = async () => {
     await dialog.getByLabel('Amount (€)').fill('5');
     await dialog.getByLabel('Description').fill('Recovery coffee');

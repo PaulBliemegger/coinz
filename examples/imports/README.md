@@ -10,6 +10,25 @@ Use a fresh source for this version of the demo. Its `demo-v2-` IDs differ from
 the old 16-entry example, so importing it alongside the old file does not replace
 or deduplicate the earlier dataset. No existing user data is reset automatically.
 
+## Quick categorisation check
+
+Start [the local demo](../../docs/development.md#local-demo-accounts) and open
+Import CSV. Expand **Optional source**, choose **Synthetic demo source**
+and use the **Demo CSV** profile for each file.
+Use the same source when repeating a file so the external IDs match.
+
+1. As `ready`, import [quick.csv](quick.csv). Expect seven new entries. The
+   identical coffee purchases have distinct IDs. Open **Categorise this import**
+   and switch to List. Expand Green Market, select the group and exclude one
+   purchase. Assign Groceries to the other two. Five entries remain. Undo
+   returns the count to seven.
+2. As `rules`, import the same file. Both coffees and the Stadtmarkt purchase
+   have suggestions. Accept the defaults to leave four entries for Focus.
+   Import again in this account and all seven should be known.
+3. As `inbox`, preview [demo-overlap.csv](demo-overlap.csv). Three entries
+   are known and the cinema purchase is new. Use [demo.csv](demo.csv) on
+   `ready` or `rules` for a larger import.
+
 ## Try settings restoration and column mapping
 
 In a synthetic **empty account**, choose Settings → Your data → Settings JSON

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CategoryIcon from './CategoryIcon.svelte';
   import { tick } from 'svelte';
   import { api } from '#lib/api.ts';
   import LabelChip from './LabelChip.svelte';
@@ -66,14 +67,18 @@
   );
   function escapePicker(node: HTMLElement) {
     const handle = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && mode) {
+      if (event.key === 'Escape' && !event.isComposing && dismissPicker()) {
         event.preventDefault();
         event.stopPropagation();
-        if (!busy) close();
       }
     };
     node.addEventListener('keydown', handle);
     return { destroy: () => node.removeEventListener('keydown', handle) };
+  }
+  export function dismissPicker() {
+    if (!mode) return false;
+    if (!busy) close();
+    return true;
   }
   function close() {
     const target = mode === 'category' ? categoryTrigger : labelTrigger;
@@ -172,19 +177,9 @@
       disabled={busy || disabled || categoryLocked}
       onclick={() => open('category')}
     >
-      {#if compactUncategorized && !category}<span aria-hidden="true">—</span>
+      <CategoryIcon name={category?.name ?? ''} />
+      {#if compactUncategorized && !category}<span>Set category</span>
       {:else}
-        <svg
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-          aria-hidden="true"
-        >
-          <path d="M3 7V5h6l2 2h10v13H3Z" />
-        </svg>
         <span>{category?.name ?? categoryFallback}</span><span
           class="category-chevron"
           aria-hidden="true"

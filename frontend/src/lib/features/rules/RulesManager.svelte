@@ -33,6 +33,25 @@
     onunauthorized?: () => void;
   } = $props();
   let snapshot = $state<RuleSnapshot | null>(null);
+  let search = $state('');
+  const query = $derived(search.trim().toLowerCase());
+  const visibleRules = $derived(
+    (snapshot?.rules ?? []).filter(
+      (rule) =>
+        !query ||
+        [
+          rule.name,
+          rule.pattern,
+          operatorNames[rule.operator],
+          sources.find((source) => source.id === rule.source_id)?.name,
+          catalog.categories.find((category) => category.id === rule.category_id)?.name,
+          ...catalog.labels
+            .filter((label) => rule.label_ids.includes(label.id))
+            .map((label) => label.name),
+          rule.mark_transfer ? 'Internal transfer' : '',
+        ].some((value) => value?.toLowerCase().includes(query)),
+    ),
+  );
   let error = $state('');
   let loading = $state(true);
   let busy = $state(false);
@@ -216,7 +235,7 @@
 
 <section aria-label="Labeling rules" class="rules-manager">
   <div class="section-heading">
-    <h2>Rules</h2>
+    <h2>Saved rules</h2>
     <div class="rule-heading-actions">
       <button
         class="button"
@@ -284,13 +303,20 @@
       </div>
     {/key}
   {/if}
+  <div class="library-search">
+    <input type="search" aria-label="Search rules" placeholder="Search rules" bind:value={search} />
+    {#if search}<button class="button quiet" onclick={() => (search = '')}>
+        Clear search
+      </button>{/if}
+  </div>
   {#if loading}<p role="status">Loading rules…</p>{:else if snapshot}
-    {#if !snapshot.rules.length}<p class="muted">
+    {#if query && !visibleRules.length}<p class="muted" role="status">No matching rules.</p>
+    {:else if !snapshot.rules.length}<p class="muted">
         No rules yet. {#if !suggestions && !scanning && !scanError}{copy.noRules}{/if} Start with a description
         you recognize.
       </p>{/if}
     <ul class="rule-list">
-      {#each snapshot.rules as rule (rule.id)}<li>
+      {#each visibleRules as rule (rule.id)}<li>
           <div>
             <strong>{rule.name}</strong>
             <p class="muted">
@@ -414,6 +440,16 @@
 </section>
 
 <style>
+  .library-search {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-block: 0.5rem;
+  }
+  .library-search input {
+    flex: 1;
+    min-width: 10rem;
+  }
   .rule-heading-actions {
     display: flex;
     flex-wrap: wrap;

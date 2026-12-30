@@ -46,7 +46,7 @@
     oncatalogchanged: () => Promise<void>;
     initialSource: string;
     restoreEntries?: boolean;
-    onclose: () => void;
+    onclose: (commitAttempted: boolean) => void;
     onimported: (result: ImportOutcome, source: string) => Promise<void>;
   } = $props();
   const formId = $props.id();
@@ -92,6 +92,7 @@
   }>();
   let savedProfileName = $state('');
   let commitUncertain = $state(false);
+  let commitAttempted = false;
   let confirmedReceipt = $state<ImportOutcome | null>(null);
   let loadingProfiles = $state(true);
   let readingFile = $state(false);
@@ -541,6 +542,7 @@
     busy = true;
     error = '';
     let result: ImportOutcome | undefined;
+    commitAttempted = true;
     try {
       result = await api<ImportOutcome>(
         nativeFile ? '/imports/restore/commit' : '/imports/commit',
@@ -599,7 +601,7 @@
           allKnown ||
           window.confirm('Leave import and discard the current file and review?')
         )
-          onclose();
+          onclose(commitAttempted);
       }}
       aria-label="Close import"
     >
@@ -1010,7 +1012,7 @@
               type="button"
               class="button primary"
               disabled={working || editingRecords.length > 0}
-              onclick={onclose}
+              onclick={() => onclose(commitAttempted)}
             >
               {allKnown || allExcluded ? 'Done' : 'Finish without importing'}
             </button>
@@ -1235,7 +1237,7 @@
   .review-scroll :global(:focus) {
     scroll-margin-block-end: min(18rem, 40vh);
   }
-  @media (max-width: 620px), (max-height: 620px) {
+  @media (max-width: 1000px), (max-height: 620px) {
     .import-bottom {
       position: static;
     }

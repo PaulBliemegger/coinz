@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CategoryIcon from '../classification/CategoryIcon.svelte';
   import { resolve } from '$app/paths';
   import type { CategorySpending } from '#lib/api.ts';
   import BudgetVariance from '../budgets/BudgetVariance.svelte';
@@ -49,6 +50,7 @@
           >
             <span class="category-bar-heading">
               <span class="category-bar-name">
+                <CategoryIcon name={item.category?.name ?? 'Uncategorized'} />
                 {item.category?.name ?? 'Uncategorized'}
                 {#if item.category?.archived}<small class="muted">Archived</small>{/if}
               </span>
@@ -103,6 +105,10 @@
 </div>
 
 <style>
+  .category-bar-name :global(svg) {
+    vertical-align: middle;
+    margin-inline-end: 0.2rem;
+  }
   .category-spending {
     container-type: inline-size;
   }

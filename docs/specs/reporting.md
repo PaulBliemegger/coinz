@@ -13,10 +13,20 @@ can put a long total below the ring.
 
 ## Home dashboard
 
-The signed-in header centers Overview, Transactions, and Budget at desktop and
-phone widths. The Overview heading holds the Month and Trends switch.
-Transactions opens Ledger. Ledger, Imports, and Organise share a switch whose
-position stays consistent across the three views. The active tab names the workspace. Its actions wrap below the switch on phones. The shell
+The collapsible desktop sidebar links to Overview, Trends, Budget, Ledger,
+Categorise, Imports, Categories, Labels, Rules and Settings. On phones use
+Overview, Ledger, Categorise, Budget and More. The Categorise badge counts
+eligible entries across all history. Ledger shows a separate scoped count.
+Desktop puts the coinz mark and global Add transaction and Import CSV
+actions above the grouped links. Account controls and Settings sit at the end.
+The phone heading has a single inline + opening the two actions in a sheet.
+The inline placement keeps the Ledger and queue controls clear. More contains
+Settings and the account controls. Cancelling a global action keeps the
+originating view and queue choices.
+Use the sidebar or bottom bar to switch views. Keep the selected month
+between Overview, Trends and Budget. Each transaction and organisation page
+has its own visible heading. The active link follows the route and section,
+including direct links, Back and Forward. The shell
 remains visible during navigation, including Back and Forward, while the
 destination shows its loading state.
 
@@ -249,12 +259,12 @@ page after deletions. No all-results bulk deletion is offered: use
 
 ## API and acceptance evidence
 
-An import receipt can open Transactions with `import_batch=<UUID>`. The filter
+An import receipt can open Ledger or [Categorise](classification.md#categorise) with `import_batch=<UUID>`. The filter
 shows only live entries added by that owned batch and applies to both the list
 and its totals. Clear import filter returns to the other selected filters.
 
 - `GET /api/entries?start=YYYY-MM-DD&end=YYYY-MM-DD&q=…&page=1&page_size=25`
-  returns `{ entries, totals, page, page_size, pages }`. Dates/search are optional;
+  returns `{ entries, totals, unsorted_count, page, page_size, pages }`. Dates/search are optional;
   omitted dates mean all history. Page sizes are 1–100. Optional `sort` accepts
   `newest` (default), `oldest`, or `highest`. `totals` contains cents
   strings `income_cents`, `spending_cents`, `net_cents`, and `transaction_count`.

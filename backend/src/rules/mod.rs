@@ -1,6 +1,7 @@
 pub mod history;
 pub mod history_suggestions;
 mod matching;
+pub mod queue;
 pub use matching::Operator;
 
 use crate::{

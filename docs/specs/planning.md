@@ -53,7 +53,8 @@ wholly beyond that cutoff have no recorded-expense link.
 
 ## Editing, copying and category lifecycle
 
-Budget opens the selected month's saved plan in this order: Expected income,
+A saved allocation summary precedes the editors, including for an empty month.
+The editors follow in this order: Expected income,
 Set aside for savings, then category targets and their recorded comparisons.
 Edit income activates income names, amounts, completion flags and receipt links.
 Add income also opens the first row directly and focuses its name. Savings and targets open independently. All sections
@@ -61,10 +62,10 @@ contribute to one monthly draft and share Save plan and Cancel. Activating anoth
 section preserves edits already made in the first. Returning to a retained draft
 opens all three editors.
 
-The comparison below the editors shows expected income minus category targets minus the savings
+The summary above the editors shows expected income minus category targets minus the savings
 reservation as Left to allocate. A negative result reads More allocated than
-expected income. These figures describe saved planning assumptions. The section
-also shows income After recorded spending and savings, and Including income still
+expected income. These figures describe saved planning assumptions. The recorded comparison below the editors
+shows income After recorded spending and savings, and Including income still
 expected, with the recorded-through date and component amounts visible. These
 figures use the existing spending-room calculations. Category rows retain the
 saved target differences while a draft is dirty. Overview and Trends own the

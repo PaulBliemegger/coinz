@@ -1,3 +1,4 @@
+import { navigate, transactionAction } from './navigation';
 import { expect, test } from '@playwright/test';
 
 test('review and reverse both legs without hiding a gross change', async ({ page }, info) => {
@@ -35,8 +36,7 @@ test('review and reverse both legs without hiding a gross change', async ({ page
     await expect(page.locator('.entry-row')).toHaveCount(2);
     await expect(all).not.toBeChecked();
   }
-  await page.getByRole('link', { name: 'Organise', exact: true }).click();
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await navigate(page, 'Rules');
   await page.getByRole('button', { name: '+ New rule', exact: true }).click();
   const editor = page.getByRole('region', { name: 'New rule', exact: true });
   await editor.getByLabel('Rule name', { exact: true }).fill('Owned space');
@@ -66,7 +66,7 @@ test('review and reverse both legs without hiding a gross change', async ({ page
     },
   });
   expect(profile.ok()).toBeTruthy();
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   const review = page.getByRole('region', { name: 'Import CSV', exact: true });
   await review.getByLabel('CSV file').setInputFiles({
     name: 'second.csv',
@@ -88,7 +88,7 @@ test('review and reverse both legs without hiding a gross change', async ({ page
   await page.goto('/entries?all=true');
   await expect(page.getByTestId('spending')).toHaveText('€150.00');
   await expect(page.locator('.entry-row').filter({ hasText: 'Internal transfer' })).toHaveCount(3);
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   await review.getByLabel('CSV file').setInputFiles({
     name: 'overlap.csv',
     mimeType: 'text/csv',

@@ -185,13 +185,16 @@ a short name form inside the source disclosure. Creating any of these items
 makes it available immediately and selects it in the draft. Discarding the draft
 leaves the new item available for future transactions.
 
-On Overview (Month) and Ledger, **Shift+F2** opens Add transaction. The button
-shows the shortcut on wide screens. Some keyboards also need Fn. Ignore repeats,
+On Overview (Month) and Ledger, **+** opens Add transaction, including
+Shift-produced plus and keypad plus. Shift+F2 remains an alias. Ignore zoom,
+repeats,
 composition, editable controls, open dialogs, the user menu and the import workspace.
 Focus starts on Amount. Tab moves to Description, kind, calendar date, optional
 suggestions, classification and source. Enter in a text field saves the entry.
-Save closes and returns keyboard focus to Add transaction. Edit retains its
-heading focus and Save changes action.
+Save closes and returns keyboard focus to Add transaction. Edit announces the entry
+and selects Amount. Ctrl/Cmd+Enter in either editor requests the normal
+validated save once. Escape dismisses an inner picker before the editor’s
+dirty-draft safeguards apply. Add and Save show platform keyboard hints.
 
 **Save and add another** announces a confirmed save, keeps the selected date as
 the new clean baseline and focuses Amount. Reset to a blank expense with no
@@ -353,8 +356,9 @@ alongside manual entry.
 
 ## Appearance and user menu
 
-Clicking the username opens a native disclosure containing Appearance, Settings,
-and Log out. Escape and outside pointer interaction close it. Settings opens the
+Clicking the username opens a native disclosure containing Appearance and
+Log out. On phones the account disclosure is in More. Escape and outside pointer
+interaction close it. The separate Settings action opens the
 sidebar with selection visibility and the implemented
 [data portability controls](data-portability.md).
 

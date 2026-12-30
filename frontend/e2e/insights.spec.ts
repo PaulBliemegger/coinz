@@ -240,10 +240,9 @@ test('monthly category spending links to its records, including archived and unc
   await expect(
     page.getByRole('heading', { name: 'Follow the patterns.', exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Trends', exact: true })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(
+    page.locator('nav[aria-label="Main navigation"] a[aria-label="Trends"]'),
+  ).toHaveAttribute('aria-current', 'page');
   await expect(panel).toHaveCount(0);
   await page.getByRole('link', { name: 'Overview', exact: true }).click();
   await chooseMonth(page, '2026', 'November');
@@ -253,7 +252,10 @@ test('monthly category spending links to its records, including archived and unc
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('button', { name: /^Categories/ }).click();
   await expect(page.getByLabel('Uncategorized', { exact: true })).toBeChecked();
-  await page.getByRole('link', { name: 'Overview', exact: true }).click();
+  // The open filter must never cover the bottom bar. Navigate without dismissing it.
+  const overviewLink = page.getByRole('link', { name: 'Overview', exact: true });
+  if (info.project.name === 'phone') await overviewLink.tap();
+  else await overviewLink.click();
   await chooseMonth(page, '2025', 'January');
   await expect(panel).toContainText('No spending recorded for January 2025 yet.');
   await expect(panel.getByRole('link')).toHaveCount(0);
@@ -305,7 +307,7 @@ test('monthly category spending links to its records, including archived and unc
   await page.emulateMedia({ colorScheme: 'dark' });
   const annualBudget = performance.getByRole('region', { name: 'Annual budget comparison table' });
   const paper = await page
-    .locator('.topbar')
+    .locator('nav[aria-label="Main navigation"]')
     .evaluate((node) => getComputedStyle(node).backgroundColor);
   await expect(annualBudget).toHaveCSS('background-color', paper);
   await expect(annualBudget.getByRole('columnheader', { name: 'Month', exact: true })).toHaveCSS(

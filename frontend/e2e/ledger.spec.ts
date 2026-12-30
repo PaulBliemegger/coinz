@@ -1,3 +1,10 @@
+import {
+  navigate,
+  transactionAction,
+  transactionTrigger,
+  openAccount,
+  openSettings,
+} from './navigation';
 import { revisionHeaders } from './revisions.ts';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 
@@ -34,7 +41,7 @@ async function add(
   date: string,
   kind = 'Expense',
 ) {
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  await transactionAction(page, 'Add transaction');
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   await dialog.getByRole('radio', { name: kind, exact: true }).check();
   await dialog.getByLabel('Amount').fill(amount);
@@ -74,7 +81,7 @@ async function reviewExample(dialog: Locator) {
 }
 
 async function importFile(page: Page, name: string, csv: string, sourceName: string) {
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   const dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByText('Optional source', { exact: true }).click();
   await dialog.getByRole('button', { name: '+ New source', exact: true }).click();
@@ -123,7 +130,7 @@ test('navigation keeps the signed-in shell mounted while destination data loads'
   let releaseEntries!: () => void;
   const entriesReady = new Promise<void>((resolve) => (releaseEntries = resolve));
   await page.route(
-    '**/api/entries?**',
+    '**/api/entries?page=**',
     async (route) => {
       await entriesReady;
       await route.continue();
@@ -131,14 +138,11 @@ test('navigation keeps the signed-in shell mounted while destination data loads'
     { times: 1 },
   );
   try {
-    await nav.getByRole('link', { name: 'Transactions' }).click();
+    await nav.getByRole('link', { name: 'Ledger' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Finding the paper trail' }),
     ).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Transactions' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(nav.getByRole('link', { name: 'Ledger' })).toHaveAttribute('aria-current', 'page');
     expect(await originalNav.evaluate((element) => element.isConnected)).toBe(true);
     await page.screenshot({ path: info.outputPath('navigation-loading.png') });
   } finally {
@@ -247,7 +251,7 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   const editor = page.getByRole('dialog', { name: 'Edit transaction', exact: true });
   await lunch.click();
   await expect(editor).toHaveAccessibleDescription('A very precise lunch');
-  await expect(editor.getByRole('heading', { name: 'Edit transaction' })).toBeFocused();
+  await expect(editor.getByLabel('Amount (€)', { exact: true })).toBeFocused();
   // Opening the modal makes the ledger inert, so inspect its position directly.
   const row = page.locator('.entry-row').filter({ hasText: 'Salary' });
   expect(
@@ -302,7 +306,7 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await expect(deleteBin).toBeFocused();
   await expect(page.getByText('2 selected', { exact: true })).toBeVisible();
   const currentTab = page
-    .getByRole('navigation', { name: 'Transaction views' })
+    .getByRole('navigation', { name: 'Main navigation' })
     .locator('a[aria-current=page]');
   await expect(currentTab).toHaveText('Ledger');
   await page.getByLabel('Search descriptions').fill('lunch');
@@ -315,9 +319,9 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await expect(page.getByText(/Try another search or a wider date range/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('empty-search.png') });
   await page.getByLabel('From', { exact: true }).fill('01.11.2026');
-  await page.locator('.user-menu > summary').click();
+  await openAccount(page);
   await page.getByLabel('Appearance', { exact: true }).selectOption('dark');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await page.getByLabel('Always show selection controls').check();
   await page.getByRole('button', { name: 'Close settings', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-appearance', 'dark');
@@ -333,7 +337,7 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await singleConfirmation.getByRole('button', { name: 'Delete 1 entry', exact: true }).click();
   await expect(page.getByTestId('spending')).toHaveText('€0.00');
   await expect(page.getByRole('heading', { name: 'Entries workspace', exact: true })).toBeFocused();
-  await page.locator('.user-menu > summary').click();
+  await openAccount(page);
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
@@ -489,9 +493,9 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Imports', exact: true }).click();
+  await navigate(page, 'Imports');
   await page.getByRole('button', { name: `Review ${filename}`, exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove 30 entries', exact: true })).toBeVisible();
   await expect(
@@ -549,7 +553,7 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
     page.getByRole('status').filter({ hasText: /^1 imported entry removed\./ }),
   ).toBeVisible();
   // Deletion releases all evidence so the file can be imported again.
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByText('Optional source', { exact: true }).click();
   await dialog.getByLabel('Import source').selectOption({ label: `History ${info.project.name}` });
@@ -567,7 +571,7 @@ test('CSV subset, repeat preview, history removal and protected edits across pag
   await dialog.getByRole('checkbox', { name: 'Include Demo purchase 00', exact: true }).check();
   await dialog.getByRole('button', { name: 'Import 1 transaction', exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByText('Optional source', { exact: true }).click();
   await dialog.getByLabel('Import source').selectOption({ label: `History ${info.project.name}` });
@@ -715,9 +719,9 @@ test('overlapping imports retain one creator and disclose cross-import removals'
   }
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
-  await page.getByRole('link', { name: 'Imports', exact: true }).click();
+  await navigate(page, 'Imports');
   await page.getByRole('button', { name: `Review ${first}`, exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove 2 entries', exact: true })).toBeEnabled();
   await expect(
@@ -739,7 +743,10 @@ test('overlapping imports retain one creator and disclose cross-import removals'
   await expect(page.getByRole('list', { name: 'Entries included in removal' })).toContainText(
     'Later addition',
   );
-  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Ledger', exact: true })
+    .click();
   if (page.viewportSize()!.width <= 760)
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await page.getByRole('radio', { name: 'Custom', exact: true }).check();
@@ -750,7 +757,7 @@ test('overlapping imports retain one creator and disclose cross-import removals'
 for (const view of ['dashboard', 'insights', 'entries', 'imports']) {
   test(`${view} returns to login after logout in another tab`, async ({ page }, info) => {
     await login(page, `${info.project.name}-user`);
-    if (view === 'insights') await page.getByRole('link', { name: 'Trends', exact: true }).click();
+    if (view === 'insights') await navigate(page, 'Trends');
     if (view === 'entries') await page.getByRole('link', { name: 'View all' }).click();
     if (view === 'imports')
       await page.route(
@@ -759,8 +766,11 @@ for (const view of ['dashboard', 'insights', 'entries', 'imports']) {
         { times: 1 },
       );
     if (view === 'imports') {
-      await page.getByRole('link', { name: 'Transactions', exact: true }).click();
-      await page.getByRole('link', { name: 'Imports', exact: true }).click();
+      await page
+        .getByRole('navigation', { name: 'Main navigation' })
+        .getByRole('link', { name: 'Ledger', exact: true })
+        .click();
+      await navigate(page, 'Imports');
     }
     if (view !== 'imports')
       await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
@@ -804,7 +814,7 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
 }, info) => {
   await login(page, `${info.project.name}-user`);
   await clean(page);
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   let dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByText('Optional source', { exact: true }).click();
   await dialog.getByRole('button', { name: '+ New source', exact: true }).click();
@@ -889,7 +899,7 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await page.screenshot({ path: info.outputPath('profile-review-dark.png'), fullPage: true });
   await dialog.getByRole('button', { name: 'Import 2 transactions', exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByText('Optional source', { exact: true }).click();
   await dialog.getByLabel('Import source', { exact: true }).selectOption({ label: source });
@@ -905,7 +915,7 @@ test('guided profile mapping, draft descriptions, reuse and original evidence', 
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(dialog).not.toBeVisible();
 
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   dialog = page.getByRole('region', { name: 'Import CSV' });
   await dialog.getByLabel('CSV file').setInputFiles({
     ...upload,
@@ -932,36 +942,22 @@ test('Imports manages profile column names without uploading or changing history
   await clean(page);
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Transactions' })
+    .getByRole('link', { name: 'Ledger' })
     .click();
-  const views = page.getByRole('navigation', { name: 'Transaction views' });
-  const switchPosition = await views.boundingBox();
-  const importAction = page.getByRole('button', { name: 'Import CSV', exact: true });
-  const actionPosition = await importAction.boundingBox();
-  const heading = page.getByRole('heading', { name: 'Ledger', exact: true });
-  const titlePosition = await heading.boundingBox();
-  expect(switchPosition).not.toBeNull();
-  expect(titlePosition).not.toBeNull();
-  if (info.project.name === 'desktop') {
-    expect(switchPosition!.x).toBeGreaterThan(titlePosition!.x + titlePosition!.width);
-    expect(switchPosition!.y).toBeLessThan(titlePosition!.y + titlePosition!.height);
-    expect(switchPosition!.y + switchPosition!.height).toBeGreaterThan(titlePosition!.y);
-  } else {
-    expect(switchPosition!.y).toBeLessThan(110);
-    expect(actionPosition!.y).toBeGreaterThanOrEqual(switchPosition!.y + switchPosition!.height);
-  }
-  await expect(views.getByRole('link', { name: 'Ledger', exact: true })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
-  await views.getByRole('link', { name: 'Imports', exact: true }).click();
-  await expect(views.getByRole('link', { name: 'Imports', exact: true })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
-  expect(await views.boundingBox()).toEqual(switchPosition);
-  expect(await importAction.boundingBox()).toEqual(actionPosition);
-  await expect(page.getByRole('button', { name: 'Add transaction', exact: true })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  const before = await nav.boundingBox();
+  await expect(page.getByRole('heading', { name: 'Ledger', exact: true })).toBeVisible();
+  await expect(transactionTrigger(page, 'Import CSV')).toBeVisible();
+  await navigate(page, 'Imports');
+  await expect(page.getByRole('heading', { name: 'Imports', exact: true })).toBeVisible();
+  if (info.project.name === 'phone')
+    await expect(nav.getByRole('button', { name: 'More' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  expect(await nav.boundingBox()).toEqual(before);
+  await expect(transactionTrigger(page, 'Import CSV')).toBeVisible();
+  await expect(transactionTrigger(page, 'Add transaction')).toBeVisible();
   const profiles = page.getByRole('region', { name: 'Import profiles' });
   await expect(
     profiles.getByRole('button', { name: 'Reload profiles', exact: true }),
@@ -1022,7 +1018,7 @@ test('Imports manages profile column names without uploading or changing history
   expect(updated.layout.description_extra).toEqual(['Booking detail', 'Counterparty']);
   expect(await (await page.request.get('/api/imports/history')).json()).toEqual(historyBefore);
   expect((await (await page.request.get('/api/entries')).json()).entries).toHaveLength(0);
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   const dialog = page.getByRole('region', { name: 'Import CSV' });
   await expect(dialog.getByLabel('Import profile', { exact: true })).toBeEnabled();
   await dialog
@@ -1042,7 +1038,7 @@ test('Imports manages profile column names without uploading or changing history
   await remove.click();
   await expect(remove).toHaveCount(0);
   await expect(profiles.getByRole('status')).toContainText('Profile deleted');
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   await expect(dialog.getByLabel('Import profile', { exact: true })).toBeEnabled();
   await expect(dialog.getByRole('option', { name: `${name} updated`, exact: true })).toHaveCount(0);
 });
@@ -1352,7 +1348,7 @@ test('import confirmation leads to protected removal and a fresh import', async 
   expect((await entries()).map(({ id }) => id).sort()).toEqual([edited.id, manual.id].sort());
 
   async function uploadAgain() {
-    await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+    await transactionAction(page, 'Import CSV');
     await expect(workspace.getByLabel('CSV file')).toHaveValue('');
     await expect(workspace.getByLabel('Import profile')).toHaveValue('');
     await workspace.getByText('Optional source', { exact: true }).click();
@@ -1403,7 +1399,7 @@ test('a later partial refund produces negative spending without percentage share
 }, info) => {
   await login(page, info.project.name + '-refund');
   await add(page, 'Returned winter coat', '80', '2001-01-05');
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  await transactionAction(page, 'Add transaction');
   const dialog = page.getByRole('dialog', { name: 'Add a transaction' });
   await dialog.getByRole('radio', { name: 'Income' }).check();
   await dialog.getByLabel('Amount').fill('12.34');
@@ -1484,7 +1480,8 @@ test('a stale editor keeps the draft after another tab corrects the amount', asy
     data: { field: 'amount', kind: 'expense', value: '25' },
   });
   expect(edit.ok()).toBeTruthy();
-  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await page.keyboard.press('Control+Enter');
+  await expect(dialog.getByRole('alert')).toBeFocused();
   await expect(dialog.getByRole('alert')).toContainText('reload the ledger');
   await expect(amount).toHaveValue('22');
 });

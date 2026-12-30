@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modifier } from '#lib/keyboard.ts';
   import { copy } from '#lib/voice.ts';
   import { symbol } from '#lib/regional.ts';
   import DateField from '#lib/components/DateField.svelte';
@@ -69,7 +70,9 @@
   let draft = $state({ ...initial, labels: [...initial.labels] });
   let sourceOpen = $state(Boolean(initial.source));
   let dialog: HTMLDialogElement;
-  let heading: HTMLHeadingElement;
+  let form: HTMLFormElement;
+  let classification = $state<ReturnType<typeof ClassificationEditor>>();
+  let refund = $state<ReturnType<typeof RefundPicker>>();
   let resumeTarget: HTMLElement | null;
   let closeButton: HTMLButtonElement;
   let keepEditing = $state<HTMLButtonElement>();
@@ -171,8 +174,8 @@
 
   onMount(() => {
     dialog.showModal();
-    if (entry) heading.focus();
-    else amountInputElement.focus();
+    amountInputElement.focus();
+    if (entry) amountInputElement.select();
   });
 
   beforeNavigate(({ cancel, willUnload }) => {
@@ -247,6 +250,28 @@
       await tick();
       creatorInput?.focus();
     }
+  }
+
+  function editorShortcut(event: KeyboardEvent) {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.getModifierState('AltGraph')
+    )
+      return;
+    if (
+      event.key !== 'Enter' ||
+      !(event.ctrlKey || event.metaKey) ||
+      event.altKey ||
+      event.shiftKey
+    )
+      return;
+    // Capture before an inner search or button can create or select an item.
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat && !confirming && !saving && !creatingSource && !classificationBusy)
+      form.requestSubmit();
   }
 
   function submissionKey() {
@@ -347,15 +372,22 @@
   bind:this={dialog}
   aria-labelledby="transaction-title"
   aria-describedby={entry ? 'editing-transaction' : undefined}
+  onkeydowncapture={editorShortcut}
   oncancel={(event) => {
     event.preventDefault();
+    if (
+      !confirming &&
+      !creatingSource &&
+      (classification?.dismissPicker() || refund?.dismissPicker())
+    )
+      return;
     void requestClose();
   }}
 >
-  <form onsubmit={save}>
+  <form bind:this={form} onsubmit={save}>
     <div class="dialog-heading">
       <div>
-        <h2 id="transaction-title" bind:this={heading} tabindex="-1">
+        <h2 id="transaction-title">
           {entry ? 'Edit transaction' : 'Add a transaction'}
         </h2>
         {#if entry}<p id="editing-transaction" class="muted">{entry.description}</p>{/if}
@@ -441,6 +473,7 @@
       {#key recordedCount}
         {#if draft.kind === 'income' && !draft.transfer}
           <RefundPicker
+            bind:this={refund}
             {entry}
             date={draft.date}
             selected={draft.purchase}
@@ -450,6 +483,7 @@
         {/if}
         {#key draft.purchase}
           <ClassificationEditor
+            bind:this={classification}
             categoryLocked={!!draft.purchase || !!entry?.purchase_id}
             categoryFallback={draft.purchase
               ? 'Purchase category'
@@ -568,9 +602,13 @@
       {#if error}<p class="error" role="alert" tabindex="-1" bind:this={formError}>{error}</p>{/if}
       <button
         class="button primary full"
+        aria-keyshortcuts="Control+Enter Meta+Enter"
         disabled={(entry && !dirty) || saving || creatingSource || classificationBusy}
       >
         {saving ? 'Saving…' : entry ? 'Save changes' : uncertain ? 'Retry save' : 'Save'}
+        {#if !saving && !creatingSource && !classificationBusy}
+          <kbd aria-hidden="true">{modifier}+Enter</kbd>
+        {/if}
       </button>
       {#if !entry}
         <button

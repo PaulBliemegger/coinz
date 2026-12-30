@@ -116,11 +116,13 @@ control or the pencil on Market Hall. Resize the window to compare the
 desktop panel and phone sheet. The reference starts with one selected example
 transaction and shows the three-coin mark at 16 and 32 pixels.
 
-The app uses one centered global navigation bar. Month and Trends switch within
-the Overview heading. Ledger keeps a direct Import CSV action beside Add
-transaction in a toolbar shared by Ledger, Imports, and Organise. The switch
-and actions sit to the right of the heading on desktop. On phones the current
-tab names the view. Imports shows history first with a shortcut to profiles.
+Use one collapsible desktop sidebar. Group Overview, Trends and Budget above
+Transactions (Ledger, Categorise, Imports) and Organise (Categories, Labels,
+Rules). Keep Settings separate at the bottom. Dividers and individual icons
+preserve grouping in the collapsed rail. The phone bottom bar exposes the
+four frequent destinations and More opens the rest above the bar. Keep
+content and keyboard focus clear of the bar. Import CSV and Add transaction
+remain beside or below the page heading. Imports shows history first with a shortcut to profiles.
 Keep mapping samples beside their fields and the scrollable header table
 available. Organise opens creation forms on demand. Ledger shows bulk actions
 after selection. First, Last, Previous and Next navigate results. Sort sits
@@ -141,12 +143,12 @@ effects.
 
 ## Transactions on phones
 
-The selected Ledger, Imports or Organise tab supplies the visible title. Keep search,
+Give each destination a visible heading, including the three Organise pages. Keep search,
 period, sort, matching count and all-page figures above the list. At 760px and below
 use an inline Filters disclosure so date controls and classification pickers share
 one focus sequence. Applied chips remain outside the collapsed controls. Keep the
 pencil and selection targets 44px and align signed amounts on the right.
 
 Give Expected income, Set aside for savings and Category targets equal headings
-and surfaces. Open each editor independently. Group the saved comparisons below
-the draft with a visible cutoff and separate the amount still expected.
+and surfaces. Open each editor independently. Keep the saved allocation above
+the draft. Group recorded comparisons below it with a visible cutoff and separate pending income.

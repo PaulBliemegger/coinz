@@ -121,6 +121,7 @@ pub async fn app(
             get(rules::history::preview_apply),
         )
         .route("/rules/{id}/apply", post(rules::history::apply))
+        .route("/transactions/categorise", post(classification::categorise))
         .route("/transactions/classify", post(classification::assign))
         .route("/summary", get(ledger::summary))
         .route("/entries", get(reports::entries))

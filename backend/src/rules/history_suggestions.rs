@@ -58,7 +58,7 @@ pub async fn list(
     Ok(Json(suggestions))
 }
 
-fn meaningful(word: &str) -> bool {
+pub(super) fn meaningful(word: &str) -> bool {
     word.chars().filter(|ch| ch.is_alphabetic()).count() >= 2
         && !matches!(
             word,

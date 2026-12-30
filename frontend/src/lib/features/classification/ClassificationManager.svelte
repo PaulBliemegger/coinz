@@ -3,6 +3,8 @@
   import { tick } from 'svelte';
   import { api, ApiError, type Source } from '#lib/api.ts';
   import RulesManager from '#lib/features/rules/RulesManager.svelte';
+  import CategoryActions from './CategoryActions.svelte';
+  import { untrack } from 'svelte';
   import LabelChip from './LabelChip.svelte';
   import StarterChoices from './StarterChoices.svelte';
   import {
@@ -13,12 +15,14 @@
     type ClassificationKind,
   } from './types.ts';
   let {
+    section,
     catalog,
     sources,
     onchanged,
     oncatalogchanged,
     onunauthorized = () => {},
   }: {
+    section: ClassificationKind | 'rules';
     catalog: ClassificationCatalog;
     sources: Source[];
     onchanged: (notice: string) => Promise<void>;
@@ -36,6 +40,8 @@
     budget_month_count: number;
     token: string;
   } | null>(null);
+  let search = $state('');
+  const query = $derived(search.trim().toLowerCase());
   let includeArchived = $state(false);
   let nameInput = $state<HTMLInputElement>();
   let name = $state('');
@@ -48,9 +54,10 @@
   let labelDefaults = $state<string[]>([]);
   const items = $derived(
     (kind === 'category' ? catalog.categories : catalog.labels).filter(
-      (i) => includeArchived || !i.archived,
+      (i) => (includeArchived || !i.archived) && i.name.toLowerCase().includes(query),
     ),
   );
+  const showFallback = $derived(kind === 'category' && 'uncategorized'.includes(query));
   function reset() {
     deletion = null;
     creating = false;
@@ -59,6 +66,10 @@
     color = 'sage';
     error = '';
   }
+  $effect(() => {
+    const view = section;
+    untrack(() => chooseView(view));
+  });
   function chooseView(view: ClassificationKind | 'rules') {
     if (view === (showRules ? 'rules' : kind)) return;
     showDefaults = false;
@@ -180,32 +191,6 @@
 
 <section aria-label="Classification management">
   <div class="organize-toolbar">
-    <div class="view-switch" role="group" aria-label="Manage classification">
-      <button
-        type="button"
-        aria-pressed={!showRules && kind === 'category'}
-        disabled={busy}
-        onclick={() => chooseView('category')}
-      >
-        Categories
-      </button>
-      <button
-        type="button"
-        aria-pressed={!showRules && kind === 'label'}
-        disabled={busy}
-        onclick={() => chooseView('label')}
-      >
-        Labels
-      </button>
-      <button
-        type="button"
-        aria-pressed={showRules}
-        disabled={busy}
-        onclick={() => chooseView('rules')}
-      >
-        Rules
-      </button>
-    </div>
     <button
       type="button"
       class="button quiet"
@@ -289,15 +274,36 @@
               disabled={busy}
             />
           </label>
-          {#if kind === 'label'}<label>
-              <span id={`${formId}-colour`}>Colour</span><select
-                aria-labelledby={`${formId}-colour`}
-                bind:value={color}
-                disabled={busy}
-              >
-                {#each labelColors as c (c)}<option value={c}>{c}</option>{/each}
-              </select>
-            </label>{/if}
+          {#if kind === 'label'}
+            <fieldset class="swatches" disabled={busy}>
+              <legend>Colour</legend>
+              <div class="swatch-grid">
+                {#each labelColors as c (c)}
+                  {@const existing = catalog.labels
+                    .filter((item) => item.color === c && !item.archived)
+                    .map((item) => item.name)}
+                  <label class="swatch" data-color={c}>
+                    <span>
+                      <input
+                        type="radio"
+                        name="label-colour"
+                        aria-label={c}
+                        value={c}
+                        bind:group={color}
+                      />
+                      {c}
+                    </span>
+                    {#if existing.length}<small>{existing.join(', ')}</small>{/if}
+                  </label>
+                {/each}
+              </div>
+              <p>
+                Preview <span class="label-chip" data-color={color}>
+                  {name.trim() || 'New label'}
+                </span>
+              </p>
+            </fieldset>
+          {/if}
           <button class="button primary" disabled={busy}>
             {editId ? 'Save changes' : `Create ${kind}`}
           </button>
@@ -307,30 +313,43 @@
       <label class="setup-choice">
         <input type="checkbox" bind:checked={includeArchived} />Include archived
       </label>
+      <div class="library-search">
+        <input
+          type="search"
+          aria-label={kind === 'category' ? 'Search categories' : 'Search labels'}
+          placeholder={kind === 'category' ? 'Search categories' : 'Search labels'}
+          bind:value={search}
+        />
+        {#if search}<button class="button quiet" onclick={() => (search = '')}>
+            Clear search
+          </button>{/if}
+      </div>
       <ul class="classification-library">
-        {#if kind === 'category'}<li>
+        {#if showFallback}<li>
             <span>Uncategorized <span class="muted">· Built-in fallback</span></span>
           </li>{/if}
         {#each items as item (item.id)}
           <li class:editing={editId === item.id}>
-            <div>
-              {#if kind === 'label'}<LabelChip {item} />{:else}<span>
-                  {item.name}
-                </span>{/if}{#if item.archived}<span class="muted"> · Archived</span>{/if}
-            </div>
-            <div class="classification-actions">
-              <button class="button quiet" disabled={busy} onclick={() => edit(item)}>
-                Edit <span class="sr-only">{item.name}</span>
-              </button><button class="button quiet" disabled={busy} onclick={() => archive(item)}>
-                {item.archived ? 'Restore' : 'Archive'}<span class="sr-only"> {item.name}</span>
-              </button><button
-                class="button quiet"
-                disabled={busy}
-                onclick={() => previewDeletion(item)}
-              >
-                Delete<span class="sr-only"> {item.name}</span>
-              </button>
-            </div>
+            {#if kind === 'category'}
+              <CategoryActions {item} {busy} {edit} {archive} {previewDeletion} />
+            {:else}
+              <div>
+                <LabelChip {item} />{#if item.archived}<span class="muted"> · Archived</span>{/if}
+              </div>
+              <div class="classification-actions">
+                <button class="button quiet" disabled={busy} onclick={() => edit(item)}>
+                  Edit <span class="sr-only">{item.name}</span>
+                </button><button class="button quiet" disabled={busy} onclick={() => archive(item)}>
+                  {item.archived ? 'Restore' : 'Archive'}<span class="sr-only"> {item.name}</span>
+                </button><button
+                  class="button quiet"
+                  disabled={busy}
+                  onclick={() => previewDeletion(item)}
+                >
+                  Delete<span class="sr-only"> {item.name}</span>
+                </button>
+              </div>
+            {/if}
             {#if deletion?.item.id === item.id}<div
                 class="classification-delete-preview"
                 role="alert"
@@ -356,9 +375,71 @@
           </li>
         {/each}
       </ul>
-      {#if !items.length}<p class="muted">
+      {#if query && !items.length && !showFallback}<p class="muted" role="status">
+          No matching {kind === 'category' ? 'categories' : 'labels'}.
+        </p>
+      {:else if !query && !items.length}<p class="muted">
           No {kind === 'category' ? 'custom categories' : 'labels'} yet. Create one above.
         </p>{/if}
     </section>
   {/if}
 </section>
+
+<style>
+  .library-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-block: 0.5rem;
+  }
+  .library-search input {
+    flex: 1;
+    min-width: 10rem;
+  }
+  .swatches {
+    flex-basis: 100%;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .swatches legend {
+    margin-bottom: 0.4rem;
+  }
+  .swatches p {
+    margin: 0.4rem 0;
+  }
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: 0.35rem;
+  }
+  .swatch {
+    padding: 0.35rem;
+    background: var(--label-fill);
+    color: var(--label-ink);
+    border: 2px solid transparent;
+    border-radius: 0.65rem;
+    cursor: pointer;
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+  .swatch:has(:checked) {
+    border-color: currentColor;
+  }
+  .swatch span {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    text-transform: capitalize;
+  }
+  .swatch input {
+    min-height: 1rem;
+    width: 1rem;
+    accent-color: var(--accent);
+  }
+  .swatch small {
+    display: block;
+  }
+</style>

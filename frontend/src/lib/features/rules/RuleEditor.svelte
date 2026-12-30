@@ -23,6 +23,7 @@
     initial = null,
     seed = null,
     historySuggestion = false,
+    requirePreview = false,
     oncatalogchanged,
     onsaved,
     onclose,
@@ -34,6 +35,7 @@
     initial?: LabelRule | null;
     seed?: RuleSeed | null;
     historySuggestion?: boolean;
+    requirePreview?: boolean;
     oncatalogchanged: () => Promise<void>;
     onsaved: () => Promise<void>;
     onclose: () => void;
@@ -75,6 +77,7 @@
   });
   const previewKey = $derived(JSON.stringify(definition));
   let shownKey = $state('');
+  const canSave = $derived(ready && (!requirePreview || (!!preview && shownKey === previewKey)));
   onMount(() => {
     name =
       initial?.name ??
@@ -117,7 +120,7 @@
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (locked || !ready) return;
+    if (locked || !canSave) return;
     pending = 'save';
     onbusy(true);
     error = '';
@@ -254,7 +257,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="rule-buttons">
       <button type="button" class="button" disabled={locked} onclick={onclose}>Cancel</button>
-      <button class="button primary" disabled={locked || !ready}>
+      <button class="button primary" disabled={locked || !canSave}>
         {pending === 'save' ? 'Saving…' : 'Save rule'}
       </button>
     </div>

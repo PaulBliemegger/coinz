@@ -1,3 +1,4 @@
+import { transactionAction } from './navigation';
 import { expect, test } from '@playwright/test';
 
 test('CSV import classifies suggested groups and offers editable rule drafts', async ({
@@ -39,8 +40,11 @@ test('CSV import classifies suggested groups and offers editable rule drafts', a
     await page.goto('/imports/new');
   } else {
     await page.reload();
-    await page.getByRole('link', { name: 'Transactions', exact: true }).click();
-    await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'Ledger', exact: true })
+      .click();
+    await transactionAction(page, 'Import CSV');
   }
   const upload = page.getByRole('region', { name: 'Import CSV', exact: true });
   await upload.getByLabel('CSV file').setInputFiles({
@@ -109,7 +113,7 @@ test('CSV import classifies suggested groups and offers editable rule drafts', a
   await expect(page.getByText('Showing entries added by this import.')).toBeVisible();
   await expect(page.getByText('5 matching', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  await transactionAction(page, 'Import CSV');
   await upload.getByLabel('CSV file').setInputFiles({
     name: 'rule-pattern-fixture.csv',
     mimeType: 'text/csv',

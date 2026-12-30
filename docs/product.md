@@ -16,8 +16,8 @@ future cost of a decision are directions for later development.
 - **Overview** shows recorded monthly activity, spending by category and plan
   comparisons. Trends adds annual views and spending splits. Reports link
   back to the underlying [ledger entries](specs/reporting.md).
-- **Transactions** combines manual entry and editing, a searchable Ledger,
-  Imports and Organise. Users can defer [setup](specs/onboarding.md), record
+- **Ledger** combines manual entry and editing with search, Imports and Organise.
+  **Categorise** offers Focus and reviewed List assignments. Users can defer [setup](specs/onboarding.md), record
   an expense without a source or category, and organise it later.
 - **Budget** supports [monthly plans](specs/planning.md), category targets,
   savings reservations, expected income, receipt matching and copying a plan.

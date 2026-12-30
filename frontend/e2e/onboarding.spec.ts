@@ -1,3 +1,4 @@
+import { transactionAction, transactionTrigger, openAccount, openSettings } from './navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const overview = (page: Page) => page.getByRole('heading', { name: 'The bigger picture.' });
@@ -14,8 +15,8 @@ async function continueToSettings(page: Page) {
   await expect(page.getByRole('heading', { name: 'Restore settings', exact: true })).toBeFocused();
 }
 
-async function logout(page: Page, username: string) {
-  await page.getByLabel(username, { exact: true }).click();
+async function logout(page: Page) {
+  await openAccount(page);
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
 }
@@ -32,10 +33,8 @@ test('setup defers to Overview, resumes at the next step, and applies selected s
   await continueToSettings(page);
   await page.getByRole('button', { name: 'Finish later', exact: true }).click();
   await expect(overview(page)).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Add transaction', exact: true }).first(),
-  ).toBeEnabled();
-  await logout(page, username);
+  await expect(transactionTrigger(page, 'Add transaction').first()).toBeEnabled();
+  await logout(page);
   await login(page, username);
   await expect(overview(page)).toBeVisible();
   await page.reload();
@@ -66,7 +65,7 @@ test('setup defers to Overview, resumes at the next step, and applies selected s
     'Groceries',
   ]);
   expect(catalog.labels.map((label: { name: string }) => label.name)).toEqual(['Essential']);
-  await logout(page, username);
+  await logout(page);
   await login(page, username);
   await expect(overview(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume setup', exact: true })).toHaveCount(0);
@@ -166,7 +165,7 @@ test('an existing populated account can finish immediately and retain its entrie
     await page.request.get('/api/entries?q=Existing%20synthetic%20purchase')
   ).json();
   expect(entries.entries).toHaveLength(1);
-  await logout(page, username);
+  await logout(page);
   await login(page, username);
   await expect(overview(page)).toBeVisible();
   await expect(
@@ -182,14 +181,13 @@ test('USD setup and European display persist independently', async ({ page }, in
   await expect(unit).toHaveValue('USD');
   await page.getByRole('button', { name: 'Finish later', exact: true }).click();
   async function settings() {
-    await page.getByLabel(username, { exact: true }).click();
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
   }
   await settings();
   await page.getByRole('combobox', { name: 'Number format', exact: true }).selectOption('1.234,56');
   await page.getByRole('combobox', { name: 'Date format', exact: true }).selectOption('DD/MM/YYYY');
   await page.reload();
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  await transactionAction(page, 'Add transaction');
   const form = page.getByRole('dialog', { name: 'Add a transaction' });
   await form.getByLabel('Amount ($)').fill('1234.56');
   await form.getByLabel('Description').fill('Synthetic regional entry');
@@ -219,7 +217,7 @@ test('large signed CHF figures stay together and marking a transfer clears spend
   await unit.selectOption('CHF');
   await expect(unit).toHaveValue('CHF');
   await page.getByRole('button', { name: 'Finish later' }).click();
-  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  await transactionAction(page, 'Add transaction');
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Amount (CHF)').fill('90071992547409.91');
   await dialog.getByLabel('Description').fill('Movement between accounts');
