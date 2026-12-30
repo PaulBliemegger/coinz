@@ -35,15 +35,20 @@
     field.focus();
   }
 
-  function choose(id: string) {
-    stage(id);
+  function cancel() {
     dialog.close();
+    restoreFocus();
+  }
+
+  function choose(id: string) {
+    dialog.close();
+    stage(id);
   }
   async function key(event: KeyboardEvent) {
     if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      dialog.close();
+      cancel();
     } else if (event.key === 'Enter' && matches[index]) {
       event.preventDefault();
       if (!event.repeat) choose(matches[index].id);
@@ -85,10 +90,17 @@
       </button>{/if}
   </div>
 {/if}
-<dialog bind:this={dialog} aria-label="Find label" onclose={restoreFocus}>
+<dialog
+  bind:this={dialog}
+  aria-label="Find label"
+  oncancel={(event) => {
+    event.preventDefault();
+    cancel();
+  }}
+>
   <div class="line">
     <h3>Find label</h3>
-    <button class="button quiet" onclick={() => dialog.close()}>Cancel</button>
+    <button class="button quiet" onclick={cancel}>Cancel</button>
   </div>
   <input
     type="search"

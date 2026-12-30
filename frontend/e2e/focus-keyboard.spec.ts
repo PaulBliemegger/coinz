@@ -133,6 +133,7 @@ test('Focus sorts 20 imported entries by keyboard, including correction, revisit
   await key('Enter');
   await at(2);
   await type('l');
+  await expect(categories).toHaveValue('l');
   await key('Backspace');
   await expect(categories).toBeFocused();
   await key('6');
