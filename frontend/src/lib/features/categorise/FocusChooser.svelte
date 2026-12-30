@@ -358,7 +358,10 @@
     </button>{/if}
 {/if}
 <dialog bind:this={help} aria-label="Focus shortcuts" onclose={focus}>
-  <h3>Focus shortcuts</h3>
+  <div class="line shortcut-heading">
+    <h3>Focus shortcuts</h3>
+    <button class="button" onclick={() => help.close()}>Close</button>
+  </div>
   <dl class="shortcut-list">
     <div>
       <dt><kbd>1–6</kbd></dt>
@@ -421,7 +424,6 @@
       <dd>Open shortcut help</dd>
     </div>
   </dl>
-  <button class="button" onclick={() => help.close()}>Close</button>
 </dialog>
 
 <style>
@@ -484,6 +486,10 @@
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 1rem;
+  }
+  .shortcut-heading,
+  .shortcut-heading h3 {
+    margin: 0;
   }
   .shortcut-list {
     display: grid;
