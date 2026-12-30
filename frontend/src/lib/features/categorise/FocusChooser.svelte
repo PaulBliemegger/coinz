@@ -202,6 +202,7 @@
 
 {#if categories.length}
   <div class="line">
+    {#if !category}<button class="button quiet" disabled={busy} onclick={skip}>Skip</button>{/if}
     <div class="view-switch" role="group" aria-label="Assignment mode">
       {#each [false, true] as value (value)}
         <button
@@ -246,8 +247,6 @@
     {#if category}
       <button class="button quiet" disabled={busy} onclick={back}>Back</button>
       <button class="button" disabled={busy} onclick={() => finish()}>Finish</button>
-    {:else}
-      <button class="button quiet" disabled={busy} onclick={skip}>Skip</button>
     {/if}
   </div>
   {#snippet hints()}
@@ -360,22 +359,68 @@
 {/if}
 <dialog bind:this={help} aria-label="Focus shortcuts" onclose={focus}>
   <h3>Focus shortcuts</h3>
-  <p>
-    Press 1–6 to choose a numbered option. Type to search, ↑ ↓ to move, Enter to choose and Escape
-    to clear.
-  </p>
-  <p>
-    Enter accepts a visible suggestion. → skips a category decision. In Category only, @ finds a
-    label first.
-  </p>
-  <p>
-    In Category + label, choose a category, then a label to save. Shift + number or the + button
-    toggles extra labels. 0 saves what’s staged. Backspace returns to categories.
-  </p>
-  <p>
-    Shift+Enter edits the entry. {modifier}+Enter saves the editor. {modifier}+Z outside search
-    undoes the last assignment. ? shows shortcuts.
-  </p>
+  <dl class="shortcut-list">
+    <div>
+      <dt><kbd>1–6</kbd></dt>
+      <dd>Choose a numbered option</dd>
+    </div>
+    <div>
+      <dt>Type a name</dt>
+      <dd>Search categories or labels</dd>
+    </div>
+    <div>
+      <dt><kbd>↑</kbd> <kbd>↓</kbd></dt>
+      <dd>Move between matches</dd>
+    </div>
+    <div>
+      <dt><kbd>Enter</kbd></dt>
+      <dd>Choose a match or accept a suggestion</dd>
+    </div>
+    <div>
+      <dt><kbd>Esc</kbd></dt>
+      <dd>Clear search or close help</dd>
+    </div>
+    <div>
+      <dt><kbd>→</kbd></dt>
+      <dd>Skip the entry in category selection</dd>
+    </div>
+    <div>
+      <dt><kbd>Tab</kbd> then <kbd>Enter</kbd></dt>
+      <dd>Activate Skip from the receipt, or Review skipped from the end of the pass</dd>
+    </div>
+    <div>
+      <dt><kbd>@</kbd></dt>
+      <dd>Find a label first in Category only</dd>
+    </div>
+    <div>
+      <dt><kbd>Shift</kbd> + <kbd>1–6</kbd></dt>
+      <dd>Toggle an extra label without saving</dd>
+    </div>
+    <div>
+      <dt><kbd>0</kbd></dt>
+      <dd>Save the category and staged labels</dd>
+    </div>
+    <div>
+      <dt><kbd>Backspace</kbd></dt>
+      <dd>Return from labels to categories</dd>
+    </div>
+    <div>
+      <dt><kbd>Shift</kbd> + <kbd>Enter</kbd></dt>
+      <dd>Edit the entry</dd>
+    </div>
+    <div>
+      <dt><kbd>{modifier}</kbd> + <kbd>Enter</kbd></dt>
+      <dd>Save in the transaction editor</dd>
+    </div>
+    <div>
+      <dt><kbd>{modifier}</kbd> + <kbd>Z</kbd></dt>
+      <dd>Undo the last assignment outside a text field</dd>
+    </div>
+    <div>
+      <dt><kbd>?</kbd></dt>
+      <dd>Open shortcut help</dd>
+    </div>
+  </dl>
   <button class="button" onclick={() => help.close()}>Close</button>
 </dialog>
 
@@ -434,11 +479,27 @@
     background: var(--soft);
   }
   dialog {
-    max-width: min(30rem, 94vw);
+    width: min(47rem, 94vw);
     color: var(--ink);
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 1rem;
+  }
+  .shortcut-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 0 1.25rem;
+  }
+  .shortcut-list div {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding-block: 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .shortcut-list dd {
+    margin: 0;
   }
   .shortcuts b {
     display: none;

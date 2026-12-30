@@ -91,7 +91,10 @@ test('Focus sorts 20 imported entries by keyboard, including correction, revisit
   await page.goto('/categorise?import_batch=' + (await batch.json()).batch_id);
   await at(0);
   await key('?');
-  await expect(page.getByRole('dialog', { name: /shortcuts/i })).toBeVisible();
+  const shortcuts = page.getByRole('dialog', { name: /shortcuts/i });
+  await expect(shortcuts).toBeVisible();
+  await expect(shortcuts.locator('kbd').filter({ hasText: /^Tab$/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('focus-shortcuts.png') });
   await key('Escape');
   await at(0);
   await expect(hints).toContainText(/skip/i);
@@ -132,6 +135,8 @@ test('Focus sorts 20 imported entries by keyboard, including correction, revisit
   await expect(categories).toBeFocused();
   await key('6');
   await at(3);
+  await key('Tab');
+  await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeFocused();
   await key('Tab');
   await key('Tab');
   await expect(page.getByRole('button', { name: 'Category + label', exact: true })).toBeFocused();
@@ -177,7 +182,9 @@ test('Focus sorts 20 imported entries by keyboard, including correction, revisit
   await key('Shift+1');
   await key('Backspace');
   await expect(categories).toBeVisible();
-  await key('ArrowRight');
+  await key('Tab');
+  await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeFocused();
+  await key('Enter');
   await at(4);
   const slots = ['Groceries', 'Transport', 'Eating out', 'Housing', 'Household', 'Leisure'];
   const expected = ['Groceries', 'Utility 2', 'Leisure', 'Transport'];

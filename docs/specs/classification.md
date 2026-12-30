@@ -281,7 +281,8 @@ The hint line follows the step and query. Touch layouts reveal hints on hardware
 keyboard use. Shortcuts leave menus, dialogs, composition and native controls alone.
 
 Right arrow in idle category selection skips for this visit without changing
-the count. Tab from the skipped screen to **Review skipped** and press Enter
+the count. From the receipt, Tab then Enter activates **Skip**. Tab from the
+skipped screen to **Review skipped** and press Enter
 to start another pass from the front. Hide the previous page while loading.
 
 Progress is scoped to this visit. Start with the outstanding count, grow
