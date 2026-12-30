@@ -221,7 +221,9 @@
       {/each}
     </div>
     <button class="button quiet shortcuts" aria-label="Shortcuts" onclick={() => help.showModal()}>
-      <span>Shortcuts</span><b aria-hidden="true">?</b>
+      <span class="help-icon" aria-hidden="true">?</span><span class="shortcut-label">
+        Shortcuts
+      </span>
     </button>
   </div>
   {#if twoStep}<strong role="status">
@@ -507,15 +509,24 @@
   .shortcut-list dd {
     margin: 0;
   }
-  .shortcuts b {
-    display: none;
+  .shortcuts {
+    gap: 0.4rem;
+  }
+  .help-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--soft);
+    color: var(--ink);
+    font-weight: 700;
+    line-height: 1;
   }
   @media (max-width: 500px) {
-    .shortcuts span {
+    .shortcut-label {
       display: none;
-    }
-    .shortcuts b {
-      display: inline;
     }
     .shortcuts {
       min-width: 44px;

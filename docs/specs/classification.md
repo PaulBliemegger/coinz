@@ -282,12 +282,15 @@ keyboard use. Shortcuts leave menus, dialogs, composition and native controls al
 
 Right arrow in idle category selection skips for this visit without changing
 the count. From the receipt, Tab then Enter activates **Skip**. Tab from the
-skipped screen to **Review skipped** and press Enter
-to start another pass from the front. Hide the previous page while loading.
+skipped screen to **Review skipped** and press Enter to start another pass
+from the front. The same action is available near the progress bar after a
+skip. It clears the current draft and restarts from the first outstanding entry.
 
 Progress is scoped to this visit. Start with the outstanding count, grow
 the total if more entries become eligible, and show completed as total
-minus remaining. Skip leaves progress unchanged. Undo reduces completed.
+minus remaining. Focus shows the current position within this visit's queue.
+Skipping advances that position without increasing the completed count.
+Undo reduces completed.
 Changing scope starts a new basis. No financial or reward value is implied.
 
 **Category only** immediately saves a category. Optionally select a coloured

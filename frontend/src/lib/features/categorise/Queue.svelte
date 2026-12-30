@@ -83,6 +83,7 @@
     queue?.querySelector<HTMLElement>('.receipt, .end, [role="alert"]')?.focus();
   }
   let list = $state(false);
+  const pageSize = 100;
   let pageNumber = $state(1);
   let pages = $state(1);
   let rows = $state<Transaction[]>([]);
@@ -132,6 +133,11 @@
   let undoLabels = $state<string[]>([]);
   let undoPage = $state(1);
   let remaining = $state<number>();
+  const position = $derived(
+    current && remaining !== undefined
+      ? total - remaining + (pageNumber - 1) * pageSize + rows.indexOf(current) + 1
+      : undefined,
+  );
   let undo = $state<Transaction[]>([]);
   let busy = $state(false);
   let error = $state('');
@@ -176,7 +182,7 @@
       const params = new SvelteURLSearchParams(query);
       params.set('unsorted', 'true');
       params.set('evidence', 'true');
-      params.set('page_size', '100');
+      params.set('page_size', String(pageSize));
       let fallback: EntriesPage | undefined;
       for (let page = start; ; page++) {
         params.set('page', String(page));
@@ -242,6 +248,12 @@
     if (!current) void load().then(focusReceipt);
     else void focusReceipt();
   }
+  function reviewSkipped() {
+    // Clear the visible entry before restarting at the first page.
+    rows = [];
+    skipped = [];
+    void load().then(focusReceipt);
+  }
   async function save(
     entries: Transaction[],
     category: string | null,
@@ -272,6 +284,7 @@
           },
           entries,
         );
+        skipped = skipped.filter((id) => !ids.includes(id));
         undo = entries.map((e) => ({ ...e, revision: result.revisions[e.id] }));
         draft = result.draft;
         undoLabels = result.added_label_ids;
@@ -359,6 +372,16 @@
       <progress aria-label="Completed in this scope" value={total - remaining} max={total || 1}
       ></progress>
     </div>
+    {#if !list && !unavailable && current && position !== undefined}
+      <div class="line pass-position">
+        <span aria-live="polite">Entry {position} of {total}</span>
+        {#if skipped.length}
+          <button class="button quiet" disabled={busy} onclick={reviewSkipped}>
+            Review skipped
+          </button>
+        {/if}
+      </div>
+    {/if}
   {/if}
   {#if detail}<p class="muted">{detail}</p>{/if}
   <div class="line">
@@ -464,17 +487,7 @@
       {/key}
     {:else if busy}<p>Finding entries…</p>
     {:else if remaining}<p class="end" tabindex="-1">Only skipped entries remain.</p>
-      <button
-        class="button"
-        onclick={() => {
-          // Clearing skips would expose the last page while page one loads.
-          rows = [];
-          skipped = [];
-          void load().then(focusReceipt);
-        }}
-      >
-        Review skipped
-      </button>
+      <button class="button" onclick={reviewSkipped}>Review skipped</button>
     {:else}<h3 class="end" tabindex="-1">All sorted in this scope.</h3>{/if}
   {/if}
   {#if !list && !current && undo.length && !busy && !unavailable}<p class="muted keyboard-hint">
@@ -546,6 +559,11 @@
     align-items: center;
     gap: 0.8rem;
     margin-bottom: 0.75rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .pass-position {
     color: var(--muted);
     font-size: 0.875rem;
     font-variant-numeric: tabular-nums;

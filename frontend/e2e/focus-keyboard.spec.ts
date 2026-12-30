@@ -90,6 +90,8 @@ test('Focus sorts 20 imported entries by keyboard, including correction, revisit
   };
   await page.goto('/categorise?import_batch=' + (await batch.json()).batch_id);
   await at(0);
+  await expect(page.getByText('Entry 1 of 20', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Shortcuts', exact: true })).toContainText('?');
   await key('?');
   const shortcuts = page.getByRole('dialog', { name: /shortcuts/i });
   await expect(shortcuts).toBeVisible();
@@ -186,6 +188,9 @@ test('Focus sorts 20 imported entries by keyboard, including correction, revisit
   await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeFocused();
   await key('Enter');
   await at(4);
+  await expect(page.getByText('Entry 5 of 20', { exact: true })).toBeVisible();
+  await expect(page.getByText('3 / 20 done', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Review skipped' })).toBeVisible();
   const slots = ['Groceries', 'Transport', 'Eating out', 'Housing', 'Household', 'Leisure'];
   const expected = ['Groceries', 'Utility 2', 'Leisure', 'Transport'];
   const decisions = [2, 4, 3, 1, 3, 5, 2, 6, 3, 1, 6, 2, 1, 3, 5, 6];

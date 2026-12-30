@@ -100,8 +100,13 @@ test('Focus keeps failures, skips and undo distinct across 101 entries', async (
   await count(100);
   await page.reload();
   await count(100);
+  const beforeSkip = await receipt.locator('h3').textContent();
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await count(100);
+  await expect(receipt.locator('h3')).not.toHaveText(beforeSkip!);
+  await page.getByRole('button', { name: 'Review skipped', exact: true }).click();
+  await expect(receipt.locator('h3')).toHaveText(beforeSkip!);
+  await expect(receipt).toBeFocused();
   await page.screenshot({ path: info.outputPath('focus.png') });
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(page.getByRole('button', { name: /Local vendor · 100/ })).toHaveAttribute(
