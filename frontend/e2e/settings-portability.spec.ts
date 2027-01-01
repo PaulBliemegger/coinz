@@ -160,6 +160,7 @@ test('Settings exports both files and restores settings before entries into a fr
   await csv.screenshot({ path: info.outputPath('entry-csv-restore-review.png') });
   await csv.getByRole('button', { name: 'Import 1 transaction', exact: true }).click();
   await expect(csv).not.toBeVisible();
+  await expect(settings.getByRole('status')).toContainText('Import complete: 1 added');
   const entries = (await (await page.request.get('/api/entries')).json()).entries;
   expect(entries).toHaveLength(1);
   expect(entries[0]).toMatchObject({

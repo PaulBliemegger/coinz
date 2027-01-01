@@ -320,6 +320,8 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await page.screenshot({ path: info.outputPath('empty-search.png') });
   await page.getByLabel('From', { exact: true }).fill('01.11.2026');
   await openSettings(page);
+  await page.keyboard.press('+');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
   await page.getByLabel('Always show selection controls').check();
   await page.getByRole('button', { name: '← Back', exact: true }).click();

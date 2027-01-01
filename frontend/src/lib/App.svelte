@@ -108,6 +108,7 @@
   );
   let error = $state('');
   let notice = $state('');
+  let settingsNotice = $state('');
   let saveAnimation = $state(0);
   let importReceipt = $state('');
   let importedBatch = $state('');
@@ -184,7 +185,7 @@
       importWorkspace: true,
       settingsFrom: page.state.settingsFrom,
       restoreEntries,
-      originSearch: page.url.search,
+      originSearch: originUrl.search,
     });
     window.scrollTo(0, 0);
   }
@@ -195,6 +196,7 @@
   function openSettings() {
     if (view === 'settings' || settingsOpen || importOpen || importRemovalBusy || ruleBusy || busy)
       return;
+    settingsNotice = '';
     settingsOrigin = { view, href: page.url.href };
     void goto(resolve('/settings'), { state: { settingsFrom: settingsOrigin.href } });
   }
@@ -235,6 +237,7 @@
   const settingsWorking = $derived(backupBusy || settingsBusy || currencyBusy || busy);
 
   async function accountReplaced() {
+    settingsOrigin = undefined;
     ready = false;
     setBudgetDraftOwner(null);
     recordedRuleSeed = null;
@@ -243,7 +246,8 @@
     onboarding = null;
     sources = [];
     catalog = { categories: [], labels: [], setup_complete: true };
-    notice = 'Account data restored.';
+    settingsNotice = 'Account data restored.';
+    notice = '';
     await tick();
     await bootstrap();
     await tick();
@@ -375,6 +379,7 @@
   function sessionExpired() {
     setCsrf('');
     settingsOrigin = undefined;
+    settingsNotice = '';
     settingsBusy = backupBusy = currencyBusy = importRemovalBusy = ruleBusy = false;
     ++loadVersion;
     setBudgetDraftOwner(null);
@@ -450,6 +455,7 @@
     try {
       await api('/logout', 'POST');
       settingsOrigin = undefined;
+      settingsNotice = '';
       ++loadVersion;
       setBudgetDraftOwner(null);
       user = null;
@@ -487,6 +493,7 @@
       event.repeat ||
       (view !== 'home' && view !== 'entries') ||
       importOpen ||
+      settingsOpen ||
       entryOpen ||
       document.querySelector(
         'dialog[open], .user-menu:popover-open, nav.more, [role="dialog"]:not([hidden])',
@@ -679,7 +686,8 @@
           onimported={async (result) => {
             const summary = `${result.added} added, ${result.matched} matched, ${result.known} already processed, ${result.excluded} left for later.`;
             importedBatch = result.added > 0 ? result.batch_id : '';
-            notice = `Import complete: ${summary}`;
+            if (routeView === 'settings') settingsNotice = `Import complete: ${summary}`;
+            else notice = `Import complete: ${summary}`;
             importRuleDrafts = result.rule_drafts ?? [];
             if (view === 'new-import' || importRuleDrafts.length) {
               importReceipt = summary;
@@ -699,7 +707,7 @@
           {appearance}
           {alwaysSelection}
           backLabel={returnedFrom ? 'Back' : 'Back to Overview'}
-          notice={notice === 'Account data restored.' ? notice : ''}
+          notice={settingsNotice}
           {error}
           busy={settingsWorking}
           signingOut={busy}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
   import type { Snippet } from 'svelte';
   import { escapeToCancel } from '../features/ledger/escape.ts';
 
@@ -7,6 +8,7 @@
     settingsActive,
     children,
   }: { username: string; settingsActive: boolean; children: Snippet } = $props();
+  const compact = new MediaQuery('(max-width: 1000px)');
   let trigger: HTMLButtonElement;
   let panel: HTMLElement;
 
@@ -20,6 +22,14 @@
     );
   }
 
+  function dismissOnFocus(event: FocusEvent) {
+    if (
+      event.target instanceof Node &&
+      !trigger?.contains(event.target) &&
+      !panel?.contains(event.target)
+    )
+      panel?.hidePopover();
+  }
   function resize() {
     if (!panel?.matches(':popover-open')) return;
     if (trigger.getClientRects().length) position();
@@ -27,14 +37,14 @@
   }
 </script>
 
-<svelte:window onresize={resize} />
+<svelte:window onresize={resize} onfocusin={dismissOnFocus} />
 <button
   type="button"
   id="account-trigger"
   class="account-trigger"
   title={username}
   aria-label={username}
-  aria-current={settingsActive ? 'page' : undefined}
+  aria-current={settingsActive && !compact.current ? 'page' : undefined}
   popovertarget="account-menu"
   bind:this={trigger}
 >
