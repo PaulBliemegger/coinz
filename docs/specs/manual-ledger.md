@@ -356,12 +356,19 @@ alongside manual entry.
 
 ## Appearance and user menu
 
-The account button opens an anchored popover containing Appearance and Log out.
-It opens above the expanded sidebar footer, beside the collapsed rail, or above
-the account button in More on phones. Escape returns focus to the trigger and
-outside presses dismiss the popover. The separate Settings action opens the
-sidebar with selection visibility and the implemented
-[data portability controls](data-portability.md).
+The account button opens an anchored popover containing **Settings** and **Log
+out**. It opens above the expanded sidebar footer, beside the collapsed rail, or
+above the account button in More on phones. Escape returns focus to the trigger
+and outside presses dismiss the popover.
+
+**Settings** is available at `/settings` and directly in More. It contains
+appearance, selection visibility, regional preferences, account and
+[data portability controls](data-portability.md). Back from an in-app visit
+restores the previous workspace, including Ledger filters or the Budget
+month and draft, and focuses the workspace. A direct load or reload offers
+**Back to Overview**. In-flight restore operations block navigation. Account
+replacement still requires an explicit confirmation and clears the previous
+account data and draft.
 
 Appearance offers System (default), Light, and Dark. A validated localStorage
 preference (`coinz.appearance`) contains only that enum; missing/invalid/unavailable

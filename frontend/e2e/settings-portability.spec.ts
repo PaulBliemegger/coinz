@@ -78,7 +78,7 @@ test('Settings exports both files and restores settings before entries into a fr
     data: { name: category.name, color: category.color, archived: true },
   });
   expect(archived.ok()).toBeTruthy();
-  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const settings = page.getByRole('region', { name: 'Settings', exact: true });
   const portability = settings.getByRole('region', { name: 'Export and Restore' });
   async function downloadFile(label: string, filename: string) {
     const downloading = page.waitForEvent('download');
@@ -134,7 +134,7 @@ test('Settings exports both files and restores settings before entries into a fr
   await expect(settings.getByRole('alert')).toContainText('empty account');
   expect((await (await page.request.get('/api/entries')).json()).entries).toEqual([]);
 
-  await settings.getByRole('button', { name: 'Close settings' }).click();
+  await settings.getByRole('button', { name: '← Back' }).click();
   await expect(page.getByText(/The saved plan changed/)).toBeVisible();
   await expect(page.getByLabel('Savings amount (€)')).toHaveValue('78');
   await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();

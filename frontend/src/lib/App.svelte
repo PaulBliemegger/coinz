@@ -1,11 +1,9 @@
 <script lang="ts">
   import { revealKeyboardHints } from './keyboard.ts';
   import { copy, tagline } from '#lib/voice.ts';
-  import { currency, dates, dateFormat, numbers, numberFormat } from './regional.ts';
-  import CurrencyChoice from './components/CurrencyChoice.svelte';
+  import { currency } from './regional.ts';
   import { onMount, tick } from 'svelte';
   import { SvelteURL } from 'svelte/reactivity';
-  import PaletteSelect from '#lib/features/settings/PaletteSelect.svelte';
   import Navigation from './components/Navigation.svelte';
   import AccountMenu from './components/AccountMenu.svelte';
   import CoinMark from '#lib/components/CoinMark.svelte';
@@ -16,8 +14,7 @@
     savePalette,
     type Palette,
   } from '#lib/palette.ts';
-  import AccountBackup from '#lib/features/settings/AccountBackup.svelte';
-  import SettingsPortability from '#lib/features/settings/SettingsPortability.svelte';
+  import SettingsPage from '#lib/features/settings/SettingsPage.svelte';
   import Onboarding from '#lib/features/onboarding/Onboarding.svelte';
   import type { OnboardingStatus } from '#lib/features/onboarding/types.ts';
   import '#lib/features/classification/classification.css';
@@ -30,7 +27,7 @@
   } from '#lib/features/rules/types.ts';
   import ClassificationManager from '#lib/features/classification/ClassificationManager.svelte';
   import type { ClassificationCatalog } from '#lib/features/classification/types.ts';
-  import { goto, onNavigate, pushState } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, goto, onNavigate, pushState } from '$app/navigation';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import {
@@ -59,28 +56,36 @@
     appearanceKey,
     type Appearance,
   } from '#lib/appearance.ts';
-  let {
-    view,
-  }: {
-    view:
-      | 'home'
-      | 'insights'
-      | 'budgets'
-      | 'entries'
-      | 'imports'
-      | 'organize'
-      | 'new-import'
-      | 'categorise';
-  } = $props();
+  type Workspace =
+    | 'home'
+    | 'insights'
+    | 'budgets'
+    | 'entries'
+    | 'imports'
+    | 'organize'
+    | 'new-import'
+    | 'categorise';
+  let { view: routeView }: { view: Workspace | 'settings' } = $props();
+  let settingsOrigin = $state<{ view: Workspace; href: string }>();
+  const returnedFrom = $derived(
+    routeView === 'settings' && settingsOrigin?.href === page.state.settingsFrom
+      ? settingsOrigin
+      : undefined,
+  );
+  const view = $derived(routeView === 'settings' ? (returnedFrom?.view ?? 'settings') : routeView);
+  const importOpen = $derived(view === 'new-import' || page.state.importWorkspace === true);
+  const settingsOpen = $derived(routeView === 'settings' && !importOpen);
   import { reportMonth } from './features/dashboard/month-navigation.ts';
   const originUrl = $derived.by(() => {
-    const url = new SvelteURL(page.url.href);
+    const url = new SvelteURL(returnedFrom?.href ?? page.url.href);
     if (page.state.importWorkspace && page.state.originSearch !== undefined)
       url.search = page.state.originSearch;
     return url;
   });
   const selectedMonth = $derived(reportMonth(originUrl));
-  const subtitle = $derived(view === 'new-import' || view === 'categorise' ? '' : tagline(view));
+  const subtitle = $derived(
+    view === 'new-import' || view === 'categorise' || view === 'settings' ? '' : tagline(view),
+  );
   let refresh = $state(0);
   const transactionView = $derived(view === 'entries' || view === 'imports' || view === 'organize');
   const section = $derived(originUrl.searchParams.get('section'));
@@ -153,7 +158,6 @@
     sources = [...sources, source];
   }
   let loadVersion = 0;
-  const importOpen = $derived(view === 'new-import' || page.state.importWorkspace === true);
   let importTrigger: HTMLElement | null = null;
   let importScroll = 0;
   $effect(() => {
@@ -171,13 +175,14 @@
     resetImportReceipt();
     importScroll = window.scrollY;
     importTrigger = restoreEntries
-      ? (document.getElementById('account-trigger') ?? null)
+      ? (document.getElementById('settings-title') ?? document.getElementById('account-trigger'))
       : document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
     // Keep the originating view mounted so its month and filters survive the import.
     pushState(resolve('/imports/new'), {
       importWorkspace: true,
+      settingsFrom: page.state.settingsFrom,
       restoreEntries,
       originSearch: page.url.search,
     });
@@ -187,8 +192,28 @@
     if (view === 'new-import') void goto(resolve('/imports'), { replaceState: true });
     else history.back();
   }
+  function openSettings() {
+    if (view === 'settings' || settingsOpen || importOpen || importRemovalBusy || ruleBusy || busy)
+      return;
+    settingsOrigin = { view, href: page.url.href };
+    void goto(resolve('/settings'), { state: { settingsFrom: settingsOrigin.href } });
+  }
+  function returnFromSettings() {
+    if (settingsWorking) return;
+    if (returnedFrom) history.back();
+    else void goto(resolve('/'), { replace: true });
+  }
+  beforeNavigate(({ cancel, willUnload }) => {
+    if (settingsOpen && (backupBusy || settingsBusy || busy || (currencyBusy && !willUnload))) {
+      cancel();
+    }
+  });
   onNavigate(({ from, to, shallow }) => {
     if (shallow || !to || from?.route.id === to.route.id) return;
+    closeAccountMenu();
+    if (to.route.id === '/settings' && from?.url.href === settingsOrigin?.href) return;
+    if (from?.route.id === '/settings' && to.url.href === settingsOrigin?.href) return;
+    settingsOrigin = undefined;
     importTrigger = null;
     notice = '';
     importedBatch = '';
@@ -197,18 +222,19 @@
     entryOpen = false;
     ruleSeed = null;
     ruleBusy = false;
-    closeAccountMenu();
-    settingsDialog?.close();
+  });
+  afterNavigate(({ from, to, shallow }) => {
+    if (!shallow && from?.route.id === '/settings' && to?.route.id !== '/settings') {
+      void tick().then(() => document.getElementById('coinz-main')?.focus({ preventScroll: true }));
+    }
   });
   let alwaysSelection = $state(false);
-  let settingsDialog: HTMLDialogElement;
-  let settingsOpen = $state(false);
-  const settingsSubtitle = $derived(settingsOpen ? tagline('settings') : '');
   let backupBusy = $state(false);
   let settingsBusy = $state(false);
+  let currencyBusy = $state(false);
+  const settingsWorking = $derived(backupBusy || settingsBusy || currencyBusy || busy);
 
   async function accountReplaced() {
-    settingsDialog.close();
     ready = false;
     setBudgetDraftOwner(null);
     recordedRuleSeed = null;
@@ -221,7 +247,7 @@
     await tick();
     await bootstrap();
     await tick();
-    document.getElementById('coinz-main')?.focus();
+    document.getElementById('settings-title')?.focus();
   }
   let palette = $state<Palette>(defaultPalette);
   function choosePalette(value: Palette) {
@@ -348,8 +374,8 @@
 
   function sessionExpired() {
     setCsrf('');
-    settingsDialog?.close();
-    settingsBusy = backupBusy = importRemovalBusy = ruleBusy = false;
+    settingsOrigin = undefined;
+    settingsBusy = backupBusy = currencyBusy = importRemovalBusy = ruleBusy = false;
     ++loadVersion;
     setBudgetDraftOwner(null);
     user = null;
@@ -423,6 +449,7 @@
     busy = true;
     try {
       await api('/logout', 'POST');
+      settingsOrigin = undefined;
       ++loadVersion;
       setBudgetDraftOwner(null);
       user = null;
@@ -505,7 +532,7 @@
 <svelte:window onkeydown={entryShortcut} />
 
 <svelte:head>
-  <title>coinz · A little clarity</title>
+  <title>{settingsOpen ? 'Settings · coinz' : 'coinz · A little clarity'}</title>
   <meta
     name="description"
     content="Your personal notebook for income, spending, and a little clarity."
@@ -563,31 +590,30 @@
 {:else}
   <div class="app-shell">
     <Navigation
-      view={importOpen ? 'imports' : view === 'organize' ? library : view}
+      view={importOpen
+        ? 'imports'
+        : settingsOpen
+          ? 'settings'
+          : view === 'organize'
+            ? library
+            : view}
       month={selectedMonth}
       {refresh}
-      actionsDisabled={importOpen || importRemovalBusy}
+      actionsDisabled={importOpen || settingsOpen || importRemovalBusy}
       add={openEntry}
       importcsv={openImport}
-      settings={() => {
-        closeAccountMenu();
-        settingsOpen = true;
-        settingsDialog.showModal();
-      }}
+      settings={openSettings}
     >
       {#snippet account()}
-        <AccountMenu username={user?.username ?? ''}>
-          <label>
-            Appearance<select
-              value={appearance}
-              onchange={(event) => chooseAppearance(event.currentTarget.value)}
-            >
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </label>
-          <button class="button quiet" onclick={logout} disabled={busy}>Log out</button>
+        <AccountMenu username={user?.username ?? ''} settingsActive={settingsOpen}>
+          <button
+            class="button quiet"
+            disabled={settingsOpen || importOpen || importRemovalBusy}
+            onclick={openSettings}
+          >
+            Settings
+          </button>
+          <button class="button quiet" onclick={logout} disabled={settingsWorking}>Log out</button>
         </AccountMenu>
       {/snippet}
     </Navigation>
@@ -666,7 +692,35 @@
           }}
         />
       {/if}
-      <div hidden={importOpen}>
+      {#if settingsOpen}
+        <SettingsPage
+          username={user.username}
+          {palette}
+          {appearance}
+          {alwaysSelection}
+          backLabel={returnedFrom ? 'Back' : 'Back to Overview'}
+          notice={notice === 'Account data restored.' ? notice : ''}
+          {error}
+          busy={settingsWorking}
+          signingOut={busy}
+          bind:backupBusy
+          bind:portabilityBusy={settingsBusy}
+          bind:currencyBusy
+          onback={returnFromSettings}
+          onpalette={choosePalette}
+          onappearance={chooseAppearance}
+          onselection={saveSelectionPreference}
+          onlogout={logout}
+          onreplaced={accountReplaced}
+          onunauthorized={sessionExpired}
+          onrestored={loadData}
+          onrestoreentries={() => startImport(true)}
+        />
+      {/if}
+      <div
+        hidden={importOpen || settingsOpen || view === 'settings'}
+        inert={importOpen || settingsOpen}
+      >
         <div class="page-heading">
           <div>
             <h1>
@@ -704,7 +758,7 @@
               Retry
             </button>
           </div>{/if}
-        {#if notice}<p class="notice" role="status">
+        {#if notice && !settingsOpen}<p class="notice" role="status">
             {notice}
             {#if notice === 'Transaction recorded.' || notice === 'Transaction updated.'}
               {#key saveAnimation}<span class="save-coin"><CoinMark /></span>{/key}
@@ -863,86 +917,6 @@
   </dialog>
 {/if}
 
-<dialog
-  oncancel={(event) => {
-    if (backupBusy) event.preventDefault();
-  }}
-  onclose={() => (settingsOpen = false)}
-  bind:this={settingsDialog}
-  class="settings-panel"
-  aria-labelledby="settings-title"
->
-  <div class="dialog-heading">
-    <h2 id="settings-title">Settings</h2>
-    <button
-      type="button"
-      class="button quiet"
-      onclick={() => settingsDialog.close()}
-      disabled={backupBusy}
-      aria-label="Close settings"
-    >
-      Close
-    </button>
-  </div>
-  <p class="muted">{settingsSubtitle}</p>
-  <p class="muted">{import.meta.env.VITE_COINZ_BUILD}</p>
-  <h3>Regional preferences</h3>
-  <label>
-    Date format<select
-      value={dateFormat.current}
-      onchange={(event) => dateFormat.select(event.currentTarget.value)}
-    >
-      {#each dates as format (format)}<option>{format}</option>{/each}
-    </select>
-  </label>
-  <label>
-    Number format<select
-      value={numberFormat.current}
-      onchange={(event) => numberFormat.select(event.currentTarget.value)}
-    >
-      {#each numbers as format (format)}<option>{format}</option>{/each}
-    </select>
-  </label>
-  <p class="muted">
-    Date and number formats apply in this browser. Bank files use their import profile.
-  </p>
-  {#if user && settingsOpen}<CurrencyChoice />{/if}
-  <h3>Appearance</h3>
-  <div class="palette-setting">
-    <PaletteSelect value={palette} onchange={choosePalette} />
-  </div>
-  <label class="setting-toggle">
-    <input
-      type="checkbox"
-      checked={alwaysSelection}
-      onchange={(event) => saveSelectionPreference(event.currentTarget.checked)}
-    />Always show selection controls
-  </label>
-  <p class="muted">Otherwise controls appear on hover or focus. Touch screens always show them.</p>
-  {#key settingsOpen ? user?.id : null}
-    {#if user && settingsOpen}
-      <AccountBackup
-        username={user?.username}
-        disabled={importOpen || settingsBusy || importRemovalBusy}
-        bind:busy={backupBusy}
-        onreplaced={accountReplaced}
-        onunauthorized={sessionExpired}
-      />
-    {/if}
-    <SettingsPortability
-      bind:busy={settingsBusy}
-      disabled={backupBusy}
-      importInProgress={importOpen}
-      onrestored={loadData}
-      onunauthorized={sessionExpired}
-      onrestoreentries={() => {
-        settingsDialog.close();
-        startImport(true);
-      }}
-    />
-  {/key}
-</dialog>
-
 <style>
   .mobile-action {
     display: none;
@@ -980,29 +954,5 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-  }
-  .palette-setting {
-    margin-bottom: 1rem;
-  }
-  .settings-panel {
-    margin: 0 0 0 auto;
-    height: 100svh;
-    max-height: 100svh;
-    width: min(420px, 100%);
-    border-radius: 0;
-  }
-  .settings-panel h3 {
-    margin: 2rem 0 1rem;
-  }
-  .setting-toggle {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-  }
-  .setting-toggle input {
-    width: 19px;
-    min-height: 19px;
-    accent-color: var(--accent);
   }
 </style>

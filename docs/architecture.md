@@ -64,7 +64,7 @@ backend/
   tests/ledger.rs         Shared SQLite/API harness for tests/ledger/ feature modules
 frontend/
   AGENTS.md               Svelte/TypeScript conventions
-  src/routes/             Home, Insights, Entries, Imports and Organize routes
+  src/routes/             Application destinations, including Settings
   src/lib/App.svelte      Session shell, navigation, shared entry/import actions
   src/lib/features/       Dashboard, Entries, import review and batch removal
   src/lib/components/     Reused visual/interaction primitives

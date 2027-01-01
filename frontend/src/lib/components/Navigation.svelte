@@ -185,7 +185,7 @@
       {/if}
       {#if compact.current && id === 'insights'}
         <button
-          class:active={mobileOrder.indexOf(view) >= 4}
+          class:active={view === 'settings' || mobileOrder.indexOf(view) >= 4}
           bind:this={toggle}
           aria-expanded={more}
           onclick={() => (more = !more)}
@@ -219,12 +219,10 @@
   </div>
   <button
     class="extra settings"
+    aria-current={view === 'settings' ? 'page' : undefined}
     aria-label="Open Settings"
     title="Settings"
-    onclick={() => {
-      if (compact.current) close();
-      settings();
-    }}
+    onclick={settings}
   >
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" />
@@ -331,13 +329,11 @@
       scrollbar-width: thin;
     }
     .brand,
-    .settings,
     .account {
       flex: none;
     }
     nav .settings {
-      border-top: 1px solid var(--line);
-      border-radius: 0;
+      display: none;
     }
     .collapsed .brand {
       flex-direction: column-reverse;

@@ -45,7 +45,7 @@ test('account controls stay anchored and suspend Focus shortcuts', async ({ page
   await expect(logout).toBeInViewport({ ratio: 1 });
   expect(await trigger.boundingBox()).toEqual(before);
   await page.keyboard.press('Tab');
-  await expect(panel.getByLabel('Appearance')).toBeFocused();
+  await expect(panel.getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -54,6 +54,16 @@ test('account controls stay anchored and suspend Focus shortcuts', async ({ page
   await expect(entry).toContainText('Synthetic groceries');
   await page.getByRole('heading', { name: 'Categorise', exact: true }).click();
   await expect(panel).toBeHidden();
+  if (!desktop) await more.click();
+  await trigger.click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeFocused();
+  await expect(entry).toBeHidden();
+  await page.getByRole('button', { name: '← Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/categorise$/);
+  await expect(page.getByRole('main')).toBeFocused();
+  await expect(entry).toContainText('Synthetic groceries');
   if (desktop) {
     await page.getByRole('button', { name: 'Collapse sidebar' }).click();
     await trigger.click();
@@ -65,4 +75,21 @@ test('account controls stay anchored and suspend Focus shortcuts', async ({ page
     await trigger.click();
     await expect(logout).toBeInViewport({ ratio: 1 });
   }
+});
+
+test('direct Settings has one set of controls and a safe return after reload', async ({
+  page,
+}, info) => {
+  await page.goto('/settings');
+  await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-navigation');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  const heading = page.getByRole('heading', { name: 'Settings', level: 1 });
+  await expect(heading).toBeFocused();
+  await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
+  await page.reload();
+  await expect(heading).toBeFocused();
+  await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
+  await page.getByRole('button', { name: '← Back to Overview', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
 });

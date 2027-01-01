@@ -2,7 +2,11 @@
   import type { Snippet } from 'svelte';
   import { escapeToCancel } from '../features/ledger/escape.ts';
 
-  let { username, children }: { username: string; children: Snippet } = $props();
+  let {
+    username,
+    settingsActive,
+    children,
+  }: { username: string; settingsActive: boolean; children: Snippet } = $props();
   let trigger: HTMLButtonElement;
   let panel: HTMLElement;
 
@@ -30,6 +34,7 @@
   class="account-trigger"
   title={username}
   aria-label={username}
+  aria-current={settingsActive ? 'page' : undefined}
   popovertarget="account-menu"
   bind:this={trigger}
 >
@@ -79,6 +84,7 @@
     font-size: 0.94rem;
   }
   .account-trigger:hover,
+  .account-trigger[aria-current],
   .account-trigger:has(+ :popover-open) {
     background: var(--soft);
   }
