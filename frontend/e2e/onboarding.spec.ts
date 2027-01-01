@@ -187,6 +187,13 @@ test('USD setup and European display persist independently', async ({ page }, in
   await page.getByRole('combobox', { name: 'Number format', exact: true }).selectOption('1.234,56');
   await page.getByRole('combobox', { name: 'Date format', exact: true }).selectOption('DD/MM/YYYY');
   await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Number format', exact: true })).toHaveValue(
+    '1.234,56',
+  );
+  await expect(page.getByRole('combobox', { name: 'Date format', exact: true })).toHaveValue(
+    'DD/MM/YYYY',
+  );
+  await page.getByRole('button', { name: '← Back to Overview', exact: true }).click();
   await transactionAction(page, 'Add transaction');
   const form = page.getByRole('dialog', { name: 'Add a transaction' });
   await form.getByLabel('Amount ($)').fill('1234.56');

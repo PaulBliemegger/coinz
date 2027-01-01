@@ -30,13 +30,18 @@ async function revealMore(page: Page, control: ReturnType<Page['locator']>) {
 }
 
 export async function openAccount(page: Page) {
-  const profile = page.locator('.user-menu > summary');
+  const profile = page.locator('#account-trigger');
   await revealMore(page, profile);
   await profile.click();
 }
 
 export async function openSettings(page: Page) {
-  const settings = page.getByRole('button', { name: 'Open Settings', exact: true });
-  await revealMore(page, settings);
-  await settings.click();
+  await openAccount(page);
+  await page
+    .getByRole('region', { name: 'Account controls' })
+    .getByRole('button', { name: 'Settings', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Settings', exact: true, level: 1 }),
+  ).toBeVisible();
 }

@@ -253,3 +253,77 @@ async fn existing_rules_do_not_gain_transfer_actions_on_upgrade() {
             .unwrap();
     assert_eq!(row, (true, false, "c".into()));
 }
+
+#[tokio::test]
+async fn label_colour_upgrade_preserves_classifications_and_references() {
+    let directory = tempfile::tempdir().unwrap();
+    let options = SqliteConnectOptions::new()
+        .filename(directory.path().join("coinz.sqlite3"))
+        .create_if_missing(true);
+    let pool = SqlitePool::connect_with(options).await.unwrap();
+    let mut before = sqlx::migrate!("./migrations");
+    before.migrations.to_mut().retain(|m| m.version <= 2);
+    before.run(&pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO users(id,username,password_hash) VALUES('u','synthetic','unused-synthetic-hash');
+         INSERT INTO classifications(id,user_id,name,name_key,kind,color,archived)
+           VALUES('c','u','Travel','travel','category','sage',0),
+                 ('l','u','Weekend','weekend','label','blue',1);
+         INSERT INTO transactions(id,user_id,date,description,amount_cents,origin)
+           VALUES('t','u','2026-11-01','Synthetic train trip',-1400,'manual');
+         INSERT INTO entry_labels(transaction_id,user_id,label_id) VALUES('t','u','l');
+         INSERT INTO label_rules(id,user_id,name,operator,pattern,category_id,enabled)
+           VALUES('r','u','Train','contains','rail','c',0);
+         INSERT INTO label_rule_labels(rule_id,user_id,label_id) VALUES('r','u','l');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let revision: i64 = sqlx::query_scalar("SELECT revision FROM transactions WHERE id='t'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+
+    let upgraded = db::connect(directory.path()).await.unwrap();
+    let (colour, archived, current_revision, label): (String, bool, i64, String) = sqlx::query_as(
+        "SELECT c.color, c.archived, t.revision, rl.label_id
+             FROM classifications c
+             JOIN entry_labels e ON e.label_id=c.id
+             JOIN transactions t ON t.id=e.transaction_id
+             JOIN label_rule_labels rl ON rl.label_id=c.id
+             WHERE c.id='l' AND t.id='t' AND rl.rule_id='r'",
+    )
+    .fetch_one(&upgraded)
+    .await
+    .unwrap();
+    assert_eq!(
+        (colour.as_str(), archived, current_revision, label.as_str()),
+        ("blue", true, revision, "l")
+    );
+    assert!(
+        sqlx::query("PRAGMA foreign_key_check")
+            .fetch_all(&upgraded)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        sqlx::query("UPDATE classifications SET color='teal' WHERE id='l'")
+            .execute(&upgraded)
+            .await
+            .is_ok()
+    );
+    assert!(
+        sqlx::query("UPDATE classifications SET color='teal' WHERE id='c'")
+            .execute(&upgraded)
+            .await
+            .is_err()
+    );
+    assert!(
+        sqlx::query("UPDATE classifications SET color='unknown' WHERE id='l'")
+            .execute(&upgraded)
+            .await
+            .is_err()
+    );
+}

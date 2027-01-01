@@ -139,7 +139,7 @@ impl Settings {
                 _ => return Err(invalid()),
             };
             crate::classification::validated_name(&item.name, kind)?;
-            if !["sage", "clay", "sand", "lavender", "blue"].contains(&item.color.as_str())
+            if !crate::classification::valid_color(kind, &item.color)
                 || items.insert(&item.id, item).is_some()
                 || !names.insert((&item.kind, item.name.trim().to_lowercase()))
             {

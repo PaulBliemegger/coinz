@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pictogram from '#lib/components/Pictogram.svelte';
   import { symbol } from '#lib/regional.ts';
   import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
@@ -85,7 +86,9 @@
   <div class="section-heading">
     <div>
       <h2 id={`${id}-title`}>{title}</h2>
-      {#if mode === 'category'}<p class="muted">{categoryName}</p>{/if}
+      {#if mode === 'category'}<p class="muted category-caption">
+          <Pictogram name={categoryName} />{categoryName}
+        </p>{/if}
     </div>
   </div>
   <div class="trend-legend">
@@ -227,6 +230,11 @@
     --label-room: 0rem;
     margin: 1.75rem 0;
     min-width: 0;
+  }
+  .category-caption {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
   }
   .category-chart {
     --label-room: 1.6rem;

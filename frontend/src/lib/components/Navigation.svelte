@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pictogram from './Pictogram.svelte';
   import CoinMark from './CoinMark.svelte';
   import type { Snippet } from 'svelte';
   import { resolve } from '$app/paths';
@@ -71,40 +72,15 @@
   const compact = new MediaQuery('(max-width:1000px)');
   const addShortcut = $derived(view === 'home' || view === 'entries');
   const destinations = $derived([
-    [
-      'home',
-      'Overview',
-      resolve(month ? `/?month=${month}` : '/'),
-      'M3 11 12 3l9 8v10H3Z M9 21v-7h6v7',
-    ],
-    [
-      'insights',
-      'Trends',
-      resolve(month ? `/insights?month=${month}` : '/insights'),
-      'M3 19V5m0 14h18M6 14l4-5 4 2 6-7',
-    ],
-    [
-      'budgets',
-      'Budget',
-      resolve(month ? `/budgets?month=${month}` : '/budgets'),
-      'M4 5h16v15H4zM4 10h16M8 3v4m8-4v4M8 15h4',
-    ],
-    ['entries', 'Ledger', resolve('/entries'), 'M4 3h16v18H4zM8 3v18m4-13h4m-4 5h4'],
-    ['categorise', 'Categorise', resolve('/categorise'), 'M3 6h7l2 3h9v11H3zM8 14l3 3 6-6'],
-    ['imports', 'Imports', resolve('/imports'), 'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6'],
-    [
-      'category',
-      'Categories',
-      resolve('/organize?section=category'),
-      'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-    ],
-    ['label', 'Labels', resolve('/organize?section=label'), 'M3 4h10l9 9-9 9-10-10zM8 8h1'],
-    [
-      'rules',
-      'Rules',
-      resolve('/organize?section=rules'),
-      'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4',
-    ],
+    ['home', 'Overview', resolve(month ? `/?month=${month}` : '/')],
+    ['insights', 'Trends', resolve(month ? `/insights?month=${month}` : '/insights')],
+    ['budgets', 'Budget', resolve(month ? `/budgets?month=${month}` : '/budgets')],
+    ['entries', 'Ledger', resolve('/entries')],
+    ['categorise', 'Categorise', resolve('/categorise')],
+    ['imports', 'Imports', resolve('/imports')],
+    ['category', 'Categories', resolve('/organize?section=category')],
+    ['label', 'Labels', resolve('/organize?section=label')],
+    ['rules', 'Rules', resolve('/organize?section=rules')],
   ] as const);
   const mobileOrder = [
     'home',
@@ -146,83 +122,84 @@
         {collapsed ? '»' : '«'}
       </button>
     </div>
-    <div class="global-actions">
-      <button
-        id="add-transaction"
-        class="button primary"
-        aria-label="Add transaction"
-        title="Add transaction"
-        aria-keyshortcuts={addShortcut ? 'Plus Shift+F2' : undefined}
-        disabled={actionsDisabled}
-        onclick={add}
-      >
-        {#if addShortcut && !collapsed}
-          <kbd aria-hidden="true">+</kbd>
-        {:else}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        {/if}
-        <span>Add transaction</span>
-      </button>
-      <button
-        aria-label="Import CSV"
-        title="Import CSV"
-        disabled={actionsDisabled}
-        onclick={importcsv}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6" />
-        </svg>
-        <span>Import CSV</span>
-      </button>
-    </div>
   {/if}
-  {#each ordered as [id, name, path, icon] (id)}
-    {#if !compact.current && (id === 'entries' || id === 'category')}
-      <div class="divider"><span>{id === 'entries' ? 'Transactions' : 'Organise'}</span></div>
+  <div class="destinations">
+    {#if !compact.current}
+      <div class="global-actions">
+        <button
+          id="add-transaction"
+          class="button primary"
+          aria-label="Add transaction"
+          title="Add transaction"
+          aria-keyshortcuts={addShortcut ? 'Plus Shift+F2' : undefined}
+          disabled={actionsDisabled}
+          onclick={add}
+        >
+          {#if addShortcut && !collapsed}
+            <kbd aria-hidden="true">+</kbd>
+          {:else}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          {/if}
+          <span>Add transaction</span>
+        </button>
+        <button
+          aria-label="Import CSV"
+          title="Import CSV"
+          disabled={actionsDisabled}
+          onclick={importcsv}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6" />
+          </svg>
+          <span>Import CSV</span>
+        </button>
+      </div>
     {/if}
-    {#if compact.current && id === 'insights'}
-      <button
-        class:active={mobileOrder.indexOf(view) >= 4}
-        bind:this={toggle}
-        aria-expanded={more}
-        onclick={() => (more = !more)}
+    {#each ordered as [id, name, path] (id)}
+      {#if !compact.current && (id === 'entries' || id === 'category')}
+        <div class="divider"><span>{id === 'entries' ? 'Transactions' : 'Organise'}</span></div>
+      {/if}
+      {#if compact.current && id === 'insights'}
+        <button
+          class:active={view === 'settings' || mobileOrder.indexOf(view) >= 4}
+          bind:this={toggle}
+          aria-expanded={more}
+          onclick={() => (more = !more)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12h1m6 0h1m6 0h1" stroke-width="4" />
+          </svg>
+          More
+        </button>
+      {/if}
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- Each destination is resolved above. -->
+      <a
+        href={path}
+        aria-current={view === id ? 'page' : undefined}
+        aria-label={name}
+        title={id === 'categorise' && count !== undefined
+          ? `${count} unsorted across all entries`
+          : name}
+        class:extra={!['home', 'entries', 'categorise', 'budgets'].includes(id)}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 12h1m6 0h1m6 0h1" stroke-width="4" />
-        </svg>
-        More
-      </button>
-    {/if}
-    <!-- eslint-disable svelte/no-navigation-without-resolve -- Each destination is resolved above. -->
-    <a
-      href={path}
-      aria-current={view === id ? 'page' : undefined}
-      aria-label={name}
-      title={id === 'categorise' && count !== undefined
-        ? `${count} unsorted across all entries`
-        : name}
-      class:extra={!['home', 'entries', 'categorise', 'budgets'].includes(id)}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        {#if view === id}<circle class="foil" cx="12" cy="12" r="10" />{/if}<path d={icon} />
-      </svg>
-      <span>{name}</span>
-      {#if id === 'categorise' && count !== undefined}<small aria-hidden="true">{count}</small>{/if}
-    </a>
-    <!-- eslint-enable svelte/no-navigation-without-resolve -->
-  {/each}
+        <Pictogram name={id} destination foil={view === id} size={20} />
+        <span>{name}</span>
+        {#if id === 'categorise' && count !== undefined}<small aria-hidden="true">
+            {count}
+          </small>{/if}
+      </a>
+      <!-- eslint-enable svelte/no-navigation-without-resolve -->
+    {/each}
+  </div>
   <button
     class="extra settings"
+    aria-current={view === 'settings' ? 'page' : undefined}
     aria-label="Open Settings"
     title="Settings"
-    onclick={() => {
-      if (compact.current) close();
-      settings();
-    }}
+    onclick={settings}
   >
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" />
-    </svg><span>Settings</span>
+    <Pictogram name="settings" destination foil={view === 'settings'} size={20} />
+    <span>Settings</span>
   </button>
   <div class="extra account" inert={compact.current && !more}>{@render account()}</div>
 </nav>
@@ -279,10 +256,6 @@
     filter: brightness(1.07);
     font-weight: inherit;
   }
-  .foil {
-    fill: var(--icon-foil);
-    stroke: none;
-  }
   svg {
     flex: none;
     width: 20px;
@@ -318,12 +291,18 @@
       font-weight: 600;
       color: var(--muted);
     }
-    .settings {
-      margin-top: auto;
+    .destinations {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .brand,
+    .account {
+      flex: none;
     }
     nav .settings {
-      border-top: 1px solid var(--line);
-      border-radius: 0;
+      display: none;
     }
     .collapsed .brand {
       flex-direction: column-reverse;
@@ -363,6 +342,9 @@
       border: 0;
       border-top: 1px solid var(--line);
       max-height: 70dvh;
+    }
+    .destinations {
+      display: contents;
     }
     nav a,
     nav button {

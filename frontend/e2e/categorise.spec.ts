@@ -27,6 +27,19 @@ test('Focus keeps failures, skips and undo distinct across 101 entries', async (
   await post('imports/commit', { csv, decisions: [] });
   await page.goto('/categorise');
   const receipt = page.getByRole('region', { name: 'Current entry' });
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(
+    nav.getByRole('link', { name: 'Categorise', exact: true }).locator('linearGradient'),
+  ).toHaveCount(1);
+  await expect(
+    nav.getByRole('link', { name: 'Overview', exact: true }).locator('linearGradient'),
+  ).toHaveCount(0);
+  await expect(page.locator('.choices linearGradient')).toHaveCount(3);
+  const foilIds = await page
+    .locator('linearGradient')
+    .evaluateAll((icons) => icons.map((icon) => icon.id));
+  expect(foilIds.length).toBe(new Set(foilIds).size);
+
   const count = (n: number) =>
     expect(page.getByText(n + ' remaining', { exact: true })).toBeVisible();
   await count(101);
@@ -615,8 +628,14 @@ test('acceptance: label search, in-queue editing and global actions preserve the
   await action(page.getByRole('button', { name: /Edit entry: Green Market/ }).first());
   await action(editor.getByRole('button', { name: 'Close transaction' }));
   await expect(group).toHaveAttribute('aria-expanded', 'true');
-  await action(group);
-  await expect(group).toHaveAttribute('aria-expanded', 'false');
+  if (info.project.name === 'phone') {
+    await action(button('Back to groups'));
+    await expect(group).toHaveAttribute('aria-expanded', 'false');
+    await expect(group).toBeFocused();
+  } else {
+    await action(group);
+    await expect(group).toHaveAttribute('aria-expanded', 'true');
+  }
 
   await page.goto('/entries?import_batch=' + batch.batch_id);
   await action(button('Categorise 3 unsorted'));
@@ -648,4 +667,87 @@ test('acceptance: label search, in-queue editing and global actions preserve the
   await expect(current).toBeFocused();
   await expect(description).not.toHaveText(original + ' corrected');
   await expect(page.getByLabel('Search categories')).toBeVisible();
+});
+
+test('List keeps its group index beside rows and never applies hidden selections', async ({
+  page,
+}, info) => {
+  await page.goto('/categorise');
+  await page.getByLabel('Username', { exact: true }).fill(info.project.name + '-list-index');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-browser-password');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Log in').click();
+  await expect(page.getByRole('heading', { name: 'Categorise', exact: true })).toBeVisible();
+  const headers = {
+    'X-CSRF-Token': (await (await page.request.get('/api/session')).json()).csrf_token,
+  };
+  async function post(path: string, data: unknown) {
+    const response = await page.request.post('/api/' + path, { headers, data });
+    expect(response.ok()).toBeTruthy();
+    return response.json();
+  }
+  const category = await post('classification', {
+    kind: 'category',
+    name: 'Groceries',
+    color: 'sage',
+  });
+  const longName = 'Cooperative Market With A Long Merchant Name';
+  const csv =
+    'date,description,amount,external_id\n' +
+    [1, 2, 3].map((i) => `2026-03-01,${longName} ${i},-${i}.00,market${i}\n`).join('') +
+    [1, 2].map((i) => `2026-03-02,Corner Bakery ${i},-${i}.00,bakery${i}\n`).join('');
+  const batch = await post('imports/commit', { csv, decisions: [] });
+  await page.goto('/categorise?import_batch=' + batch.batch_id);
+  await button('List').click();
+  const index = page.getByRole('region', { name: 'Groups on this page' });
+  const market = index.getByRole('button', { name: longName + ' · 3' });
+  const bakery = index.getByRole('button', { name: 'Corner Bakery · 2' });
+  const marketRows = page.getByRole('checkbox', { name: /Select Cooperative Market/ });
+  await expect(market).toHaveAttribute('aria-expanded', 'true');
+  await expect(button('Apply to 0 selected')).toBeDisabled();
+  if (info.project.name === 'desktop') {
+    const groupBounds = (await index.boundingBox())!;
+    const detailBounds = (await page
+      .getByRole('region', { name: longName, exact: true })
+      .boundingBox())!;
+    expect(groupBounds.x + groupBounds.width).toBeLessThan(detailBounds.x);
+    expect(groupBounds.y).toBeCloseTo(detailBounds.y, 0);
+  }
+  await marketRows.nth(0).check();
+  await marketRows.nth(1).check();
+  await expect(button('Apply to 2 selected')).toBeDisabled();
+  await page.getByLabel('Category for selection').selectOption(category.id);
+  if (info.project.name === 'desktop') {
+    await market.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(bakery).toBeFocused();
+  } else {
+    await bakery.click();
+  }
+  await expect(marketRows).toHaveCount(0);
+  await expect(button('Apply to 0 selected')).toBeDisabled();
+  await page.getByLabel('Select group').check();
+  await page.getByLabel('Category for selection').selectOption(category.id);
+  await button('Apply to 2 selected').click();
+  await expect(page.getByText('3 remaining', { exact: true })).toBeVisible();
+  await expect(bakery).toHaveCount(0);
+  await expect(market).toHaveAttribute('aria-expanded', 'true');
+  const read = async () =>
+    (await (await page.request.get('/api/entries')).json()).entries as {
+      description: string;
+      category: { name: string } | null;
+    }[];
+  expect(
+    (await read())
+      .filter((e) => e.category)
+      .map((e) => e.description)
+      .sort(),
+  ).toEqual(['Corner Bakery 1', 'Corner Bakery 2']);
+  await button('Undo 2').click();
+  await expect(page.getByText('5 remaining', { exact: true })).toBeVisible();
+  await expect(bakery).toBeVisible();
+  expect((await read()).every((e) => !e.category)).toBeTruthy();
+  await button('Focus').click();
+  await expect(page.getByText('Selected import', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Current entry' })).toBeFocused();
 });

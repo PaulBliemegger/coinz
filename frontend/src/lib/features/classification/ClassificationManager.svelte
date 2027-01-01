@@ -46,6 +46,7 @@
   let nameInput = $state<HTMLInputElement>();
   let name = $state('');
   let color = $state('sage');
+  const activeLabels = $derived(catalog.labels.filter((item) => !item.archived));
   let creating = $state(false);
   let editId = $state<string | null>(null);
   let busy = $state(false);
@@ -277,10 +278,15 @@
           {#if kind === 'label'}
             <fieldset class="swatches" disabled={busy}>
               <legend>Colour</legend>
+              <p>
+                Preview <span class="label-chip" data-color={color}>
+                  {name.trim() || 'New label'}
+                </span>
+              </p>
               <div class="swatch-grid">
                 {#each labelColors as c (c)}
-                  {@const existing = catalog.labels
-                    .filter((item) => item.color === c && !item.archived)
+                  {@const existing = activeLabels
+                    .filter((item) => item.color === c)
                     .map((item) => item.name)}
                   <label class="swatch" data-color={c}>
                     <span>
@@ -293,15 +299,33 @@
                       />
                       {c}
                     </span>
-                    {#if existing.length}<small>{existing.join(', ')}</small>{/if}
+                    {#if existing.length}
+                      <small title={existing[0]}>{existing[0]}</small>
+                      {#if existing.length > 1}<small>+{existing.length - 1} more</small>{/if}
+                    {/if}
                   </label>
                 {/each}
               </div>
-              <p>
-                Preview <span class="label-chip" data-color={color}>
-                  {name.trim() || 'New label'}
-                </span>
-              </p>
+              {#if activeLabels.length}
+                <label class="reuse-colour">
+                  Reuse label colour
+                  <select
+                    value=""
+                    onchange={(event) => {
+                      const item = activeLabels.find(
+                        (label) => label.id === event.currentTarget.value,
+                      );
+                      if (item) color = item.color;
+                      event.currentTarget.value = '';
+                    }}
+                  >
+                    <option value="">Choose an existing label</option>
+                    {#each activeLabels as item (item.id)}<option value={item.id}>
+                        {item.name}
+                      </option>{/each}
+                  </select>
+                </label>
+              {/if}
             </fieldset>
           {/if}
           <button class="button primary" disabled={busy}>
@@ -412,8 +436,14 @@
   }
   .swatch-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    max-width: 44rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.4rem), 1fr));
     gap: 0.35rem;
+  }
+  @media (max-width: 600px) {
+    .swatch-grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.9rem), 1fr));
+    }
   }
   .swatch {
     padding: 0.35rem;
@@ -424,6 +454,17 @@
     cursor: pointer;
     min-height: 44px;
     overflow-wrap: anywhere;
+  }
+  .reuse-colour {
+    max-width: 24rem;
+    margin-top: 0.65rem;
+  }
+  .reuse-colour select {
+    width: 100%;
+  }
+  .swatch:has(:focus-visible) {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
   }
   .swatch:has(:checked) {
     border-color: currentColor;
@@ -437,9 +478,12 @@
   .swatch input {
     min-height: 1rem;
     width: 1rem;
-    accent-color: var(--accent);
+    accent-color: currentColor;
   }
   .swatch small {
     display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

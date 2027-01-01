@@ -4,7 +4,7 @@
   import type { Transaction } from '#lib/api.ts';
   import { modifier } from '#lib/keyboard.ts';
   import type { ClassificationItem } from '../classification/types.ts';
-  import CategoryIcon from '../classification/CategoryIcon.svelte';
+  import Pictogram from '#lib/components/Pictogram.svelte';
   import LabelChip from '../classification/LabelChip.svelte';
   import Advice from './Advice.svelte';
   import Favourites from './Favourites.svelte';
@@ -294,7 +294,7 @@
           onclick={() => choose(item.id)}
         >
           {#if !searching}<kbd aria-hidden="true">{i + 1}</kbd>{/if}
-          {#if category}<LabelChip {item} />{:else}<CategoryIcon name={item.name} />{item.name}{/if}
+          {#if category}<LabelChip {item} />{:else}<Pictogram name={item.name} />{item.name}{/if}
         </button>
         {#if category && !searching}
           <button

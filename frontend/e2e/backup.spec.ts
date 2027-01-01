@@ -34,7 +34,25 @@ test('account replacement requires a fresh preview and explicit consent', async 
   const replace = region.getByRole('button', { name: 'Replace account data' });
   const confirm = region.getByRole('checkbox');
   await picker.setInputFiles(path);
+  let releasePreview!: () => void;
+  const paused = new Promise<void>((resolve) => (releasePreview = resolve));
+  await page.route(
+    '**/api/backup/preview',
+    async (route) => {
+      await paused;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await preview.click();
+  try {
+    await expect(region.getByRole('status')).toContainText('Checking backup');
+    await expect(page.getByRole('button', { name: '← Back', exact: true })).toBeDisabled();
+    await page.getByRole('link', { name: 'Ledger', exact: true }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+  } finally {
+    releasePreview();
+  }
   await expect(replace).toBeDisabled();
   await region.getByRole('button', { name: 'Cancel replacement' }).click();
   await expect(picker).toHaveValue('');

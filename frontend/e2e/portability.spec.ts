@@ -62,7 +62,7 @@ test('all-entry CSV download restores classification and optional sources throug
     0,
   );
   await openSettings(page);
-  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const settings = page.getByRole('region', { name: 'Settings', exact: true });
   await expect(settings.getByRole('region', { name: 'Export and Restore' })).toBeVisible();
   await settings.screenshot({ path: info.outputPath('settings-export.png') });
   const downloading = page.waitForEvent('download');
@@ -71,7 +71,7 @@ test('all-entry CSV download restores classification and optional sources throug
   expect(download.suggestedFilename()).toBe('coinz-entries.csv');
   const file = info.outputPath('coinz-entries.csv');
   await download.saveAs(file);
-  await settings.getByRole('button', { name: 'Close settings', exact: true }).click();
+  await settings.getByRole('button', { name: '← Back', exact: true }).click();
   await post('/transactions/bulk-delete', { ids });
   await transactionAction(page, 'Import CSV');
   const dialog = page.getByRole('region', { name: 'Import CSV', exact: true });

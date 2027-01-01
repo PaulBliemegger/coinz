@@ -276,3 +276,13 @@ atomic rejection. `frontend/e2e/settings-portability.spec.ts` defines desktop/ph
 both downloads, unsupported-version rejection, preview cancellation, setup-only
 account rejection and a settings-then-entries round trip. The round trip checks
 the archived category assignment, source and exact entry amount.
+
+### Label colour compatibility
+
+Settings JSON and account backup version 1 preserve the exact named colour for
+each label, including archived labels. Existing version 1 files with the
+original five identifiers still restore. Older builds reject a file that uses
+a newly introduced colour. A binary predating migration 0003 cannot open the
+upgraded database. To roll back, use a pre-upgrade database backup. Entry CSV
+carries label names. A name matched to an existing label keeps its colour, and
+a new label created by the CSV importer uses Sage.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Pictogram from '#lib/components/Pictogram.svelte';
   import type { Transaction } from '#lib/api.ts';
   import type { ClassificationItem } from '../classification/types.ts';
   let {
@@ -22,9 +23,12 @@
   </span>
 {:else if category && advice}
   <button class="button suggestion" {disabled} onclick={() => accept(category.id)}>
-    Use {category.name} · {advice.rules.length
-      ? 'Rule · ' + advice.rules.join(', ')
-      : 'History'}{advice.support ? ' · ' + advice.support + ' recorded' : ''}
+    <Pictogram name={category.name} />
+    <span>
+      Use {category.name} · {advice.rules.length
+        ? 'Rule · ' + advice.rules.join(', ')
+        : 'History'}{advice.support ? ' · ' + advice.support + ' recorded' : ''}
+    </span>
   </button>
 {/if}
 
@@ -36,6 +40,10 @@
     padding: 0.3rem;
   }
   .suggestion {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    text-align: left;
     background: var(--status-fill);
     color: var(--status-ink);
     border-color: var(--accent);

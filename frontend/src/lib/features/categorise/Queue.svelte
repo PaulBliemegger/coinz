@@ -4,7 +4,7 @@
   import LabelChip from '../classification/LabelChip.svelte';
   import TransactionEditor from '../ledger/TransactionEditor.svelte';
   import { rankCategories, readPins } from './shortcuts.ts';
-  import { reviewGroups } from './groups.ts';
+  import { reviewGroups, type ReviewPosition } from './groups.ts';
   import RuleEditor from '../rules/RuleEditor.svelte';
   import type { RuleSeed } from '../rules/types.ts';
   import ReviewList from './ReviewList.svelte';
@@ -92,7 +92,7 @@
   let preferred = $state('');
   const current = $derived(passRows.find((row) => row.id === preferred) ?? passRows[0]);
   let edited = $state<Transaction>();
-  let listAnchor = $state('');
+  let listPosition = $state<ReviewPosition>();
   async function editorClosed(entry: Transaction, saved: boolean) {
     edited = undefined;
     if (saved) {
@@ -101,7 +101,8 @@
             group.rows.some((row) => row.id === entry.id),
           )
         : undefined;
-      listAnchor = activeGroup?.rows.find((row) => row.id !== entry.id)?.id ?? entry.id;
+      if (listPosition && listPosition.members.length > 1)
+        listPosition.members = listPosition.members.filter((id) => id !== entry.id);
       // Changing a row can move it to a different page or outside the current scope.
       const groupToKeep = reviewing ? activeGroup?.rows.map((row) => row.id) : undefined;
       status = list
@@ -116,7 +117,7 @@
       queue?.querySelectorAll<HTMLButtonElement>('[data-edit-entry]') ?? [],
     ).find((button) => button.dataset.editEntry === entry.id);
     if (target) target.focus({ preventScroll: true });
-    else if (list) queue?.querySelector<HTMLElement>('button[aria-expanded="true"]')?.focus();
+    else if (list) focusList();
   }
   let reviewing = $state('');
   const similar = $derived(
@@ -174,7 +175,6 @@
     groupToKeep?: string[],
   ): Promise<void> {
     if (!keep) preferred = '';
-    if (!keep) listAnchor = '';
     reviewing = '';
     busy = true;
     error = '';
@@ -228,6 +228,15 @@
     }
   }
   let queue = $state<HTMLElement>();
+  function focusList() {
+    queue?.querySelector<HTMLElement>('[data-active-group], .end')?.focus({ preventScroll: true });
+  }
+  async function changeListPage(page: number) {
+    listPosition = undefined;
+    await load(page);
+    await tick();
+    focusList();
+  }
   async function returnToFocus() {
     list = false;
     rows = [];
@@ -311,10 +320,9 @@
       if (reviewing) await returnToFocus();
       else {
         await load(list && !category ? undoPage : undefined);
-        if (!list) {
-          await tick();
-          await focusReceipt();
-        }
+        await tick();
+        if (list) focusList();
+        else await focusReceipt();
       }
     } catch (cause) {
       error = cause instanceof Error ? cause.message : 'Could not save this category.';
@@ -332,7 +340,9 @@
       busy ||
       unavailable ||
       queue?.closest('[hidden]') ||
-      document.querySelector('dialog[open],.user-menu[open],nav.more,[role="dialog"]:not([hidden])')
+      document.querySelector(
+        'dialog[open],.user-menu:popover-open,nav.more,[role="dialog"]:not([hidden])',
+      )
     )
       return;
     const target = event.target;
@@ -362,7 +372,7 @@
 </script>
 
 <svelte:window onkeydown={shortcut} />
-<section bind:this={queue} class="queue" aria-label="Categorise entries">
+<section bind:this={queue} class="queue" class:list aria-label="Categorise entries">
   <div class="line">
     <strong>{scope}</strong><span aria-live="polite">{remaining ?? '…'} remaining</span>
   </div>
@@ -400,6 +410,8 @@
         disabled={busy}
         aria-pressed={list}
         onclick={() => {
+          if (list) return;
+          listPosition = undefined;
           list = true;
           void load();
         }}
@@ -435,7 +447,8 @@
       {#key rows}
         <ReviewList
           {reviewing}
-          anchor={listAnchor}
+          position={listPosition}
+          ongroupchanged={(position) => (listPosition = position)}
           edit={(entry) => (edited = entry)}
           rows={reviewing ? passRows : rows}
           {categories}
@@ -443,7 +456,7 @@
           {save}
           {pageNumber}
           {pages}
-          {load}
+          load={changeListPage}
         />
       {/key}
     {:else if current}
@@ -480,6 +493,7 @@
           assign={(id, suggestion, labels) => save([entry], id, undefined, suggestion, labels)}
           similarCount={similar?.rows.length}
           review={() => {
+            listPosition = undefined;
             reviewing = entry.id;
             list = true;
           }}
@@ -583,6 +597,9 @@
     max-width: 42rem;
     margin: auto;
     overflow-wrap: anywhere;
+  }
+  .queue.list {
+    max-width: 74rem;
   }
   .line {
     display: flex;

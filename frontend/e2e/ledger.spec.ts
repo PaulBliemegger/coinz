@@ -319,12 +319,15 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await expect(page.getByText(/Try another search or a wider date range/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('empty-search.png') });
   await page.getByLabel('From', { exact: true }).fill('01.11.2026');
-  await openAccount(page);
-  await page.getByLabel('Appearance', { exact: true }).selectOption('dark');
   await openSettings(page);
+  await page.keyboard.press('+');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Appearance mode', exact: true }).selectOption('dark');
   await page.getByLabel('Always show selection controls').check();
-  await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+  await page.getByRole('button', { name: '← Back', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-appearance', 'dark');
+  await expect(page.getByLabel('Search descriptions')).toHaveValue('lunch');
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('01.11.2026');
   await page.getByRole('checkbox', { name: 'Select displayed entries', exact: true }).check();
   await deleteBin.click();
   const singleConfirmation = page.getByRole('dialog', { name: 'Delete 1 entry?', exact: true });

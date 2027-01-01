@@ -1,5 +1,5 @@
 <script lang="ts">
-  import CategoryIcon from '../classification/CategoryIcon.svelte';
+  import Pictogram from '#lib/components/Pictogram.svelte';
   import { resolve } from '$app/paths';
   import { money } from '#lib/money.ts';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -75,7 +75,7 @@
       <ul>
         {#each slices as slice (slice.category?.id ?? 'uncategorized')}<li>
             <a href={resolve(path(slice.category?.id ?? null))}>
-              <CategoryIcon name={slice.category?.name ?? 'Uncategorized'} />
+              <Pictogram name={slice.category?.name ?? 'Uncategorized'} />
               {slice.category?.name ?? 'Uncategorized'} · {money(slice.amount_cents)}
             </a>
           </li>{/each}
@@ -121,7 +121,7 @@
         {#each segments as slice (slice.category?.id ?? 'uncategorized')}<li>
             <a href={resolve(path(slice.category?.id ?? null))}>
               <span class="swatch" style:background={slice.color} aria-hidden="true"></span><span>
-                <CategoryIcon name={slice.category?.name ?? 'Uncategorized'} />
+                <Pictogram name={slice.category?.name ?? 'Uncategorized'} />
                 {slice.category?.name ?? 'Uncategorized'}{slice.category?.archived
                   ? ' · Archived'
                   : ''}

@@ -1,4 +1,4 @@
-import { openAccount, openSettings } from './navigation';
+import { openSettings } from './navigation';
 import { expect, test, type Page } from '@playwright/test';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -33,15 +33,14 @@ test('first choice, Settings, reload and independent System and Dark modes', asy
   await expect(html).toHaveCSS('background-color', 'rgb(42, 34, 32)');
   await expect(firstLaunch).toBeHidden();
 
-  await openAccount(page);
-  await page.getByLabel('Appearance', { exact: true }).selectOption('dark');
   await openSettings(page);
-  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await page.getByRole('combobox', { name: 'Appearance mode', exact: true }).selectOption('dark');
+  const settings = page.getByRole('region', { name: 'Settings' });
   await settings.getByLabel('Color palette').selectOption('lavender');
   await expect(html).toHaveAttribute('data-appearance', 'dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(html).toHaveCSS('background-color', 'rgb(37, 33, 44)');
-  await settings.getByRole('button', { name: 'Close settings' }).click();
+  await settings.getByRole('button', { name: '← Back' }).click();
   await page.reload();
   await expect(html).toHaveAttribute('data-palette', 'lavender');
   await expect(html).toHaveAttribute('data-appearance', 'dark');
