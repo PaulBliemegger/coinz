@@ -157,7 +157,7 @@
   {@const chosen = group.rows.filter((e) => selected.includes(e.id))}
   <section id={`${layoutId}-detail`} class="group-detail" aria-labelledby={`${layoutId}-title`}>
     <header class="group-summary">
-      <h3 id={`${layoutId}-title`}>{wide.current ? group.phrase : 'Group entries'}</h3>
+      <h3 id={`${layoutId}-title`}>{group.phrase}</h3>
       <span>
         {money(
           String(group.rows.reduce((sum, entry) => sum + BigInt(entry.amount_cents), 0n)),
@@ -210,10 +210,12 @@
       </div>
       <button
         class="button primary"
+        aria-label={`Apply to ${chosen.length} selected`}
         disabled={busy || !category || !chosen.length}
         onclick={() => save(chosen, category, group.individual ? undefined : group.phrase)}
       >
-        Apply to {chosen.length} selected
+        {#if wide.current}Apply to {chosen.length} selected
+        {:else}Apply{chosen.length ? ` to ${chosen.length}` : ''}{/if}
       </button>
     </div>
     {#each group.rows as entry (entry.id)}
@@ -418,6 +420,11 @@
   }
   .category-picker .empty {
     visibility: hidden;
+  }
+  @media (max-width: 1000px) {
+    .category-picker .empty {
+      display: none;
+    }
   }
   .back {
     margin: 0.4rem 0;
