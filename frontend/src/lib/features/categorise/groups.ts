@@ -1,5 +1,7 @@
 import { sharedPatterns } from '../imports/patterns.ts';
 
+export type ReviewPosition = { index: number; members: string[]; individual: boolean };
+
 const generic = /^(card|credit|debit|eur|payment|pos|purchase|sepa|transaction|transfer|visa)$/iu;
 export function meaningful(description: string) {
   return description

@@ -330,14 +330,19 @@ pictograms are decorative and unmatched names use a folder.
 
 List groups the same queue by source and shared import phrases or repeated
 whole descriptions. Generic payment words alone do not form groups. Amounts
-are signed page totals. List initially opens the first group with zero rows
-selected. Collapse it or open another group, select rows or select the group and
-exclude exceptions, choose a category and Apply to the stated number. Individual entries have no group shortcut. Selection
-is local to this expanded group and page of up to 100. Changing page, group
-or view and refreshing discard it. Filter categories by name. A unique match selects the
+are signed page totals. The desktop group index stays beside the active group,
+with its name and row count. The first relevant group opens with zero selected.
+Up/Down and Home/End move between groups and Tab continues to the group details.
+On narrow screens each group expands inline and **Back to groups** collapses
+the details and returns focus to the group button. Select rows or select the
+group and exclude exceptions, then choose a category and Apply to the stated
+number. Individual entries have no group shortcut. Selection is local to this
+group and page of up to 100. Changing page, group or view and refreshing discard
+it. Filter categories by name. A unique match selects the
 category, Enter chooses the first match, and Apply remains explicit.
 Keep the reviewed page after Apply and restore it on Undo, clamping to
-the last available page. Cross-group and cross-page selection are deferred.
+the last available page. Keep a group with surviving rows after Apply or edit,
+or open the next available group. Cross-group and cross-page selection are deferred.
 
 In Focus, **Review N similar entries** opens the current group directly,
 excluding skips from this pass. Apply returns to Focus within the same

@@ -20,6 +20,7 @@ const regularUsers = projects.flatMap((project) =>
     'acceptance-two',
     'pins',
     'list',
+    'list-index',
     'advice',
     'navigation',
     'synthetic-household-account-with-a-deliberately-long-display-name',
