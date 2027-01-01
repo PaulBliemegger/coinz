@@ -27,6 +27,19 @@ test('Focus keeps failures, skips and undo distinct across 101 entries', async (
   await post('imports/commit', { csv, decisions: [] });
   await page.goto('/categorise');
   const receipt = page.getByRole('region', { name: 'Current entry' });
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(
+    nav.getByRole('link', { name: 'Categorise', exact: true }).locator('linearGradient'),
+  ).toHaveCount(1);
+  await expect(
+    nav.getByRole('link', { name: 'Overview', exact: true }).locator('linearGradient'),
+  ).toHaveCount(0);
+  await expect(page.locator('.choices linearGradient')).toHaveCount(3);
+  const foilIds = await page
+    .locator('linearGradient')
+    .evaluateAll((icons) => icons.map((icon) => icon.id));
+  expect(foilIds.length).toBe(new Set(foilIds).size);
+
   const count = (n: number) =>
     expect(page.getByText(n + ' remaining', { exact: true })).toBeVisible();
   await count(101);

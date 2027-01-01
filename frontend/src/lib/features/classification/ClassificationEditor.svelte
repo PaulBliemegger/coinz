@@ -1,5 +1,5 @@
 <script lang="ts">
-  import CategoryIcon from './CategoryIcon.svelte';
+  import Pictogram from '#lib/components/Pictogram.svelte';
   import { tick } from 'svelte';
   import { api } from '#lib/api.ts';
   import LabelChip from './LabelChip.svelte';
@@ -177,7 +177,7 @@
       disabled={busy || disabled || categoryLocked}
       onclick={() => open('category')}
     >
-      <CategoryIcon name={category?.name ?? ''} />
+      <Pictogram name={category?.name ?? ''} />
       {#if compactUncategorized && !category}<span>Set category</span>
       {:else}
         <span>{category?.name ?? categoryFallback}</span><span

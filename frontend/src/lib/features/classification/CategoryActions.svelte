@@ -1,6 +1,6 @@
 <script lang="ts">
   import { escapeToCancel } from '../ledger/escape.ts';
-  import CategoryIcon from './CategoryIcon.svelte';
+  import Pictogram from '#lib/components/Pictogram.svelte';
   import type { ClassificationItem } from './types.ts';
   let {
     item,
@@ -32,7 +32,7 @@
     if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) open = false;
   }}
 >
-  <CategoryIcon name={item.name} />
+  <Pictogram name={item.name} />
   <button class="name" disabled={busy} aria-label={'Edit ' + item.name} onclick={() => edit(item)}>
     {item.name}{item.archived ? ' · Archived' : ''}
   </button>

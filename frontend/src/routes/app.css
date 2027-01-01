@@ -1234,13 +1234,3 @@ kbd {
     font-size: 1.4rem;
   }
 }
-
-:root {
-  --icon-foil: light-dark(#eddbcc, #58454d);
-}
-[data-palette='clay'] {
-  --icon-foil: light-dark(#eed8c3, #624936);
-}
-[data-palette='sage'] {
-  --icon-foil: light-dark(#dbe8df, #3c5148);
-}

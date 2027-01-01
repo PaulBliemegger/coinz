@@ -91,3 +91,13 @@ Show summary first (#51). Preview the real total including preserved targets bef
 Compare matching periods. Separate spending without targets.
 
 ![trends](trends.webp)
+
+### Implemented foil accents
+
+Category pictograms and active navigation use the coin mark’s apricot, blush
+and sea-glass gradient on details such as a basket rim, cup bowl or chart bar.
+The app uses lower-luminance stops in dark appearance to keep contours legible.
+Inactive navigation keeps the same outline without the fill. Cash has a note
+pictogram and unmatched category names use a folder. The Overview bars and
+Trends category labels share the same pictograms; chart colours retain their
+existing meaning.

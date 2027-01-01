@@ -1,5 +1,5 @@
 <script lang="ts">
-  import CategoryIcon from '../classification/CategoryIcon.svelte';
+  import Pictogram from '#lib/components/Pictogram.svelte';
   import { resolve } from '$app/paths';
   import type { CategorySpending } from '#lib/api.ts';
   import BudgetVariance from '../budgets/BudgetVariance.svelte';
@@ -50,7 +50,7 @@
           >
             <span class="category-bar-heading">
               <span class="category-bar-name">
-                <CategoryIcon name={item.category?.name ?? 'Uncategorized'} />
+                <Pictogram name={item.category?.name ?? 'Uncategorized'} />
                 {item.category?.name ?? 'Uncategorized'}
                 {#if item.category?.archived}<small class="muted">Archived</small>{/if}
               </span>

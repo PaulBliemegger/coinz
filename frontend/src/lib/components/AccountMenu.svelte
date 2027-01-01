@@ -1,5 +1,6 @@
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity';
+  import Pictogram from './Pictogram.svelte';
   import type { Snippet } from 'svelte';
   import { escapeToCancel } from '../features/ledger/escape.ts';
 
@@ -48,9 +49,7 @@
   popovertarget="account-menu"
   bind:this={trigger}
 >
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-    <circle cx="12" cy="8" r="3" /><path d="M5 20v-2a7 7 0 0 1 14 0v2" />
-  </svg>
+  <Pictogram name="account" destination foil={settingsActive} size={20} />
   <span>{username}</span>
   <svg
     class="chevron"
@@ -104,11 +103,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .account-trigger svg {
-    width: 20px;
-    height: 20px;
-    flex: none;
   }
   .account-trigger .chevron {
     width: 16px;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import Pictogram from '#lib/components/Pictogram.svelte';
   import Advice from './Advice.svelte';
   import { selectEntry } from '../ledger/selection.ts';
   import RoundSelection from '#lib/components/selection/RoundSelection.svelte';
@@ -193,12 +194,20 @@
             category = matches[0].id;
         }}
       />
-      <select aria-label="Category for selection" disabled={busy} bind:value={category}>
-        <option value="">
-          {matches.length ? 'Choose category' : 'No matching categories'}
-        </option>
-        {#each matches as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-      </select>
+      <div class="category-picker">
+        <span class:empty={!category}>
+          <Pictogram
+            name={categories.find((item) => item.id === category)?.name ?? ''}
+            foil={!!category}
+          />
+        </span>
+        <select aria-label="Category for selection" disabled={busy} bind:value={category}>
+          <option value="">
+            {matches.length ? 'Choose category' : 'No matching categories'}
+          </option>
+          {#each matches as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+        </select>
+      </div>
       <button
         class="button primary"
         disabled={busy || !category || !chosen.length}
@@ -395,11 +404,23 @@
     flex-basis: 100%;
     font-size: 0.875rem;
   }
-  input[type='search'],
-  select {
+  .category-picker,
+  input[type='search'] {
     max-width: 100%;
     flex: 1;
     min-width: min(100%, 10rem);
+  }
+  .category-picker {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .category-picker select {
+    min-width: 0;
+    width: 100%;
+  }
+  .category-picker .empty {
+    visibility: hidden;
   }
   .back {
     margin: 0 0.55rem 0.55rem;
