@@ -22,6 +22,7 @@ const regularUsers = projects.flatMap((project) =>
     'list',
     'advice',
     'navigation',
+    'synthetic-household-account-with-a-deliberately-long-display-name',
     'transfer',
     'user',
     'keyboard',

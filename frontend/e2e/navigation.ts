@@ -30,7 +30,7 @@ async function revealMore(page: Page, control: ReturnType<Page['locator']>) {
 }
 
 export async function openAccount(page: Page) {
-  const profile = page.locator('.user-menu > summary');
+  const profile = page.locator('#account-trigger');
   await revealMore(page, profile);
   await profile.click();
 }

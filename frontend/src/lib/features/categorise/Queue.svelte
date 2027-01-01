@@ -332,7 +332,9 @@
       busy ||
       unavailable ||
       queue?.closest('[hidden]') ||
-      document.querySelector('dialog[open],.user-menu[open],nav.more,[role="dialog"]:not([hidden])')
+      document.querySelector(
+        'dialog[open],.user-menu:popover-open,nav.more,[role="dialog"]:not([hidden])',
+      )
     )
       return;
     const target = event.target;

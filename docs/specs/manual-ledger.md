@@ -356,9 +356,10 @@ alongside manual entry.
 
 ## Appearance and user menu
 
-Clicking the username opens a native disclosure containing Appearance and
-Log out. On phones the account disclosure is in More. Escape and outside pointer
-interaction close it. The separate Settings action opens the
+The account button opens an anchored popover containing Appearance and Log out.
+It opens above the expanded sidebar footer, beside the collapsed rail, or above
+the account button in More on phones. Escape returns focus to the trigger and
+outside presses dismiss the popover. The separate Settings action opens the
 sidebar with selection visibility and the implemented
 [data portability controls](data-portability.md).
 

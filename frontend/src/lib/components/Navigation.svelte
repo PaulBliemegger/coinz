@@ -146,71 +146,77 @@
         {collapsed ? '»' : '«'}
       </button>
     </div>
-    <div class="global-actions">
-      <button
-        id="add-transaction"
-        class="button primary"
-        aria-label="Add transaction"
-        title="Add transaction"
-        aria-keyshortcuts={addShortcut ? 'Plus Shift+F2' : undefined}
-        disabled={actionsDisabled}
-        onclick={add}
-      >
-        {#if addShortcut && !collapsed}
-          <kbd aria-hidden="true">+</kbd>
-        {:else}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        {/if}
-        <span>Add transaction</span>
-      </button>
-      <button
-        aria-label="Import CSV"
-        title="Import CSV"
-        disabled={actionsDisabled}
-        onclick={importcsv}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6" />
-        </svg>
-        <span>Import CSV</span>
-      </button>
-    </div>
   {/if}
-  {#each ordered as [id, name, path, icon] (id)}
-    {#if !compact.current && (id === 'entries' || id === 'category')}
-      <div class="divider"><span>{id === 'entries' ? 'Transactions' : 'Organise'}</span></div>
+  <div class="destinations">
+    {#if !compact.current}
+      <div class="global-actions">
+        <button
+          id="add-transaction"
+          class="button primary"
+          aria-label="Add transaction"
+          title="Add transaction"
+          aria-keyshortcuts={addShortcut ? 'Plus Shift+F2' : undefined}
+          disabled={actionsDisabled}
+          onclick={add}
+        >
+          {#if addShortcut && !collapsed}
+            <kbd aria-hidden="true">+</kbd>
+          {:else}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          {/if}
+          <span>Add transaction</span>
+        </button>
+        <button
+          aria-label="Import CSV"
+          title="Import CSV"
+          disabled={actionsDisabled}
+          onclick={importcsv}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6" />
+          </svg>
+          <span>Import CSV</span>
+        </button>
+      </div>
     {/if}
-    {#if compact.current && id === 'insights'}
-      <button
-        class:active={mobileOrder.indexOf(view) >= 4}
-        bind:this={toggle}
-        aria-expanded={more}
-        onclick={() => (more = !more)}
+    {#each ordered as [id, name, path, icon] (id)}
+      {#if !compact.current && (id === 'entries' || id === 'category')}
+        <div class="divider"><span>{id === 'entries' ? 'Transactions' : 'Organise'}</span></div>
+      {/if}
+      {#if compact.current && id === 'insights'}
+        <button
+          class:active={mobileOrder.indexOf(view) >= 4}
+          bind:this={toggle}
+          aria-expanded={more}
+          onclick={() => (more = !more)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12h1m6 0h1m6 0h1" stroke-width="4" />
+          </svg>
+          More
+        </button>
+      {/if}
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- Each destination is resolved above. -->
+      <a
+        href={path}
+        aria-current={view === id ? 'page' : undefined}
+        aria-label={name}
+        title={id === 'categorise' && count !== undefined
+          ? `${count} unsorted across all entries`
+          : name}
+        class:extra={!['home', 'entries', 'categorise', 'budgets'].includes(id)}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 12h1m6 0h1m6 0h1" stroke-width="4" />
+          {#if view === id}<circle class="foil" cx="12" cy="12" r="10" />{/if}<path d={icon} />
         </svg>
-        More
-      </button>
-    {/if}
-    <!-- eslint-disable svelte/no-navigation-without-resolve -- Each destination is resolved above. -->
-    <a
-      href={path}
-      aria-current={view === id ? 'page' : undefined}
-      aria-label={name}
-      title={id === 'categorise' && count !== undefined
-        ? `${count} unsorted across all entries`
-        : name}
-      class:extra={!['home', 'entries', 'categorise', 'budgets'].includes(id)}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        {#if view === id}<circle class="foil" cx="12" cy="12" r="10" />{/if}<path d={icon} />
-      </svg>
-      <span>{name}</span>
-      {#if id === 'categorise' && count !== undefined}<small aria-hidden="true">{count}</small>{/if}
-    </a>
-    <!-- eslint-enable svelte/no-navigation-without-resolve -->
-  {/each}
+        <span>{name}</span>
+        {#if id === 'categorise' && count !== undefined}<small aria-hidden="true">
+            {count}
+          </small>{/if}
+      </a>
+      <!-- eslint-enable svelte/no-navigation-without-resolve -->
+    {/each}
+  </div>
   <button
     class="extra settings"
     aria-label="Open Settings"
@@ -318,8 +324,16 @@
       font-weight: 600;
       color: var(--muted);
     }
-    .settings {
-      margin-top: auto;
+    .destinations {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .brand,
+    .settings,
+    .account {
+      flex: none;
     }
     nav .settings {
       border-top: 1px solid var(--line);
@@ -363,6 +377,9 @@
       border: 0;
       border-top: 1px solid var(--line);
       max-height: 70dvh;
+    }
+    .destinations {
+      display: contents;
     }
     nav a,
     nav button {

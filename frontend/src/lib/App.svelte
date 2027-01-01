@@ -7,6 +7,7 @@
   import { SvelteURL } from 'svelte/reactivity';
   import PaletteSelect from '#lib/features/settings/PaletteSelect.svelte';
   import Navigation from './components/Navigation.svelte';
+  import AccountMenu from './components/AccountMenu.svelte';
   import CoinMark from '#lib/components/CoinMark.svelte';
   import {
     applyPalette,
@@ -58,7 +59,6 @@
     appearanceKey,
     type Appearance,
   } from '#lib/appearance.ts';
-  import { escapeToCancel } from '#lib/features/ledger/escape.ts';
   let {
     view,
   }: {
@@ -171,7 +171,7 @@
     resetImportReceipt();
     importScroll = window.scrollY;
     importTrigger = restoreEntries
-      ? (userMenu?.querySelector('summary') ?? null)
+      ? (document.getElementById('account-trigger') ?? null)
       : document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
@@ -197,7 +197,7 @@
     entryOpen = false;
     ruleSeed = null;
     ruleBusy = false;
-    if (userMenu) userMenu.open = false;
+    closeAccountMenu();
     settingsDialog?.close();
   });
   let alwaysSelection = $state(false);
@@ -228,7 +228,9 @@
     palette = value;
     savePalette(value);
   }
-  let userMenu = $state<HTMLDetailsElement>();
+  function closeAccountMenu() {
+    document.getElementById('account-menu')?.hidePopover();
+  }
   let appearance = $state<Appearance>('system');
   function chooseAppearance(value: string) {
     appearance = parseAppearance(value);
@@ -459,8 +461,9 @@
       (view !== 'home' && view !== 'entries') ||
       importOpen ||
       entryOpen ||
-      userMenu?.open ||
-      document.querySelector('dialog[open], nav.more, [role="dialog"]:not([hidden])') ||
+      document.querySelector(
+        'dialog[open], .user-menu:popover-open, nav.more, [role="dialog"]:not([hidden])',
+      ) ||
       (event.target instanceof HTMLElement &&
         (event.target.isContentEditable ||
           event.target.closest('input, textarea, select, [role="textbox"], [role="combobox"]')))
@@ -499,13 +502,7 @@
   }
 </script>
 
-<svelte:window
-  onkeydown={entryShortcut}
-  onclick={(event) => {
-    if (userMenu?.open && event.target instanceof Node && !userMenu.contains(event.target))
-      userMenu.open = false;
-  }}
-/>
+<svelte:window onkeydown={entryShortcut} />
 
 <svelte:head>
   <title>coinz · A little clarity</title>
@@ -573,51 +570,25 @@
       add={openEntry}
       importcsv={openImport}
       settings={() => {
-        if (userMenu) userMenu.open = false;
+        closeAccountMenu();
         settingsOpen = true;
         settingsDialog.showModal();
       }}
     >
       {#snippet account()}
-        <details
-          class="user-menu"
-          bind:this={userMenu}
-          use:escapeToCancel={() => {
-            if (userMenu) {
-              userMenu.open = false;
-              userMenu.querySelector('summary')?.focus();
-            }
-          }}
-        >
-          <summary aria-label={user?.username} title={user?.username}>
-            <span class="user-name">{user?.username}</span><svg
-              class="profile-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.7"
-              aria-hidden="true"
+        <AccountMenu username={user?.username ?? ''}>
+          <label>
+            Appearance<select
+              value={appearance}
+              onchange={(event) => chooseAppearance(event.currentTarget.value)}
             >
-              <circle cx="12" cy="8" r="3" /><path d="M5 20v-2a7 7 0 0 1 14 0v2" />
-            </svg><span aria-hidden="true">▾</span>
-          </summary>
-          <div class="user-dropdown">
-            <label>
-              <span id="appearance-label">Appearance</span><select
-                aria-labelledby="appearance-label"
-                value={appearance}
-                onchange={(event) => chooseAppearance(event.currentTarget.value)}
-              >
-                <option value="system">System</option><option value="light">Light</option><option
-                  value="dark"
-                >
-                  Dark
-                </option>
-              </select>
-            </label>
-            <button class="button quiet" onclick={logout} disabled={busy}>Log out</button>
-          </div>
-        </details>
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </label>
+          <button class="button quiet" onclick={logout} disabled={busy}>Log out</button>
+        </AccountMenu>
       {/snippet}
     </Navigation>
     <main
@@ -1010,48 +981,6 @@
     flex-wrap: wrap;
     gap: 0.5rem;
   }
-  .user-menu {
-    min-width: 0;
-  }
-  .user-menu summary {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding-inline: 0.5rem;
-    min-height: 44px;
-    cursor: pointer;
-    overflow-wrap: anywhere;
-  }
-  .profile-icon {
-    width: 20px;
-    height: 20px;
-    flex: none;
-  }
-  .user-dropdown {
-    padding: 0.55rem 0.35rem;
-    background: var(--paper);
-    display: grid;
-    gap: 0.4rem;
-  }
-  .user-dropdown select {
-    width: 100%;
-  }
-  :global(nav.collapsed) .user-menu summary {
-    justify-content: center;
-  }
-  :global(nav.collapsed) .user-menu summary span {
-    display: none;
-  }
-  :global(nav.collapsed) .user-dropdown {
-    position: fixed;
-    left: 4.25rem;
-    bottom: 0.5rem;
-    width: 12rem;
-    border: 1px solid var(--line);
-    border-radius: 0.75rem;
-    padding: 0.75rem;
-  }
-
   .palette-setting {
     margin-bottom: 1rem;
   }
