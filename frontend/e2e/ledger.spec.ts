@@ -322,7 +322,7 @@ test('dashboard, entry workspace, exact totals, editing, filters, theme and logo
   await openSettings(page);
   await page.keyboard.press('+');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
+  await page.getByRole('combobox', { name: 'Appearance mode', exact: true }).selectOption('dark');
   await page.getByLabel('Always show selection controls').check();
   await page.getByRole('button', { name: '← Back', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-appearance', 'dark');

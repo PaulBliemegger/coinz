@@ -4,6 +4,7 @@
   import { currency } from './regional.ts';
   import { onMount, tick } from 'svelte';
   import { SvelteURL } from 'svelte/reactivity';
+  import Pictogram from './components/Pictogram.svelte';
   import Navigation from './components/Navigation.svelte';
   import AccountMenu from './components/AccountMenu.svelte';
   import CoinMark from '#lib/components/CoinMark.svelte';
@@ -618,9 +619,11 @@
             disabled={settingsOpen || importOpen || importRemovalBusy}
             onclick={openSettings}
           >
-            Settings
+            <Pictogram name="settings" destination foil={false} size={20} /> Settings
           </button>
-          <button class="button quiet" onclick={logout} disabled={settingsWorking}>Log out</button>
+          <button class="button quiet" onclick={logout} disabled={settingsWorking}>
+            <Pictogram name="logout" destination foil={false} size={20} /> Log out
+          </button>
         </AccountMenu>
       {/snippet}
     </Navigation>

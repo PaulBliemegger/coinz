@@ -13,7 +13,7 @@
   // SVG paint servers are document-scoped, even when the path is inside the same icon.
   const gradient = $props.id();
   const categoryPaths: Record<string, string> = {
-    housing: 'M3 11 12 3l9 8v10H3zM10 21v-7h4v7',
+    housing: 'M2 11 12 2l10 9M4 10v11h16V10M10 21v-7h4v7',
     'utilities & communication':
       'M4 10h10v4a5 5 0 0 1-10 0zM6 10V5m6 5V5M9 19v3M16 3q5 1 5 6m-5-2q2 0 2 2',
     groceries: 'M2 10h20l-3 10H5zM6 10l4-7m8 7-4-7M9 13v4m6-4v4',
@@ -39,15 +39,15 @@
   };
   const folder = 'M3 6h7l2 3h9v11H3Z';
   const categoryAccents: Record<string, string> = {
-    housing: 'M3 11 12 3l9 8v2l-9-7-9 7Z',
+    housing: 'M2 11 12 2l10 9-2 2-8-7-8 7Z',
     'utilities & communication': 'M4 10h10v4a5 5 0 0 1-10 0Z',
-    groceries: 'M2 10h20l-1 4H3Z',
+    groceries: 'M2 10h20l-3 10H5Z',
     'eating out': 'M3 6h13v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6Z',
     transport: 'M5 5h14v7H5Z',
     health: categoryPaths.health,
     'personal care': 'M7 9h10v12H7Z',
     shopping: 'M5 8h14l2 13H3Z',
-    leisure: 'M15 5h6v5a2 2 0 0 0 0 4v5h-6Z',
+    leisure: 'M12 5h9v5a2 2 0 0 0 0 4v5h-9Z',
     accommodation: 'M4 12h17v4H4Z',
     vacation: 'M3 7h18v13H3Z',
     'gifts & donations': 'M4 11h16v10H4Z',
@@ -85,6 +85,7 @@
       'M10 3h4l1 3 3-1 2 3-2 3v2l2 3-2 3-3-1-1 3h-4l-1-3-3 1-2-3 2-3v-2L4 8l2-3 3 1Z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0Z',
       'M10 3h4l1 3 3-1 2 3-2 3v2l2 3-2 3-3-1-1 3h-4l-1-3-3 1-2-3 2-3v-2L4 8l2-3 3 1Z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0Z',
     ],
+    logout: ['M10 3H4v18h6m-2-9h13m-4-4 4 4-4 4', 'M4 3h6v18H4Z'],
     account: [
       'M15 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM5 20v-2a7 7 0 0 1 14 0v2Z',
       'M5 20v-2a7 7 0 0 1 14 0v2Z',
@@ -134,12 +135,12 @@
     flex: none;
   }
   .apricot {
-    stop-color: light-dark(#f0d7b6, #a37d58);
+    stop-color: light-dark(#f0d7b6, #aa8055);
   }
   .blush {
     stop-color: light-dark(#e6c6d6, #956c88);
   }
   .sea-glass {
-    stop-color: light-dark(#bdd6d0, #637f77);
+    stop-color: light-dark(#bdd6d0, #577d72);
   }
 </style>

@@ -116,10 +116,9 @@
   }
 </script>
 
-<p class="muted">
+<p class="muted review-scope">
   {#if reviewing}Review this group. Apply returns to Focus. Choose Focus to go back without saving.
-  {:else}Page {pageNumber} of {pages} · Select within one group on this page (up to 100). Changing group
-    or page clears the selection.{/if}
+  {:else}Page {pageNumber} of {pages} · Select up to 100 entries within one group.{/if}
 </p>
 {#if pages > 1 && !reviewing}<div class="actions">
     <button class="button" disabled={busy || pageNumber === 1} onclick={() => load(pageNumber - 1)}>
@@ -174,6 +173,7 @@
           <input
             type="checkbox"
             checked={!!eligible.length && chosen.length === eligible.length}
+            indeterminate={chosen.length > 0 && chosen.length < eligible.length}
             disabled={busy || !eligible.length}
             onchange={(event) =>
               (selected = event.currentTarget.checked ? eligible.map((e) => e.id) : [])}
@@ -254,48 +254,43 @@
 {/snippet}
 
 <div class="review-layout" class:wide={wide.current} bind:this={layout}>
-  {#if wide.current}
-    <section class="group-index" aria-label="Groups on this page">
-      <h3>Groups <span class="muted">· {groups.length}</span></h3>
-      <ul>
-        {#each groups as group, index (group)}
-          <li>{@render groupButton(group, index)}</li>
-        {/each}
-      </ul>
-    </section>
-    {#if groups[active]}
+  <section class="group-index" aria-label="Groups on this page">
+    <h3>Groups <span class="muted">· {groups.length}</span></h3>
+    <ul>
+      {#each groups as group, index (group)}
+        <li>{@render groupButton(group, index)}</li>
+      {/each}
+    </ul>
+  </section>
+  {#if groups[active]}
+    <div class="detail-column">
       {@render groupDetails(groups[active])}
-    {/if}
-  {:else}
-    <section class="group-index" aria-label="Groups on this page">
-      <h3>Groups <span class="muted">· {groups.length}</span></h3>
-      <ul>
-        {#each groups as group, index (group)}
-          <li>
-            {@render groupButton(group, index)}
-            {#if index === active}
-              {@render groupDetails(group)}
-              <button
-                class="button quiet back"
-                onclick={async () => {
-                  activate(index);
-                  await tick();
-                  layout.querySelectorAll<HTMLButtonElement>('.heading')[index]?.focus();
-                }}
-              >
-                Back to groups
-              </button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    </section>
+      {#if !wide.current}
+        <button
+          class="button quiet back"
+          onclick={async () => {
+            const index = active;
+            activate(index);
+            await tick();
+            layout.querySelectorAll<HTMLButtonElement>('.heading')[index]?.focus();
+          }}
+        >
+          Back to groups
+        </button>
+      {/if}
+    </div>
   {/if}
 </div>
 
 <style>
-  .review-layout.wide {
+  .review-layout {
     display: grid;
+    gap: 0.75rem;
+  }
+  .review-scope {
+    margin-bottom: 0.6rem;
+  }
+  .review-layout.wide {
     grid-template-columns: minmax(12rem, 3fr) minmax(0, 7fr);
     gap: 1rem;
     align-items: start;
@@ -307,8 +302,13 @@
     border-radius: 0.8rem;
     background: var(--paper);
   }
+  .detail-column {
+    min-width: 0;
+  }
   .group-index {
     padding: 0.45rem;
+    max-height: 12.5rem;
+    overflow: auto;
   }
   .wide .group-index {
     position: sticky;
@@ -365,9 +365,6 @@
   .group-detail {
     padding: clamp(0.55rem, 1.5vw, 1rem);
   }
-  .group-index .group-detail {
-    border: 0;
-  }
   .group-summary {
     display: flex;
     align-items: baseline;
@@ -423,7 +420,7 @@
     visibility: hidden;
   }
   .back {
-    margin: 0 0.55rem 0.55rem;
+    margin: 0.4rem 0;
   }
   label {
     display: flex;

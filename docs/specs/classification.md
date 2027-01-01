@@ -333,8 +333,8 @@ whole descriptions. Generic payment words alone do not form groups. Amounts
 are signed page totals. The desktop group index stays beside the active group,
 with its name and row count. The first relevant group opens with zero selected.
 Up/Down and Home/End move between groups and Tab continues to the group details.
-On narrow screens each group expands inline and **Back to groups** collapses
-the details and returns focus to the group button. Select rows or select the
+On narrow screens group details appear below the index. **Back to groups**
+collapses the details and returns focus to the group button. Select rows or select the
 group and exclude exceptions, then choose a category and Apply to the stated
 number. Individual entries have no group shortcut. Selection is local to this
 group and page of up to 100. Changing page, group or view and refreshing discard

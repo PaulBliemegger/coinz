@@ -69,7 +69,7 @@
     <section class="settings-card preferences" aria-labelledby="appearance-heading">
       <h2 id="appearance-heading">Appearance</h2>
       <label>
-        Appearance<select
+        Appearance mode<select
           value={appearance}
           onchange={(event) => onappearance(event.currentTarget.value)}
         >

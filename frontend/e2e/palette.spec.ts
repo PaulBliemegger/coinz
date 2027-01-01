@@ -34,7 +34,7 @@ test('first choice, Settings, reload and independent System and Dark modes', asy
   await expect(firstLaunch).toBeHidden();
 
   await openSettings(page);
-  await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
+  await page.getByRole('combobox', { name: 'Appearance mode', exact: true }).selectOption('dark');
   const settings = page.getByRole('region', { name: 'Settings' });
   await settings.getByLabel('Color palette').selectOption('lavender');
   await expect(html).toHaveAttribute('data-appearance', 'dark');

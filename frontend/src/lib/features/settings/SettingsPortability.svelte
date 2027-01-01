@@ -19,7 +19,7 @@
 </script>
 
 <section class="settings-portability" aria-labelledby="settings-data-title">
-  <h3 id="settings-data-title">Export and Restore</h3>
+  <h2 id="settings-data-title">Export and Restore</h2>
   <p>Download both files to move your ledger and setup to a fresh Coinz account.</p>
   <div class="download">
     <ExportButton filename="entries.csv" label="Download Entry CSV" />
@@ -33,7 +33,7 @@
     These files exclude logins, import history, transfer marks and refund links. Use Account backup
     to preserve them.
   </p>
-  <h4>Restore into a fresh account</h4>
+  <h3>Restore into a fresh account</h3>
   <p>
     Restore Settings JSON first, then Entry CSV. Settings restore requires an empty account: no
     entries, categories, labels, sources, profiles, rules or budgets. An empty ledger can still
@@ -76,12 +76,12 @@
   .restore-entries .button {
     justify-self: start;
   }
+  h2,
   h3,
-  h4,
   p {
     margin: 0;
   }
-  h4 {
+  h3 {
     margin-top: 0.75rem;
   }
 </style>

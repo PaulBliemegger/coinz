@@ -10,6 +10,7 @@
     children,
   }: { username: string; settingsActive: boolean; children: Snippet } = $props();
   const compact = new MediaQuery('(max-width: 1000px)');
+  const current = $derived(settingsActive && !compact.current);
   let trigger: HTMLButtonElement;
   let panel: HTMLElement;
 
@@ -44,13 +45,13 @@
   id="account-trigger"
   class="account-trigger"
   title={username}
-  aria-label={username}
-  aria-current={settingsActive && !compact.current ? 'page' : undefined}
+  aria-label={current ? `Settings, account controls for ${username}` : username}
+  aria-current={current ? 'page' : undefined}
   popovertarget="account-menu"
   bind:this={trigger}
 >
-  <Pictogram name="account" destination foil={settingsActive} size={20} />
-  <span>{username}</span>
+  <Pictogram name={current ? 'settings' : 'account'} destination foil={current} size={20} />
+  <span>{current ? 'Settings' : username}</span>
   <svg
     class="chevron"
     viewBox="0 0 16 16"
@@ -121,6 +122,13 @@
     background: var(--paper);
     color: var(--ink);
     box-shadow: 0 0.5rem 1.5rem #0002;
+  }
+  .user-menu :global(button.button) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.55rem;
+    text-align: left;
   }
   .user-menu:popover-open {
     display: grid;

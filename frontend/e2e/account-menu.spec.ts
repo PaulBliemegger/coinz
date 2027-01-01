@@ -86,10 +86,12 @@ test('direct Settings has one set of controls and a safe return after reload', a
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
   const heading = page.getByRole('heading', { name: 'Settings', level: 1 });
   await expect(heading).toBeFocused();
-  await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
+  await page.getByRole('combobox', { name: 'Appearance mode', exact: true }).selectOption('dark');
   await page.reload();
   await expect(heading).toBeFocused();
-  await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
+  await expect(page.getByRole('combobox', { name: 'Appearance mode', exact: true })).toHaveValue(
+    'dark',
+  );
   await page.getByRole('button', { name: '← Back to Overview', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'The bigger picture.' })).toBeVisible();
 });
