@@ -101,3 +101,22 @@ Inactive navigation keeps the same outline without the fill. Cash has a note
 pictogram and unmatched category names use a folder. The Overview bars and
 Trends category labels share the same pictograms; chart colours retain their
 existing meaning.
+
+### Running-app references
+
+Chromium captures from a disposable synthetic account. The short desktop
+account views use a 1200×520 viewport and the phone views use 375 CSS pixels.
+
+- Account controls [before the fix](review/account-before.webp),
+  [after the fix](review/account-short-light.webp), and
+  [beside the collapsed rail](review/account-collapsed-dark.webp).
+- Settings in [desktop light](review/settings-desktop-light.webp) and
+  [phone dark](review/settings-phone-dark.webp).
+- Categorise List with [two selected on desktop](review/list-desktop-light.webp)
+  and the [group index above details on phone](review/list-phone-dark.webp).
+- Focus and the active Categorise icon in [light](review/focus-icons-light.webp)
+  and [dark](review/focus-icons-dark.webp), and the
+  [Trends category pictogram](review/trends-icons-dark.webp).
+- [Label swatches and saved chips on desktop](review/label-colours-desktop-dark.webp),
+  including two named labels that share Teal, and the
+  [phone picker in light appearance](review/label-colours-phone-light.webp).
