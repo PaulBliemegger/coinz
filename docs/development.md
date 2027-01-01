@@ -201,6 +201,19 @@ six-version histories in WAL and DELETE mode with unchanged database bytes.
 
 ## Verification status
 
+### 2027-01-01, v0.2.2 workflow refinements
+
+Local `make check` passed on application revision `dd75529`, including 103
+Rust tests, 26 frontend tests, both production builds and 120 Chromium journeys
+across desktop and phone. The 20-entry keyboard Focus journey passed in both
+projects. The initial full run showed that the regional-preferences journey
+still expected the old Settings reload behavior. The updated journey verifies
+the saved preferences on `/settings` before returning to Overview.
+
+[Running-app screenshots](designs/workflows/README.md#running-app-references)
+use synthetic data in light and dark appearances, with phone and scale emulation.
+Owner acceptance is pending.
+
 ### 2026-12-25, v0.2.1 implementation branch
 
 `make quickcheck` and a fresh `make check` passed, including release checks,

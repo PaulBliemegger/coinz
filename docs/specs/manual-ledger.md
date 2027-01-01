@@ -233,10 +233,10 @@ row feedback. The selection scope and deletion semantics below are unchanged.
 
 On fine pointers row selection controls reveal on hover or keyboard focus. Reserve
 their space to avoid shifting content. Once any row is selected, show all controls.
-Touch devices keep controls visible. The separate Settings sidebar contains Always show selection
-controls, defaults off and stores only a boolean in localStorage; storage failure
-keeps the default/session view usable. It does not enable editing or contain finance
-or authentication data.
+Touch devices keep controls visible. **Always show selection controls** in
+[Settings](#appearance-and-user-menu) defaults off and stores only a boolean in
+localStorage. If storage is unavailable, the choice applies for the current page
+session.
 
 Selection is scoped to displayed entries and cleared when filters change or the list
 reloads. Select up to 100 at a time; the select-all label states first 100 when needed.
