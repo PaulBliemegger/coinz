@@ -34,8 +34,8 @@ Categories and labels have trimmed names of 1–60 characters. Names are unique 
 user within each kind using Unicode lowercase normalization (no Unicode canonical
 equivalence or locale-specific case folding is promised). Archived names remain
 reserved. Uncategorized is a reserved category name and cannot be edited/archived.
-Renaming preserves identity and all assignments. Labels have one of five muted
-colours: sage, clay, sand, lavender, blue; colour never carries meaning alone.
+Renaming preserves identity and all assignments. Labels have one colour from
+the named palette. Colour never carries meaning alone.
 
 Archive hides an item from new-assignment pickers and the default management list.
 Historical entries keep it, and filters can include it through Include archived.
@@ -363,5 +363,10 @@ returns to Focus if that group no longer exists.
 
 Organise searches categories and labels by name within the current **Include
 archived** scope. Filtering leaves the editor draft in place. The label editor
-shows the five supported colours with examples from existing active labels and
-a live preview.
+shows 15 named swatches with a live preview and examples from active labels.
+The five existing colours (Sage, Clay, Sand, Lavender and Blue) retain their
+identifiers and appearance. New labels default to Sage. A native radio group
+supports arrow-key selection and each swatch has a visible selected border.
+Use **Reuse label colour** to find any active label and copy its colour, or
+choose a swatch directly. Labels with a shared colour retain their names in
+chips, forms and filters. See [file compatibility](data-portability.md#label-colour-compatibility).

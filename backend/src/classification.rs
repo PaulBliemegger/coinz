@@ -77,17 +77,25 @@ pub(crate) fn validated_name(name: &str, kind: Kind) -> Result<String> {
     }
     Ok(name)
 }
-fn validate_color(color: &str) -> Result<()> {
-    if !["sage", "clay", "sand", "lavender", "blue"].contains(&color) {
-        return Err(AppError::invalid(
-            "Choose one of the available label colours.",
-        ));
+pub(crate) fn valid_color(kind: Kind, color: &str) -> bool {
+    ["sage", "clay", "sand", "lavender", "blue"].contains(&color)
+        || (kind == Kind::Label
+            && [
+                "rose", "berry", "orchid", "indigo", "sky", "teal", "mint", "olive", "amber",
+                "copper",
+            ]
+            .contains(&color))
+}
+
+fn validate_color(kind: Kind, color: &str) -> Result<()> {
+    if !valid_color(kind, color) {
+        return Err(AppError::invalid("Choose one of the available colours."));
     }
     Ok(())
 }
 async fn insert(conn: &mut SqliteConnection, owner: &str, input: &NewItem) -> Result<String> {
     let name = validated_name(&input.name, input.kind)?;
-    validate_color(&input.color)?;
+    validate_color(input.kind, &input.color)?;
     let exists: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM classifications WHERE user_id=? AND kind=? AND name_key=?)",
     )
@@ -148,15 +156,13 @@ pub async fn update(
             .fetch_optional(&mut *tx)
             .await?
             .ok_or_else(AppError::not_found)?;
-    let name = validated_name(
-        &input.name,
-        if kind == "category" {
-            Kind::Category
-        } else {
-            Kind::Label
-        },
-    )?;
-    validate_color(&input.color)?;
+    let item_kind = if kind == "category" {
+        Kind::Category
+    } else {
+        Kind::Label
+    };
+    let name = validated_name(&input.name, item_kind)?;
+    validate_color(item_kind, &input.color)?;
     let exists: bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM classifications WHERE user_id=? AND kind=? AND name_key=? AND id<>?)").bind(&user.id).bind(&kind).bind(name.to_lowercase()).bind(&id).fetch_one(&mut *tx).await?;
     if exists {
         return Err(AppError::invalid(

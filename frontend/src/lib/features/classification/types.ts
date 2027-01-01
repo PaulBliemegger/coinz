@@ -1,4 +1,20 @@
-export const labelColors = ['sage', 'clay', 'sand', 'lavender', 'blue'] as const;
+export const labelColors = [
+  'sage',
+  'clay',
+  'sand',
+  'lavender',
+  'blue',
+  'rose',
+  'berry',
+  'orchid',
+  'indigo',
+  'sky',
+  'teal',
+  'mint',
+  'olive',
+  'amber',
+  'copper',
+] as const;
 export type LabelColor = (typeof labelColors)[number];
 export type ClassificationKind = 'category' | 'label';
 export interface ClassificationItem {

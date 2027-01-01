@@ -27,6 +27,7 @@ const regularUsers = projects.flatMap((project) =>
     'transfer',
     'user',
     'keyboard',
+    'label-colours',
     'refund',
     'backup',
     'settings-source',

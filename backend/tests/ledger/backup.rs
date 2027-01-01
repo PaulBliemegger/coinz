@@ -284,3 +284,76 @@ async fn portable_references_remain_backuppable() {
         "known"
     );
 }
+
+#[tokio::test]
+async fn label_colours_round_trip_in_settings_and_full_backup() {
+    let h = Harness::new().await;
+    let mut alice = h.client("alice").await;
+    let mut bob = h.client("bob").await;
+    let legacy = classification_item(&mut alice, "label", "Legacy").await;
+    let (status, new) = alice
+        .call(
+            "POST",
+            "/api/classification",
+            Some(json!({"kind":"label","name":"Market","color":"teal"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{new}");
+    assert_eq!(
+        alice
+            .call(
+                "PUT",
+                &format!("/api/classification/{}", new["id"].as_str().unwrap()),
+                Some(json!({"name":"Market","color":"copper","archived":false}))
+            )
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let entry = alice.entry(None, "2026-11-01", "18", "expense").await;
+    classify(
+        &mut alice,
+        json!({"ids":[entry],"action":"add_labels","label_ids":[legacy,new["id"]]}),
+    )
+    .await;
+    let (status, settings) = alice.call("GET", "/api/exports/settings.json", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(settings["version"], 1);
+    let expected = ["blue", "copper"];
+    let colours = |items: &Value| {
+        items
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|label| label["color"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(colours(&settings["classifications"]), expected);
+    assert_eq!(
+        bob.call(
+            "POST",
+            "/api/settings/restore/preview",
+            Some(settings.clone())
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        bob.call("POST", "/api/settings/restore/commit", Some(settings))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let restored = bob.call("GET", "/api/exports/settings.json", None).await.1;
+    assert_eq!(colours(&restored["classifications"]), expected);
+
+    let snapshot = export(&mut alice).await;
+    let input = preview(&mut bob, &snapshot).await;
+    assert_eq!(
+        bob.call("POST", RESTORE, Some(input)).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let restored = bob.call("GET", "/api/entries", None).await.1;
+    assert_eq!(colours(&restored["entries"][0]["labels"]), expected);
+}

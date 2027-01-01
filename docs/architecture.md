@@ -142,7 +142,9 @@ scaffolding directories, generic utility collections, and required layers.
   initial revision after assigning category/labels, keeping initial classification
   inside the import baseline. Assignment triggers increment the existing revision
   for subsequent import-removal protection;
-  renaming/archive does not rewrite ledger entries. Filters use EXISTS rather than
+  renaming/archive does not rewrite ledger entries. The label palette migration
+  broadens the classification colour constraint in place, preserving IDs and
+  references. Filters use EXISTS rather than
   multiplicative joins, and entry classification is loaded inside report snapshots.
 - Local rules use owned normalized targets and a per-user ruleset revision
   in the schema. Pure matching is separate from HTTP/storage. Import preview

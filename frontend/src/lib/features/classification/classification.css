@@ -75,6 +75,46 @@
   --label-fill: light-dark(#dfe8e9, #304347);
   --label-ink: light-dark(#3c5960, #cee3e7);
 }
+[data-color='rose'] {
+  --label-fill: light-dark(#f6dce1, #532d38);
+  --label-ink: light-dark(#713644, #ffd5dd);
+}
+[data-color='berry'] {
+  --label-fill: light-dark(#ead6e5, #48283f);
+  --label-ink: light-dark(#633251, #f4cde8);
+}
+[data-color='orchid'] {
+  --label-fill: light-dark(#eadbf4, #422952);
+  --label-ink: light-dark(#583474, #eed5ff);
+}
+[data-color='indigo'] {
+  --label-fill: light-dark(#dce1f6, #30345a);
+  --label-ink: light-dark(#353b78, #dbe1ff);
+}
+[data-color='sky'] {
+  --label-fill: light-dark(#d9eaf4, #243e52);
+  --label-ink: light-dark(#284d6d, #cbe8ff);
+}
+[data-color='teal'] {
+  --label-fill: light-dark(#cfeae5, #213f3d);
+  --label-ink: light-dark(#27564f, #c8ece3);
+}
+[data-color='mint'] {
+  --label-fill: light-dark(#d7eddd, #243e32);
+  --label-ink: light-dark(#2b563a, #d2f3dd);
+}
+[data-color='olive'] {
+  --label-fill: light-dark(#e4e9c9, #393d22);
+  --label-ink: light-dark(#485120, #e6edba);
+}
+[data-color='amber'] {
+  --label-fill: light-dark(#f9e6b9, #4d371e);
+  --label-ink: light-dark(#654717, #ffdda0);
+}
+[data-color='copper'] {
+  --label-fill: light-dark(#f4dac2, #533329);
+  --label-ink: light-dark(#733e29, #ffdabf);
+}
 .label-remove {
   position: absolute;
   inset: 0;
