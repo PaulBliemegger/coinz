@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 24 24" role="img" aria-labelledby="title">
+  <title id="title">Progress waypoint on dark green</title>
+  <defs>
+    <linearGradient id="foil" x2="1" y2="1">
+      <stop stop-color="#f0d7b6"/><stop offset=".5" stop-color="#e6c6d6"/><stop offset="1" stop-color="#bdd6d0"/>
+    </linearGradient>
+  </defs>
+  <rect width="24" height="24" rx="4" fill="#243029"/>
+  <g stroke="#edece3" stroke-width="1.55" stroke-linecap="round" fill="none">
+    <path d="M7 16.9C.3 18.4 3.1 22 12 22S23.7 18.4 17 16.9"/>
+    <path d="M12 18C9.3 14.7 5.5 11 5.5 8.3a6.5 6.5 0 1 1 13 0C18.5 11 14.7 14.7 12 18Z"/>
+    <circle cx="12" cy="8.3" r="2.85" stroke="none" fill="url(#foil)"/>
+  </g>
+</svg>

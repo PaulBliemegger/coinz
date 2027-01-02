@@ -99,7 +99,7 @@ The palette picker and approved three-coin mark are implemented. The
 [ledger spec](specs/manual-ledger.md#appearance-and-user-menu) owns the picker,
 Settings, and appearance behavior. The three-coin mark uses comic outlines
 and muted hologram fills. The favicon adds a pale rounded background for
-contrast in browser tabs. XP and coin-stack progression are deferred.
+contrast in browser tabs. The [Progress proposal](designs/workflows/progress/README.md) uses real statistics and optional milestones without XP or levels.
 
 Open the [interactive palette study](designs/appearance/coinz-palettes.html)
 locally to compare the five palettes. Use Clay / Mushroom and Lavender /
