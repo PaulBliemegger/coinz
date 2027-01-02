@@ -52,7 +52,7 @@ Use the dark contour and small foil fills here over faint gradient outlines in l
 
 ### [illustrations · #54](https://github.com/PaulBliemegger/coinz/issues/54)
 
-Reserve the faceless visor stack for completion and use the folded spreadsheet for progress.
+Use the [current Progress guide](progress/README.md) for milestones and completion states.
 
 ![illustrations](illustrations.webp)
 
@@ -74,11 +74,9 @@ Link import receipt to the scoped queue. Keep navigation labelled and check long
 
 ![mobile](mobile.webp)
 
-### [progress · #54](https://github.com/PaulBliemegger/coinz/issues/54)
+### [Progress and milestones · #45](progress/README.md)
 
-Hide all reward surfaces when disabled. Show verified rule outcomes only (#52, #53).
-
-![progress](progress.webp)
+Use the six annotated concepts and waypoint reference. Progress remains available when achievements are off.
 
 ### [budget · #55](https://github.com/PaulBliemegger/coinz/issues/55)
 
